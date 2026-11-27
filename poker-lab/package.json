@@ -1,0 +1,20 @@
+{
+  "name": "poker-lab",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Hold'em Lab: a No-Limit Texas Hold'em trainer with a real hand evaluator, exact/Monte Carlo equity, range modelling and live EV maths.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs --test-only && node --test .build/engine.test.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "0.460.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.0",
+    "tailwindcss": "3.4.17"
+  }
+}
