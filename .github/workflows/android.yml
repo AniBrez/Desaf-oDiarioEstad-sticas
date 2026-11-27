@@ -1,0 +1,64 @@
+name: Android app
+
+# Builds the Hold'em Lab APK whenever poker-lab/ changes, or by hand from the Actions tab
+# (Actions > Android app > Run workflow). The APK is attached to the run as an artifact.
+#
+# Signing: if the repository secrets HOLDEM_KEYSTORE_BASE64, HOLDEM_STORE_PASSWORD,
+# HOLDEM_KEY_ALIAS and HOLDEM_KEY_PASSWORD are set, the APK is signed with that release key, so it
+# installs as an update over earlier builds. Without them it is signed with a throwaway debug key.
+on:
+  push:
+    paths: ['poker-lab/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: poker-lab
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: poker-lab/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - name: Bundle the app into the Android assets
+        run: node build.mjs --android
+      - name: Release signing key (optional)
+        env:
+          KEYSTORE_B64: ${{ secrets.HOLDEM_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/release.jks
+            echo "HOLDEM_STORE_FILE=release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the release key."
+          else
+            echo "No release key secrets: signing with a debug key."
+          fi
+      - name: Build the APK
+        working-directory: poker-lab/android
+        env:
+          HOLDEM_STORE_PASSWORD: ${{ secrets.HOLDEM_STORE_PASSWORD }}
+          HOLDEM_KEY_ALIAS: ${{ secrets.HOLDEM_KEY_ALIAS }}
+          HOLDEM_KEY_PASSWORD: ${{ secrets.HOLDEM_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: holdem-lab-apk
+          path: poker-lab/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

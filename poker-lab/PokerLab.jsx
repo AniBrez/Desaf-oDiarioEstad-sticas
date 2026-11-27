@@ -11,9 +11,9 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, BookOpen, Bot, Brain, Calculator, Check, ChevronRight, Coins, Crosshair, Eye,
-  Grid3x3, HelpCircle, History, Info, Layers, Lightbulb, ListChecks, Percent, Play, RotateCcw,
-  Scale, Settings, Shuffle, Sigma, Sparkles, Target, Timer, TrendingUp, Trophy, Users, X,
+  AlertTriangle, BookOpen, Bot, Brain, Calculator, Check, ChevronRight, Coins, Eye, Grid3x3,
+  HelpCircle, History, Info, Layers, Lightbulb, ListChecks, Minus, Percent, Play, Plus,
+  RotateCcw, Scale, Settings, Sigma, Spade, Target, Timer, TrendingUp, Trophy, Users, X,
 } from 'lucide-react';
 
 /* =========================================================================================
@@ -1854,9 +1854,27 @@ export const TIERS = [
   { key: 'marginal', label: 'Marginal', max: 0.6, note: 'Worth playing heads-up or from the button when it is cheap; fold it to raises.' },
   { key: 'weak', label: 'Weak', max: 1, note: 'Usually fold, unless you can see the flop for free in the big blind.' },
 ];
-export function startingHandTier(cls) {
-  const top = CLASS_TOP[cls];
+/**
+ * Tier of a starting hand. The thresholds describe a full table; with fewer players more hands
+ * are worth playing, so the percentile is scaled by the same factor the opponents' strategy uses.
+ */
+export function startingHandTier(cls, numPlayers = 0) {
+  const top = CLASS_TOP[cls] / (TABLE_WIDEN[numPlayers] || 1);
   return TIERS.find((t) => top <= t.max + 1e-9) || TIERS[TIERS.length - 1];
+}
+
+/** Where a starting hand ranks, said from the nearer end: "top 4%" or "among the weakest 2%". */
+export function handRankText(cls) {
+  if (CLASS_TOP[cls] <= 0.5) return `in the top ${Math.max(1, Math.round(CLASS_TOP[cls] * 100))}% of starting hands`;
+  return `among the weakest ${Math.max(1, Math.round((1 - CLASS_PCT[cls]) * 100))}% of starting hands`;
+}
+
+/** "A-K suited", "7-5 offsuit", "pair of Queens". */
+export function friendlyClass(cls) {
+  const name = CLASS_NAMES[cls];
+  const r = (ch) => rankLabel(RANK_CHARS.indexOf(ch));
+  if (name.length === 2) return `pair of ${RANK_PLURALS[RANK_CHARS.indexOf(name[0])]}`;
+  return `${r(name[0])}-${r(name[1])} ${name[2] === 's' ? 'suited' : 'offsuit'}`;
 }
 
 const fracWord = (f) => {
@@ -1907,7 +1925,7 @@ export function mentalMath(an) {
     const m = pick.model;
     res.bet = { label: pick.label, sizeLabel: pick.sizeLabel, to: pick.to, add: m.B_hero, f: m.f, E_called: m.E_called, bluffNeed: m.B_hero / (s.P + m.B_hero), ev: pick.ev, isBest: pick === an.best };
   }
-  if (an.pre) res.tier = startingHandTier(an.pre.cls);
+  if (an.pre) res.tier = startingHandTier(an.pre.cls, s.numPlayers);
   return res;
 }
 
@@ -1921,6 +1939,7 @@ export function keyLessons(an, choice) {
   const aggro = (t) => t === 'bet' || t === 'raise';
   const who = an.multi ? 'the other players' : `${s.opps[0].name}`;
   const p0 = (x) => pct(x, 0);
+  const costly = an.best.ev - evOfChoice(an, choice) > 0.25 * s.bb;
   if (mm.price) {
     const need = mm.price.needed;
     if (choice.type === 'fold' && E > need + 0.03) L.push(`You folded with ${p0(E)} equity when the price only asked for ${p0(need)}. Calling there makes money on average.`);
@@ -1930,17 +1949,17 @@ export function keyLessons(an, choice) {
   } else if (!aggro(choice.type) && !aggro(best.type)) {
     L.push(`Checking was right: betting would mostly fold out hands you beat and get called by hands that beat you.`);
   }
-  if (aggro(best.type) && !aggro(choice.type) && best.model) {
+  if (costly && aggro(best.type) && !aggro(choice.type) && best.model) {
     const m = best.model;
     if (m.E_called >= 0.5) L.push(`Betting was better for value: even against the hands that would call ${best.label.toLowerCase()}, you win ${p0(m.E_called)} of the time, so you get paid by worse hands.`);
     else L.push(`Betting was better as a semi-bluff: about ${p0(m.f)} of ${who}’s range folds to ${best.label.toLowerCase()}, and you still win ${p0(m.E_called)} when called.`);
-  } else if (aggro(choice.type) && !aggro(best.type)) {
+  } else if (costly && aggro(choice.type) && !aggro(best.type)) {
     const near = an.actions.filter((a) => a.model).sort((x, y) => Math.abs(x.to - choice.to) - Math.abs(y.to - choice.to))[0];
     if (near) L.push(`Your ${choice.type} mostly gets called by better hands (you win about ${p0(near.model.E_called)} when called) and only ${p0(near.model.f)} of hands fold, so it loses value compared with ${best.label.toLowerCase()}.`);
-  } else if (aggro(choice.type) && aggro(best.type) && choice.to !== best.to) {
+  } else if (costly && aggro(choice.type) && aggro(best.type) && choice.to !== best.to) {
     L.push(`Betting was right; the size mattered: ${best.label.toLowerCase()} earned the most here.`);
   }
-  if (mm.tier && an.pre) L.push(`${an.pre.name} is a ${mm.tier.label.toLowerCase()} starting hand (top ${p0(an.pre.top)} of hands). ${mm.tier.note}`);
+  if (mm.tier && an.pre) L.push(`${friendlyClass(an.pre.cls)} is a ${mm.tier.label.toLowerCase()} starting hand ${s.numPlayers === 2 ? 'heads-up' : `with ${s.numPlayers} players`}. ${mm.tier.note}`);
   if (mm.outs && mm.price && !mm.outs.allIn && mm.outs.river && (an.hand?.category ?? 0) <= 1) {
     L.push(`With more betting to come, count on seeing one card at a time: ${mm.outs.N} outs × 2 ≈ ${p0(mm.outs.next.rule)} for the next card. Use × 4 only when you are all-in or certain to see both cards.`);
   }
@@ -1987,6 +2006,290 @@ export const SHOWDOWN_EXAMPLES = [
 ];
 
 /* =========================================================================================
+ * 9c. Training sessions: question generators for hand recognition and quick maths
+ *
+ * Every generator takes an rng and returns one question:
+ *   { session, kind: 'choice' | 'best5', prompt, cards: { label, cards }[], options, answer, explain }
+ * Options are { id, label, sub?, cards? }. Answers and explanations come from the evaluator.
+ * ========================================================================================= */
+
+const rint = (rng, n) => Math.floor(rng() * n);
+const pick = (rng, arr) => arr[rint(rng, arr.length)];
+
+function dealDistinct(rng, n, exclude = []) {
+  const d = freshDeck().filter((c) => !exclude.includes(c));
+  for (let i = 0; i < n; i++) { const j = i + rint(rng, d.length - i); const t = d[i]; d[i] = d[j]; d[j] = t; }
+  return d.slice(0, n);
+}
+
+/** A random five-card hand of a given category (built directly for the rare ones). */
+export function randomHandOfCategory(rng, cat) {
+  const suits = () => shuffle([0, 1, 2, 3], rng);
+  if (cat === 8) {
+    const s = rint(rng, 4), top = 3 + rint(rng, 10);
+    const ranks = top === 3 ? [12, 0, 1, 2, 3] : [top, top - 1, top - 2, top - 3, top - 4];
+    return ranks.map((r) => makeCard(r, s));
+  }
+  if (cat === 7) {
+    const r = rint(rng, 13); let k = rint(rng, 12); if (k >= r) k++;
+    return [0, 1, 2, 3].map((s) => makeCard(r, s)).concat(makeCard(k, rint(rng, 4)));
+  }
+  if (cat === 6) {
+    const t = rint(rng, 13); let p = rint(rng, 12); if (p >= t) p++;
+    return suits().slice(0, 3).map((s) => makeCard(t, s)).concat(suits().slice(0, 2).map((s) => makeCard(p, s)));
+  }
+  for (let i = 0; i < 200000; i++) {
+    const h = dealDistinct(rng, 5);
+    if (score(h, 5) >> 20 === cat) return h;
+  }
+  throw new Error(`could not deal category ${cat}`);
+}
+
+/** Why five cards are the hand they are, in one sentence. */
+export function categoryWhy(cards) {
+  const s = score(cards);
+  const cat = s >> 20;
+  const rc = rankCounts(cards);
+  const byCount = (k) => rc.map((n, r) => (n === k ? r : -1)).filter((r) => r >= 0).sort((a, b) => b - a);
+  const suitName = SUIT_NAMES[cards[0] & 3];
+  const run = () => { const top = field(s, 0); return top === 3 ? 'A-2-3-4-5' : [top - 4, top - 3, top - 2, top - 1, top].map(rankLabel).join('-'); };
+  switch (cat) {
+    case 8: return `Five in a row (${run()}), all ${suitName}.`;
+    case 7: return `Four ${RANK_PLURALS[byCount(4)[0]]}.`;
+    case 6: return `Three ${RANK_PLURALS[byCount(3)[0]]} and two ${RANK_PLURALS[byCount(2)[0]]}.`;
+    case 5: return `All five cards are ${suitName}, but they are not in a row.`;
+    case 4: return `Five ranks in a row (${run()}) in mixed suits.`;
+    case 3: return `Three ${RANK_PLURALS[byCount(3)[0]]}; the other two cards do not pair.`;
+    case 2: return `Two ${RANK_PLURALS[byCount(2)[0]]} and two ${RANK_PLURALS[byCount(2)[1]]}.`;
+    case 1: return `Two ${RANK_PLURALS[byCount(2)[0]]}; nothing else matches.`;
+    default: return 'No pair, not five in a row, and not five of one suit.';
+  }
+}
+
+const CAT_OPTIONS = CATEGORY_NAMES.map((name, i) => ({ id: i, label: name })).reverse();
+
+function genRank(rng) {
+  const a = rint(rng, 9);
+  let b;
+  if (rng() < 0.5) b = a === 0 ? 1 : a === 8 ? 7 : a + (rng() < 0.5 ? 1 : -1);
+  else { do { b = rint(rng, 9); } while (b === a); }
+  const ha = randomHandOfCategory(rng, a);
+  const hb = randomHandOfCategory(rng, b);
+  const sa = score(ha), sb = score(hb);
+  return {
+    session: 'rank', kind: 'choice', prompt: 'Which hand is higher?', cards: [],
+    options: [{ id: 'A', label: 'Hand A', cards: orderFive(ha, sa), sub: describeScore(sa) }, { id: 'B', label: 'Hand B', cards: orderFive(hb, sb), sub: describeScore(sb) }],
+    hideSubs: true, answer: sa > sb ? 'A' : 'B',
+    explain: `${compareHands(sa, sb).reason} Order, best first: ${CATEGORY_NAMES.slice().reverse().join(' > ')}.`,
+  };
+}
+
+function genName5(rng) {
+  const cat = rint(rng, 9);
+  const h = randomHandOfCategory(rng, cat);
+  const s = score(h);
+  return {
+    session: 'name5', kind: 'choice', prompt: 'What hand is this?', cards: [{ label: 'Five cards', cards: shuffle(h.slice(), rng) }],
+    options: CAT_OPTIONS, answer: cat, compact: true,
+    explain: `${describeScore(s)}. ${categoryWhy(h)}`,
+  };
+}
+
+function genBest5(rng, tricky) {
+  const d = dealDrill(rng, tricky ? 'tricky' : 'natural');
+  return { session: tricky ? 'best5tricky' : 'best5', kind: 'best5', prompt: 'Tap the five cards that make the best hand, then name it.', hole: d.hole, board: d.board, best: d.best, target: d.target };
+}
+
+function showdownQuestion(rng, session, accept) {
+  for (let i = 0; i < 20000; i++) {
+    const c = dealDistinct(rng, 9);
+    const board = c.slice(0, 5), p1 = c.slice(5, 7), p2 = c.slice(7, 9);
+    const h1 = bestFive([...p1, ...board], 2), h2 = bestFive([...p2, ...board], 2);
+    if (!accept(h1, h2)) continue;
+    const cmp = compareHands(h1.score, h2.score);
+    return {
+      session, kind: 'choice', prompt: 'Who wins at the showdown?',
+      cards: [{ label: 'Board', cards: board }, { label: 'Player 1', cards: p1 }, { label: 'Player 2', cards: p2 }],
+      options: [{ id: 1, label: 'Player 1' }, { id: -1, label: 'Player 2' }, { id: 0, label: 'Split pot' }],
+      answer: cmp.winner,
+      explain: `Player 1: ${h1.desc}. Player 2: ${h2.desc}. ${cmp.reason}`,
+      reveal: [{ label: 'Player 1 best five', cards: h1.five }, { label: 'Player 2 best five', cards: h2.five }],
+    };
+  }
+  throw new Error('no showdown question');
+}
+
+function genWhoWins(rng) {
+  return showdownQuestion(rng, 'whowins', (a, b) => a.category !== b.category || rng() < 0.35);
+}
+
+function genKickers(rng) {
+  const wantSplit = rng() < 0.25;
+  return showdownQuestion(rng, 'kickers', (a, b) => a.category === b.category && a.category <= 6 && (wantSplit ? a.score === b.score : a.score !== b.score));
+}
+
+function genNuts(rng) {
+  for (let tries = 0; tries < 500; tries++) {
+    const board = dealDistinct(rng, 5);
+    const dead = new Uint8Array(52);
+    board.forEach((c) => { dead[c] = 1; });
+    const byScore = new Map();
+    for (let k = 0; k < NUM_COMBOS; k++) {
+      const a = COMBO_A[k], b = COMBO_B[k];
+      if (dead[a] || dead[b]) continue;
+      const s = score([a, b, ...board]);
+      if (!byScore.has(s)) byScore.set(s, []);
+      byScore.get(s).push(k);
+    }
+    const tiers = [...byScore.keys()].sort((x, y) => y - x);
+    const nutCombos = byScore.get(tiers[0]);
+    if (tiers.length < 6 || nutCombos.length > 60) continue;
+    if (bestFive([COMBO_A[nutCombos[0]], COMBO_B[nutCombos[0]], ...board], 2).holeUsed === 0) continue;
+    // Four holdings that never share a card, as at a real table: the nuts and three weaker hands.
+    const used = new Set();
+    const mk = (s, id) => {
+      const free = byScore.get(s).filter((k) => !used.has(COMBO_A[k]) && !used.has(COMBO_B[k]));
+      if (!free.length) return null;
+      const k = pick(rng, free);
+      used.add(COMBO_A[k]); used.add(COMBO_B[k]);
+      return { id, cards: [COMBO_A[k], COMBO_B[k]].sort((x, y) => y - x), sub: describeScore(s), score: s };
+    };
+    const chosen = [mk(tiers[0], 'nut')];
+    for (const s of shuffle(tiers.slice(1, Math.min(tiers.length, 14)), rng)) {
+      if (chosen.length === 4) break;
+      const o = mk(s, `o${chosen.length}`);
+      if (o) chosen.push(o);
+    }
+    if (chosen.length < 4) continue;
+    const opts = shuffle(chosen, rng).map((o, i) => ({ ...o, label: `Hand ${'ABCD'[i]}` }));
+    const runner = opts.filter((o) => o.id !== 'nut').sort((x, y) => y.score - x.score)[0];
+    const suitMax = Math.max(...[0, 1, 2, 3].map((x) => board.filter((c) => (c & 3) === x).length));
+    const hints = [];
+    if (rankCounts(board).some((k) => k >= 2)) hints.push('the board is paired, so full houses and four of a kind are possible');
+    if (suitMax >= 3) hints.push(`${suitMax} cards share a suit, so a flush is possible`);
+    if (boardTexture(board).straightPossible) hints.push('three ranks fit inside five in a row, so a straight is possible');
+    if (!hints.length) hints.push('no pair, no three of a suit and no three close ranks, so a set (three of a kind) is the best anyone can have');
+    return {
+      session: 'nuts', kind: 'choice', prompt: 'Which holding is the best possible hand (the nuts) on this board?',
+      cards: [{ label: 'Board', cards: board }], options: opts, answer: 'nut', hideSubs: true,
+      explain: `The nuts here is ${describeScore(tiers[0])}${nutCombos.length > 1 ? ` (${nutCombos.length} holdings make it)` : ''}. The next best option makes ${runner.sub}: ${compareHands(tiers[0], runner.score).reason} Reading the board: ${hints.join('; ')}.`,
+    };
+  }
+  throw new Error('no nuts question');
+}
+
+const DRAW_OPTIONS = [
+  { id: 'flush', label: 'Flush draw' }, { id: 'oesd', label: 'Open-ended straight draw' }, { id: 'gutshot', label: 'Gutshot (inside straight)' },
+  { id: 'combo', label: 'Flush draw + straight draw' }, { id: 'none', label: 'No straight or flush draw' },
+];
+function drawClass(d) {
+  const fl = d.draws.some((x) => x.id.startsWith('flush'));
+  const st = d.draws.find((x) => x.id === 'straight');
+  if (st && (st.name === 'Double gutshot' || st.name === 'One-ended straight draw')) return null;
+  if (fl && st) return 'combo';
+  if (fl) return 'flush';
+  if (st) return st.name === 'Open-ended straight draw' ? 'oesd' : 'gutshot';
+  return 'none';
+}
+
+function genDraws(rng) {
+  const target = pick(rng, DRAW_OPTIONS).id;
+  for (let i = 0; i < 100000; i++) {
+    const c = dealDistinct(rng, 5);
+    const hole = c.slice(0, 2), board = c.slice(2);
+    const d = analyzeDraws(hole, board);
+    if (d.currentCategory > 1 || drawClass(d) !== target) continue;
+    const parts = d.draws.filter((x) => x.id.startsWith('flush') || x.id === 'straight');
+    return {
+      session: 'draws', kind: 'choice', prompt: 'What are you drawing to?',
+      cards: [{ label: 'Your cards', cards: hole }, { label: 'Flop', cards: board }], options: DRAW_OPTIONS, answer: target,
+      explain: parts.length ? parts.map((x) => `${x.name}: ${x.note}`).join(' ') : `Neither a flush nor a straight is one card away. You have ${describeScore(d.current)}.`,
+    };
+  }
+  throw new Error('no draw question');
+}
+
+function genOuts(rng) {
+  for (let i = 0; i < 100000; i++) {
+    const n = rng() < 0.7 ? 3 : 4;
+    const c = dealDistinct(rng, 2 + n);
+    const hole = c.slice(0, 2), board = c.slice(2);
+    const d = analyzeDraws(hole, board);
+    if (!d.outs.length || d.currentCategory > 1 || d.draws.some((x) => !(x.id.startsWith('flush') || x.id === 'straight'))) continue;
+    const N = d.outs.length;
+    const distract = shuffle([...new Set([d.naiveCount, N + 1, N - 1, N + 2, N - 2, N + 4, N - 4, 2 * N].filter((x) => x > 0 && x !== N))], rng).slice(0, 3);
+    const options = shuffle([N, ...distract], rng).sort((a, b) => a - b).map((x) => ({ id: x, label: `${x} outs` }));
+    return {
+      session: 'outs', kind: 'choice', prompt: `How many outs do you have ${n === 3 ? 'on the flop' : 'on the turn'}?`,
+      cards: [{ label: 'Your cards', cards: hole }, { label: n === 3 ? 'Flop' : 'Turn', cards: board }], options, answer: N,
+      explain: `${d.draws.length === 1 ? `${d.draws[0].name}: ${N} outs.` : `${d.draws.map((x) => `${x.name} ${x.outs.length}`).join(' + ')}${d.overlap ? ` − ${d.overlap} counted twice` : ''} = ${N} outs.`} ${n === 3 ? `By the river: about ${4 * N}% (exact ${pct(d.pByRiver, 0)}); next card about ${2 * N}%.` : `On the river: about ${2 * N}% (exact ${pct(d.pNext, 0)}).`}`,
+      reveal: [{ label: 'The outs', cards: d.outs }],
+    };
+  }
+  throw new Error('no outs question');
+}
+
+function genPotOdds(rng) {
+  const pot = pick(rng, [20, 30, 40, 60, 80, 90, 100, 120, 150, 180, 200, 240, 300]);
+  const f = pick(rng, [0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1, 1.5, 2]);
+  const bet = Math.max(5, Math.round((pot * f) / 5) * 5);
+  const need = bet / (pot + 2 * bet);
+  const r = (x) => Math.round(x * 100);
+  const cand = [r(need), r(bet / pot), r(bet / (pot + bet)), r(need) + 5, r(need) - 5, r(need) + 10, r(need) - 10, r(bet / (2 * pot))];
+  const uniq = [...new Set(cand.filter((x) => x > 0 && x < 100))];
+  const opts = [uniq[0], ...shuffle(uniq.slice(1), rng).slice(0, 3)].sort((a, b) => a - b);
+  return {
+    session: 'potodds', kind: 'choice', prompt: `The pot is ${pot}. Your opponent bets ${bet}. How often must you win to call?`, cards: [],
+    options: opts.map((x) => ({ id: x, label: `${x}%` })), answer: r(need),
+    explain: `You call ${bet} to win ${pot + bet} (the pot plus their bet): ${bet} ÷ (${pot + bet} + ${bet}) = ${bet} ÷ ${pot + 2 * bet} = ${pct(need, 1)}. A bet of ${Math.round((bet / pot) * 100)}% of the pot always asks for about ${r(need)}%.`,
+  };
+}
+
+export const TRAINING_SESSIONS = [
+  { key: 'rank', title: 'Which hand is higher?', level: 'Beginner', blurb: 'Two hands of different types. Tap the stronger one and learn the ranking order.', count: 10, gen: genRank },
+  { key: 'name5', title: 'Name the hand', level: 'Beginner', blurb: 'Five cards: what type of hand is it? Rare hands come up as often as common ones.', count: 10, gen: genName5 },
+  { key: 'best5', title: 'Best five of seven', level: 'Beginner', blurb: 'Your two cards plus the board: tap the five that play and name the hand.', count: 10, gen: (rng) => genBest5(rng, false) },
+  { key: 'whowins', title: 'Who wins?', level: 'Intermediate', blurb: 'Two players, one board. Who takes the pot, or is it a split?', count: 10, gen: genWhoWins },
+  { key: 'best5tricky', title: 'Tricky boards', level: 'Intermediate', blurb: 'Wheels, three pairs, boards that play, flush over straight and counterfeits.', count: 10, gen: (rng) => genBest5(rng, true) },
+  { key: 'draws', title: 'Spot the draw', level: 'Intermediate', blurb: 'Your cards and the flop: flush draw, open-ended, gutshot, both or nothing?', count: 10, gen: genDraws },
+  { key: 'outs', title: 'Count the outs', level: 'Intermediate', blurb: 'How many unseen cards complete your draw? Count each card once.', count: 10, gen: genOuts },
+  { key: 'potodds', title: 'Pot odds flash cards', level: 'Intermediate', blurb: 'A bet into a pot: what share of the time must you win to call?', count: 10, gen: genPotOdds },
+  { key: 'kickers', title: 'Kickers and split pots', level: 'Advanced', blurb: 'Both players make the same type of hand. Find what decides it, or spot the split.', count: 10, gen: genKickers },
+  { key: 'nuts', title: 'Find the nuts', level: 'Advanced', blurb: 'Four holdings, one board: which is the best possible hand?', count: 10, gen: genNuts },
+  { key: 'exam', title: 'Mixed exam', level: 'Test', blurb: 'Twenty questions from every session, timed. Aim for three stars.', count: 20, timed: true },
+];
+
+/** Build the questions for one session (the exam mixes every other session). */
+export function makeSession(key, rng = Math.random) {
+  const def = TRAINING_SESSIONS.find((s) => s.key === key);
+  if (!def) throw new Error(`unknown session ${key}`);
+  const qs = [];
+  if (key === 'exam') {
+    const pool = TRAINING_SESSIONS.filter((s) => s.gen);
+    const order = shuffle([...pool, ...pool].slice(0, def.count), rng);
+    for (const s of order) qs.push(s.gen(rng));
+  } else {
+    for (let i = 0; i < def.count; i++) qs.push(def.gen(rng));
+  }
+  return qs;
+}
+
+/** Is an answer right? For best-five questions the answer is { five: cards[], category }. */
+export function checkAnswer(q, ans) {
+  if (q.kind === 'best5') {
+    const fiveOK = ans.five.length === 5 && score(ans.five, 5) === q.best.score;
+    const catOK = ans.category === q.best.category;
+    return { correct: fiveOK && catOK, fiveOK, catOK };
+  }
+  return { correct: ans === q.answer };
+}
+
+export function starsFor(correct, total) {
+  const r = total ? correct / total : 0;
+  return r >= 1 ? 3 : r >= 0.8 ? 2 : r >= 0.6 ? 1 : 0;
+}
+
+/* =========================================================================================
  * 10. Interface
  * ========================================================================================= */
 
@@ -1994,7 +2297,8 @@ const CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
 .hl-root{--ink:#0b1114;--panel:#121b20;--panel2:#18242b;--line:#25343c;--line2:#34474f;--text:#e8ede9;--muted:#9fb0ac;--faint:#7a8c88;--brass:#d9a441;--brass-ink:#1c1405;--pos:#338ced;--neg:#eb6263;--mid:#6b7780;--good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;
 color-scheme:dark;background:var(--ink);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;min-height:100vh;
-padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px 48px;box-sizing:border-box}
+--hl-nav:calc(64px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+@media (min-width:768px){.hl-root{--hl-nav:0px}}
 .hl-root *{box-sizing:border-box}
 .hl-display{font-family:'Bricolage Grotesque',Inter,ui-sans-serif,system-ui,sans-serif;letter-spacing:-0.01em;text-wrap:balance}
 .hl-mono{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
@@ -2045,6 +2349,23 @@ padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(
 .hl-table{width:100%;font-size:13px;border-collapse:collapse}
 .hl-table th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600;text-align:left;padding:.35rem .5rem .35rem 0}
 .hl-table td{border-top:1px solid var(--line);padding:.45rem .5rem .45rem 0;vertical-align:top}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:#0b1114}
+.hl-top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;background:rgba(11,17,20,.94);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.hl-main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px calc(var(--hl-nav) + 24px)}
+.hl-bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:rgba(18,27,32,.97);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.hl-bottom button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:64px;font-size:12px;font-weight:600;color:var(--muted);background:transparent;cursor:pointer}
+.hl-bottom button[aria-current=page]{color:var(--brass)}
+@media (min-width:768px){.hl-bottom{display:none}}
+.hl-tablewrap{padding-top:76px;padding-bottom:84px}
+.hl-feltbox{aspect-ratio:5/4}
+@media (min-width:640px){.hl-tablewrap{padding-top:92px;padding-bottom:116px}.hl-feltbox{aspect-ratio:2/1}}
+@media (max-width:639px) and (max-height:700px){.hl-tablewrap{padding-top:68px;padding-bottom:78px}.hl-feltbox{aspect-ratio:4/3}.hl-bottom button{min-height:54px}.hl-top .hl-iconbtn{width:36px;height:36px}.hl-big{min-height:48px}}
+.hl-dock{background:rgba(18,27,32,.97);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid var(--line2);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px;box-shadow:0 -6px 24px rgba(0,0,0,.4)}
+.hl-big{min-height:52px;font-size:15px;border-radius:12px}
+.hl-iconbtn{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);cursor:pointer}
+.hl-noscroll{scrollbar-width:none}.hl-noscroll::-webkit-scrollbar{display:none}
+.hl-noselect{-webkit-user-select:none;user-select:none}
+.hl-root button,.hl-root input,.hl-root summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 @keyframes hl-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .hl-in{animation:hl-in .22s ease-out both}
 @keyframes hl-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
@@ -2061,7 +2382,7 @@ const fmtNum = (x, d = 1) => (Math.abs(x - Math.round(x)) < 1e-9 ? fmtInt(x) : x
 
 const DEFAULT_SETTINGS = {
   numPlayers: 2, archetypes: ['tag', 'lp', 'station'], speed: 'normal', fourColor: true, showHand: true,
-  hints: false, pauseForAnalysis: true, drillMode: 'tricky',
+  hints: false, analysisMode: 'hand',
 };
 const SPEED_MS = { slow: 1300, normal: 750, fast: 260 };
 const configFromSettings = (s) => ({ numPlayers: s.numPlayers, archetypes: s.archetypes.slice(0, s.numPlayers - 1), startingStack: 1000, sb: 5, bb: 10 });
@@ -2192,6 +2513,12 @@ function Collapsible({ title, icon: Icon, children, defaultOpen = false, id }) {
   );
 }
 function Modal({ labelledBy, onClose, children, wide = false }) {
+  useBackHandler(true, onClose);
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
   useEffect(() => {
     const prev = document.activeElement;
     return () => { if (prev && prev.focus) prev.focus(); };
@@ -2373,11 +2700,6 @@ function hintContent(topic, g) {
 }
 
 function HintDialog({ topic, game, onClose }) {
-  useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
   const h = hintContent(topic, game);
   return (
     <Modal labelledBy="hl-hint-title" onClose={onClose}>
@@ -2440,14 +2762,24 @@ function Seat({ g, i, settings, highlightFive, onHint }) {
           {p.isHero && <HintButton topic="position" onHint={onHint} show={settings.hints} label="Position" />}
           {i === g.bbIdx && !p.isHero && <HintButton topic="blinds" onHint={onHint} show={settings.hints} label="Blinds" />}
         </div>
-        <div className="hl-mono text-[13px]">{fmtInt(p.stack)}</div>
-        <div className="text-[11px] h-4 leading-4 whitespace-nowrap">
-          {isTurn && !p.isHero ? <span className="hl-pulse hl-brass">thinking…</span>
-            : isTurn && p.isHero ? <span className="hl-brass">your move</span>
-              : won ? <span className="hl-brass font-semibold">wins {fmtInt(winAmt)}{hand ? ` · ${hand.name}` : ''}</span>
-                : p.lastAction ? <span className="hl-muted">{p.lastAction.text}</span>
-                  : p.allIn ? <span className="hl-muted">all-in</span> : <span>&nbsp;</span>}
-        </div>
+        {p.isHero ? (
+          <div className="text-[12px] leading-4 whitespace-nowrap flex items-center gap-1.5">
+            <span className="hl-mono text-[13px]">{fmtInt(p.stack)}</span>
+            {isTurn ? <span className="hl-brass">· your move</span>
+              : won ? <span className="hl-brass font-semibold">· wins {fmtInt(winAmt)}</span>
+                : p.lastAction ? <span className="hl-muted">· {p.lastAction.text}</span> : null}
+          </div>
+        ) : (
+          <>
+            <div className="hl-mono text-[13px]">{fmtInt(p.stack)}</div>
+            <div className="text-[11px] h-4 leading-4 whitespace-nowrap">
+              {isTurn ? <span className="hl-pulse hl-brass">thinking…</span>
+                : won ? <span className="hl-brass font-semibold">wins {fmtInt(winAmt)}{hand ? ` · ${hand.name}` : ''}</span>
+                  : p.lastAction ? <span className="hl-muted">{p.lastAction.text}</span>
+                    : p.allIn ? <span className="hl-muted">all-in</span> : <span>&nbsp;</span>}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -2463,8 +2795,8 @@ function PokerTable({ g, settings, onHint, heroFive }) {
   const boardState = (c) => (five ? (five.includes(c) ? 'hl' : 'dim') : null);
   const dealer = DEALER_POS[n][g.button];
   return (
-    <div className="relative w-full px-1 pt-[76px] pb-[104px] sm:pt-[92px] sm:pb-[128px]">
-      <div className="hl-felt relative w-full mx-auto rounded-[999px] aspect-[5/4] sm:aspect-[2/1] max-w-[820px]">
+    <div className="relative w-full px-1 hl-tablewrap">
+      <div className="hl-felt hl-feltbox relative w-full mx-auto rounded-[999px] max-w-[820px]">
         <div className="absolute flex items-center gap-1.5" style={{ left: '50%', top: '33%', transform: 'translate(-50%,-50%)' }}>
           <span className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap" style={{ background: 'rgba(0,0,0,.35)', color: '#f1ead8' }}>{STREET_LABEL[g.street]} · Hand {g.handId}</span>
           <HintButton topic="street" onHint={onHint} show={settings.hints} label="Betting rounds" />
@@ -2516,92 +2848,6 @@ function showdownStory(g) {
   return `Your ${mine.desc} vs ${best.name}’s ${r.hands[best.id].desc}. ${cmp.reason}`;
 }
 
-function ActionBar({ g, settings, onAct, onNext, raiseTo, setRaiseTo, onHint, onReview, canReview }) {
-  const heroTurn = !g.handOver && g.toAct === 0;
-  const hero = g.players[0];
-  if (g.handOver) {
-    const r = g.result;
-    const heroWon = r?.winners.includes(0);
-    const split = heroWon && r.pots.every((pt) => pt.winners.length > 1);
-    const story = showdownStory(g);
-    return (
-      <div className="hl-panel p-3 sm:p-4 flex flex-col gap-3">
-        <div className="flex flex-col gap-1 min-w-0">
-          <div className="hl-display text-[17px] font-semibold flex items-center gap-2"><Trophy size={17} className="hl-brass" />
-            {r ? (split ? 'Split pot' : heroWon ? 'You win the pot' : `${r.winners.map((w) => g.players[w].name).join(' and ')} ${r.winners.length > 1 ? 'win' : 'wins'}`) : 'Ready'}
-          </div>
-          {r && r.pots.length > 1 && <div className="text-[13px] hl-muted">{r.pots.map((pt, k) => `${k === 0 ? 'Main pot' : `Side pot ${k}`} ${fmtInt(pt.amount)}: ${pt.winners.map((w) => g.players[w].name).join(' & ')}`).join(' · ')}</div>}
-          {story && <p className="text-[14px] hl-muted">{story}</p>}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="hl-btn hl-btn-primary flex items-center gap-2" onClick={onNext}><Play size={16} />Deal next hand <span className="text-[11px] opacity-70">N</span></button>
-          {canReview && <button type="button" className="hl-btn flex items-center gap-2" onClick={onReview}><Brain size={16} />Review my last move</button>}
-        </div>
-      </div>
-    );
-  }
-  if (!heroTurn) {
-    return (
-      <div className="hl-panel p-3 sm:p-4 flex items-center gap-2 text-[14px] hl-muted min-h-[64px]">
-        <Timer size={16} className="hl-brass hl-pulse" />
-        {g.runout ? 'Everyone left is all-in: dealing the rest of the board.' : hero.folded ? `You folded. ${g.players[g.toAct]?.name ?? 'The table'} to act…` : `${g.players[g.toAct]?.name ?? 'Opponent'} is thinking…`}
-      </div>
-    );
-  }
-  const legal = legalActions(g, 0);
-  const sizes = sizingOptions(g, 0);
-  const raiseVerb = legal.isBet ? 'Bet' : 'Raise to';
-  const P = potTotal(g);
-  return (
-    <div className="hl-panel p-3 sm:p-4 flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2 text-[13px]">
-        <span className="hl-muted">Pot <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(P)}</span>{legal.toCallRaw > 0 ? <> · to call <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(legal.callAmount)}</span></> : ' · nothing to call'}</span>
-        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={() => onHint('options')}><HelpCircle size={12} />What can I do?</button>
-      </div>
-      <div className="flex flex-wrap items-stretch gap-2">
-        {legal.canFold && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'fold' })}>Fold <span className="text-[11px] opacity-60">F</span></button>}
-        {legal.canCheck && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'check' })}>Check <span className="text-[11px] opacity-60">C</span></button>}
-        {legal.canCall && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'call' })}>Call {fmtInt(legal.callAmount)}{legal.callIsAllIn ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">C</span></button>}
-        {legal.canRaise && (
-          <button type="button" className="hl-btn hl-btn-primary" onClick={() => onAct({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo })}>
-            {raiseVerb} {fmtInt(raiseTo)}{raiseTo === legal.maxTo ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">R</span>
-          </button>
-        )}
-        {legal.canRaise && raiseTo !== legal.maxTo && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'allin' })}>All-in {fmtInt(legal.maxTo)} <span className="text-[11px] opacity-60">A</span></button>}
-        {!legal.canRaise && legal.raiseLocked && <span className="self-center text-[12px] hl-muted">The last all-in was not a full raise, so you may only call or fold.</span>}
-      </div>
-      {legal.canRaise && (
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {sizes.map((s) => (
-              <button key={s.key} type="button" className="hl-chipbtn" aria-pressed={raiseTo === s.to} onClick={() => setRaiseTo(s.to)} title={`${raiseVerb} ${s.to}`}>
-                {s.label} <span className="hl-mono opacity-70">{s.to}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-3">
-            <input type="range" aria-label={`${raiseVerb} amount`} min={legal.minTo} max={legal.maxTo} step="1" value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))} className="hl-range flex-1" />
-            <input type="number" aria-label={`${raiseVerb} amount in chips`} className="hl-input hl-mono" min={legal.minTo} max={legal.maxTo} value={raiseTo}
-              onChange={(e) => setRaiseTo(clamp(Math.round(Number(e.target.value) || legal.minTo), legal.minTo, legal.maxTo))} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function HandLabel({ g, settings }) {
-  const hero = g.players[0];
-  if (!settings.showHand || hero.folded || !hero.hole.length || g.result?.type === 'showdown') return null;
-  if (g.board.length < 3) {
-    const cls = classOfCards(hero.hole[0], hero.hole[1]);
-    const tier = startingHandTier(cls);
-    return <div className="text-[13px] hl-muted text-center">Your hand: <strong style={{ color: 'var(--text)' }}>{CLASS_NAMES[cls]}</strong>, a {tier.label.toLowerCase()} starting hand (top {fmtPct(CLASS_TOP[cls], 0)})</div>;
-  }
-  const bf = bestFive([...hero.hole, ...g.board], 2);
-  return <div className="text-[13px] hl-muted text-center">Your hand: <strong style={{ color: 'var(--text)' }}>{bf.desc}</strong>{bf.holeUsed === 0 ? ' (the board plays)' : ''}</div>;
-}
-
 function ActionLog({ g }) {
   const groups = [];
   for (const e of g.log) {
@@ -2649,7 +2895,7 @@ function MentalMathSteps({ an, mm, fourColor }) {
       {an.hand ? (
         <div className="flex flex-wrap items-center gap-2"><Cards cards={an.hand.five} fourColor={fourColor} state="hl" /><span><Strong>{an.hand.desc}</Strong>{an.hand.holeUsed === 0 ? ' (the board plays)' : ''}</span></div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2"><Cards cards={s.hero} fourColor={fourColor} /><span><Strong>{an.pre.name}</Strong>: a {mm.tier.label.toLowerCase()} starting hand, top {fmtPct(an.pre.top, 0)} of all hands.</span></div>
+        <div className="flex flex-wrap items-center gap-2"><Cards cards={s.hero} fourColor={fourColor} /><span><Strong>{friendlyClass(an.pre.cls)}</Strong> ({an.pre.name}): {handRankText(an.pre.cls)}; {mm.tier.label.toLowerCase()} {s.numPlayers === 2 ? 'heads-up' : `with ${s.numPlayers} players`}.</span></div>
       )}
       {mm.outs && <span>Draws: {mm.outs.draws.map((d) => `${d.name.toLowerCase()} (${d.n})`).join(', ')}.</span>}
     </Step>,
@@ -2880,433 +3126,6 @@ const BREAKDOWN_TABS = [
   { key: 'outs', label: 'Outs', icon: Layers },
   { key: 'range', label: 'Range', icon: Grid3x3 },
 ];
-
-function AnalysisDialog({ an, review, settings, onClose, onGuide }) {
-  const [tab, setTab] = useState('equity');
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY')) { e.preventDefault(); onClose(); } };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
-  const ready = an && an.status === 'done' && review;
-  const grade = ready ? gradeLabel(review.lossBB) : null;
-  const bb = ready ? an.snap.bb : 10;
-  const mm = ready ? mentalMath(an) : null;
-  const lessons = ready ? keyLessons(an, review.choice) : [];
-  const rows = ready ? (() => {
-    const list = an.ranked.slice();
-    const ck = choiceKey(review.choice);
-    if (!list.some((a) => a.key === ck)) list.push({ key: ck, label: review.label, ev: review.ev });
-    return list.sort((a, b) => b.ev - a.ev);
-  })() : [];
-  return (
-    <Modal labelledBy="hl-an-title" onClose={onClose} wide>
-      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
-        <div className="flex flex-col gap-1.5 min-w-0">
-          <span className="hl-label">{ready ? `${STREET_LABEL[an.snap.street]} · your move` : 'Your move'}</span>
-          <h2 id="hl-an-title" className="hl-display text-[20px] font-semibold flex flex-wrap items-center gap-2">{review ? review.label : '…'}{grade && <GradeBadge grade={grade} />}</h2>
-          {ready && (
-            <p className="text-[13px] hl-muted">
-              {review.lossBB <= 0.25 ? 'That was the highest-value option.' : <>Best was <Strong>{review.bestLabel}</Strong>. Your choice gave up <Strong>{fmtNum(review.loss, 1)} chips ({review.lossBB.toFixed(2)} BB)</Strong> on average.</>}
-            </p>
-          )}
-        </div>
-        <button type="button" className="hl-btn !p-1.5 shrink-0" onClick={onClose} aria-label="Close"><X size={16} /></button>
-      </div>
-      <div className="overflow-y-auto px-4 sm:px-5 py-4 flex flex-col gap-5">
-        {!ready ? (
-          <p className="text-[14px] hl-muted flex items-center gap-2 py-6 justify-center"><Calculator size={16} className="hl-pulse hl-brass" />Working out the numbers…</p>
-        ) : (
-          <>
-            <section className="flex flex-col gap-3">
-              <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Brain size={16} className="hl-brass" />Check your mental maths</h3>
-              <MentalMathSteps an={an} mm={mm} fourColor={settings.fourColor} />
-            </section>
-            <section className="flex flex-col gap-2">
-              <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="hl-brass" />How each option scored</h3>
-              <EVBars rows={rows} bestKey={an.best.key} chosenKey={choiceKey(review.choice)} bb={bb} />
-            </section>
-            {lessons.length > 0 && (
-              <section className="flex flex-col gap-2">
-                <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Lightbulb size={16} className="hl-brass" />Takeaways</h3>
-                <ul className="flex flex-col gap-1.5 text-[14px]">
-                  {lessons.map((l, i) => <li key={i} className="flex gap-2"><ChevronRight size={15} className="hl-brass shrink-0 mt-0.5" /><span>{l}</span></li>)}
-                </ul>
-              </section>
-            )}
-            <details className="hl-details hl-sub" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-              <summary className="px-3 py-2.5 text-[14px]"><ChevronRight size={16} className="hl-caret hl-brass" />Full breakdown</summary>
-              {open && (
-                <div className="px-3 pb-3 flex flex-col gap-3">
-                  <div className="flex overflow-x-auto border-b hl-bl" role="tablist" aria-label="Breakdown sections">
-                    {BREAKDOWN_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="hl-tab" onClick={() => setTab(t.key)}><t.icon size={14} />{t.label}</button>)}
-                  </div>
-                  <div role="tabpanel">
-                    {tab === 'equity' && <BreakdownEquity an={an} />}
-                    {tab === 'price' && <BreakdownPrice an={an} />}
-                    {tab === 'bets' && <BreakdownBets an={an} />}
-                    {tab === 'outs' && <BreakdownOuts an={an} fourColor={settings.fourColor} />}
-                    {tab === 'range' && <BreakdownRange an={an} />}
-                  </div>
-                </div>
-              )}
-            </details>
-          </>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t hl-bl">
-        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onGuide}><BookOpen size={12} />How to do this maths</button>
-        <button type="button" className="hl-btn hl-btn-primary flex items-center gap-2" onClick={onClose} autoFocus>Continue <span className="text-[11px] opacity-70">Enter</span></button>
-      </div>
-    </Modal>
-  );
-}
-
-/* ---------- Settings and session ---------- */
-
-function SettingsPanel({ settings, setSettings, onNewSession, onResetStats, pendingChange }) {
-  const set = (patch) => setSettings((s) => ({ ...s, ...patch }));
-  return (
-    <div className="hl-panel p-4 flex flex-col gap-4 hl-in">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="flex flex-col gap-3">
-          <span className="hl-label">Table</span>
-          <div className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Players</span>
-            <Seg label="Number of players" value={settings.numPlayers} onChange={(v) => set({ numPlayers: v })} options={[{ value: 2, label: 'Heads-up' }, { value: 3, label: '3' }, { value: 4, label: '4' }]} />
-          </div>
-          {Array.from({ length: settings.numPlayers - 1 }, (_, i) => (
-            <label key={i} className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">{['Ava', 'Bruno', 'Chen'][i]}</span>
-              <select className="hl-select" value={settings.archetypes[i]} onChange={(e) => { const a = settings.archetypes.slice(); a[i] = e.target.value; set({ archetypes: a }); }}>
-                {ARCHETYPE_KEYS.map((k) => <option key={k} value={k}>{ARCHETYPES[k].name}</option>)}
-              </select>
-            </label>
-          ))}
-          <label className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Speed</span>
-            <select className="hl-select" value={settings.speed} onChange={(e) => set({ speed: e.target.value })}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
-          </label>
-          {pendingChange && <span className="text-[12px] hl-brass">Table changes apply from the next hand.</span>}
-        </div>
-        <div className="flex flex-col gap-3">
-          <span className="hl-label">Learning</span>
-          <Toggle id="hl-pause" checked={settings.pauseForAnalysis} onChange={(v) => set({ pauseForAnalysis: v })} label="Pause and show the analysis after every move" sub="Off: a short note appears instead, with a button to open it." />
-          <Toggle id="hl-showhand" checked={settings.showHand} onChange={(v) => set({ showHand: v })} label="Name and highlight my hand" sub="Turn off to practise reading hands yourself." />
-          <Toggle id="hl-hints" checked={settings.hints} onChange={(v) => set({ hints: v })} label="Rule hints on the table (ⓘ)" />
-          <Toggle id="hl-4c" checked={settings.fourColor} onChange={(v) => set({ fourColor: v })} label="Four-colour deck" sub="Spades black, hearts red, diamonds blue, clubs green." />
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-2 border-t hl-bl pt-3">
-        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onNewSession}><RotateCcw size={12} />New session (reset chips)</button>
-        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onResetStats}><RotateCcw size={12} />Reset move stats</button>
-      </div>
-    </div>
-  );
-}
-
-function SessionBar({ reviews, game, onToggleSettings, settingsOpen, onReviewLast, canReview }) {
-  const n = reviews.length;
-  const best = reviews.filter((r) => r.lossBB <= 0.25).length;
-  const lost = reviews.reduce((s, r) => s + r.lossBB, 0);
-  const hero = game.players[0];
-  const net = (game.handOver ? hero.stack : hero.stack + hero.totalBet) - game.config.startingStack * (1 + hero.rebuys);
-  const last = reviews[0];
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] hl-muted">
-        <span>Moves <span className="hl-mono" style={{ color: 'var(--text)' }}>{n}</span></span>
-        <span title="Moves within 0.25 BB of the best option">Best moves <span className="hl-mono" style={{ color: 'var(--text)' }}>{n ? fmtPct(best / n, 0) : '–'}</span></span>
-        <span title="Total expected chips given up by choosing a worse option">Given up <span className="hl-mono" style={{ color: 'var(--text)' }}>{lost.toFixed(1)} BB</span></span>
-        <span>Chips <span className="hl-mono" style={{ color: 'var(--text)' }}>{net >= 0 ? '+' : '−'}{fmtInt(Math.abs(net))}</span></span>
-      </div>
-      <div className="flex items-center gap-2">
-        {last && canReview && <button type="button" className="hl-chipbtn flex items-center gap-1.5" onClick={onReviewLast}>Last move: <GradeBadgeInline grade={gradeLabel(last.lossBB)} /></button>}
-        <button type="button" className="hl-chipbtn flex items-center gap-1" aria-expanded={settingsOpen} onClick={onToggleSettings}><Settings size={12} />Table settings</button>
-      </div>
-    </div>
-  );
-}
-function GradeBadgeInline({ grade }) {
-  const c = { best: 'var(--good)', small: 'var(--warn)', mistake: 'var(--serious)', blunder: 'var(--crit)' }[grade.key];
-  const Icon = grade.key === 'best' ? Check : grade.key === 'blunder' ? X : AlertTriangle;
-  return <span className="inline-flex items-center gap-1"><Icon size={12} color={c} strokeWidth={3} />{grade.label}</span>;
-}
-
-/* ---------- Play view ---------- */
-
-function PlayView({ settings, setSettings, reviews, setReviews, onGoGuide, active }) {
-  const settingsRef = useRef(settings);
-  settingsRef.current = settings;
-  const [game, setGame] = useState(() => { const cfg = configFromSettings(settings); return startHand(newGame(cfg), Math.random, cfg); });
-  const analyses = useRef(new Map());
-  const [anTick, setAnTick] = useState(0);
-  const [lastKey, setLastKey] = useState(null);
-  const [pending, setPending] = useState(null);
-  const [dialogKey, setDialogKey] = useState(null);
-  const [toast, setToast] = useState(null);
-  const [raiseTo, setRaiseTo] = useState(0);
-  const [hint, setHint] = useState(null);
-  const [showSettings, setShowSettings] = useState(false);
-  const heroTurn = !game.handOver && game.toAct === 0;
-  const curKey = heroTurn ? `${game.handId}:${game.actionSeq}` : null;
-  const delay = SPEED_MS[settings.speed] || 750;
-  const paused = dialogKey != null || hint != null || !active;
-
-  useEffect(() => {
-    if (paused || game.handOver || game.runout || game.toAct < 0 || game.players[game.toAct].isHero) return undefined;
-    const t = setTimeout(() => {
-      const act = aiDecide(game, game.toAct);
-      setGame((g) => (g === game ? applyActionModeled(g, g.toAct, act) : g));
-    }, delay);
-    return () => clearTimeout(t);
-  }, [game, delay, paused]);
-
-  useEffect(() => {
-    if (paused || !game.runout || game.handOver) return undefined;
-    const t = setTimeout(() => setGame((g) => (g === game ? runoutStep(g) : g)), Math.max(700, delay + 150));
-    return () => clearTimeout(t);
-  }, [game, delay, paused]);
-
-  // Analyse each decision as soon as it comes up; the result waits until you act.
-  useEffect(() => {
-    if (!heroTurn || analyses.current.has(curKey)) return;
-    const key = curKey;
-    const snap = buildSnapshot(game, 0);
-    analyses.current.set(key, { status: 'computing', key });
-    if (analyses.current.size > 40) analyses.current.delete(analyses.current.keys().next().value);
-    runGenerator(analyzeDecision(snap),
-      (res) => { analyses.current.set(key, { status: 'done', ...res }); setAnTick((t) => t + 1); },
-      (err) => { analyses.current.set(key, { status: 'error', key, error: String(err && err.message ? err.message : err) }); setAnTick((t) => t + 1); });
-  }, [heroTurn, curKey, game]);
-
-  useEffect(() => {
-    if (!heroTurn) return;
-    const legal = legalActions(game, 0);
-    if (!legal.canRaise) return;
-    const sizes = sizingOptions(game, 0);
-    const pick = sizes.find((s) => s.key === '2.5x') || sizes.find((s) => s.key === '3xr') || sizes.find((s) => s.key === 'f0.5') || sizes.find((s) => s.key === 'f0.75') || sizes[0];
-    setRaiseTo(pick ? pick.to : legal.minTo);
-  }, [curKey]);
-
-  // Grade the move once its analysis is ready.
-  useEffect(() => {
-    if (!pending) return;
-    const an = analyses.current.get(pending.key);
-    if (!an || an.status === 'computing') return;
-    setPending(null);
-    if (an.status !== 'done') return;
-    const ev = evOfChoice(an, pending.choice);
-    const bestEV = Math.max(an.best.ev, ev);
-    const loss = Math.max(0, bestEV - ev);
-    const r = {
-      key: pending.key, t: Date.now(), street: pending.street, label: pending.label, choice: pending.choice, ev, bestEV,
-      bestLabel: ev >= an.best.ev ? pending.label : an.best.label, loss, lossBB: loss / an.snap.bb, E: an.range.E,
-    };
-    setReviews((list) => [r, ...list].slice(0, 300));
-    if (!settingsRef.current.pauseForAnalysis) setToast(r.key);
-  }, [pending, anTick, setReviews]);
-
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  const act = useCallback((choice) => {
-    if (!heroTurn || paused) return;
-    const legal = legalActions(game, 0);
-    let c = choice;
-    if (c.type === 'allin') c = legal.canRaise ? { type: legal.isBet ? 'bet' : 'raise', to: legal.maxTo } : { type: 'call' };
-    if ((c.type === 'bet' || c.type === 'raise') && !(c.to === legal.maxTo || (c.to >= legal.minTo && c.to <= legal.maxTo))) return;
-    setPending({ key: curKey, choice: c, label: choiceLabel(c, legal), street: game.street });
-    setLastKey(curKey);
-    if (settingsRef.current.pauseForAnalysis) setDialogKey(curKey);
-    setGame((g) => (g === game ? applyActionModeled(g, 0, c) : g));
-  }, [heroTurn, paused, game, curKey]);
-
-  const nextHand = useCallback(() => {
-    setGame((g) => (g.handOver ? startHand(g, Math.random, configFromSettings(settingsRef.current)) : g));
-  }, []);
-  const newSession = useCallback(() => {
-    const cfg = configFromSettings(settingsRef.current);
-    analyses.current.clear();
-    setLastKey(null); setDialogKey(null); setToast(null);
-    setGame(startHand(newGame(cfg), Math.random, cfg));
-  }, []);
-  const closeDialog = useCallback(() => setDialogKey(null), []);
-  const closeHint = useCallback(() => setHint(null), []);
-
-  useEffect(() => {
-    if (!active) return undefined;
-    const onKey = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || paused) return;
-      const tag = (e.target && e.target.tagName) || '';
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
-      const k = e.key.toLowerCase();
-      if (game.handOver) { if (k === 'n') { e.preventDefault(); nextHand(); } return; }
-      if (!heroTurn) return;
-      const legal = legalActions(game, 0);
-      if (k === 'f' && legal.canFold) act({ type: 'fold' });
-      else if (k === 'c' || k === 'k') act(legal.canCheck ? { type: 'check' } : { type: 'call' });
-      else if ((k === 'r' || k === 'b') && legal.canRaise) act({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo });
-      else if (k === 'a' && (legal.canRaise || legal.canCall)) act({ type: 'allin' });
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [active, paused, game, heroTurn, act, nextHand, raiseTo]);
-
-  const heroFive = settings.showHand && !game.players[0].folded && game.board.length >= 3 && !game.result
-    ? bestFive([...game.players[0].hole, ...game.board], 2).five : null;
-  const pendingChange = settings.numPlayers !== game.players.length || game.players.some((p, i) => !p.isHero && p.arch !== settings.archetypes[i - 1]);
-  const canReview = lastKey != null && analyses.current.get(lastKey)?.status === 'done';
-  const dialogAn = dialogKey ? analyses.current.get(dialogKey) : null;
-  const dialogReview = dialogKey ? reviews.find((r) => r.key === dialogKey) : null;
-  const toastReview = toast ? reviews.find((r) => r.key === toast) : null;
-  void anTick;
-
-  return (
-    <div className="mx-auto w-full max-w-[920px] flex flex-col gap-3">
-      <SessionBar reviews={reviews} game={game} settingsOpen={showSettings} onToggleSettings={() => setShowSettings((v) => !v)} onReviewLast={() => setDialogKey(lastKey)} canReview={canReview} />
-      {showSettings && <SettingsPanel settings={settings} setSettings={setSettings} onNewSession={newSession} onResetStats={() => setReviews([])} pendingChange={pendingChange} />}
-      <PokerTable g={game} settings={settings} onHint={setHint} heroFive={heroFive} />
-      <HandLabel g={game} settings={settings} />
-      <ActionBar g={game} settings={settings} onAct={act} onNext={nextHand} raiseTo={raiseTo} setRaiseTo={setRaiseTo} onHint={setHint} onReview={() => setDialogKey(lastKey)} canReview={canReview} />
-      <Collapsible title="Hand history" icon={History}><ActionLog g={game} /></Collapsible>
-      {toastReview && (
-        <div className="fixed left-1/2 z-40 hl-panel hl-up px-3 py-2 flex items-center gap-3 text-[13px] shadow-lg" style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', maxWidth: 'calc(100vw - 32px)' }} role="status">
-          <GradeBadge grade={gradeLabel(toastReview.lossBB)} />
-          <span className="truncate">{toastReview.label}</span>
-          <button type="button" className="hl-chipbtn shrink-0" onClick={() => { setDialogKey(toast); setToast(null); }}>See analysis</button>
-        </div>
-      )}
-      {dialogKey && <AnalysisDialog key={dialogKey} an={dialogAn} review={dialogReview} settings={settings} onClose={closeDialog} onGuide={() => { closeDialog(); onGoGuide(); }} />}
-      {hint && <HintDialog topic={hint} game={game} onClose={closeHint} />}
-    </div>
-  );
-}
-
-/* ---------- Hand drill ---------- */
-
-function DrillView({ settings, setSettings, active }) {
-  const [deal, setDeal] = useState(() => dealDrill(Math.random, settings.drillMode));
-  const [sel, setSel] = useState([]);
-  const [cat, setCat] = useState(null);
-  const [revealed, setRevealed] = useState(false);
-  const [t0, setT0] = useState(() => Date.now());
-  const [stats, setStats] = usePersistentState('holdem-lab:drill', { attempts: 0, five: 0, cat: 0, both: 0, streak: 0, bestStreak: 0, time: 0 });
-  const selScore = sel.length === 5 ? score(sel, 5) : null;
-  const fiveOK = selScore === deal.best.score;
-  const catOK = cat === deal.best.category;
-  const next = useCallback(() => {
-    setDeal(dealDrill(Math.random, settings.drillMode));
-    setSel([]); setCat(null); setRevealed(false); setT0(Date.now());
-  }, [settings.drillMode]);
-  const submit = () => {
-    if (sel.length !== 5 || cat == null || revealed) return;
-    setRevealed(true);
-    const both = fiveOK && catOK;
-    setStats((s) => {
-      const streak = both ? s.streak + 1 : 0;
-      return { attempts: s.attempts + 1, five: s.five + (fiveOK ? 1 : 0), cat: s.cat + (catOK ? 1 : 0), both: s.both + (both ? 1 : 0), streak, bestStreak: Math.max(s.bestStreak, streak), time: s.time + (Date.now() - t0) };
-    });
-  };
-  useEffect(() => {
-    if (!active) return undefined;
-    const onKey = (e) => {
-      const tag = (e.target && e.target.tagName) || '';
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
-      if (e.key === 'Enter') { e.preventDefault(); if (revealed) next(); else submit(); }
-      else if (/^[1-9]$/.test(e.key) && !revealed) setCat(Number(e.key) - 1);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-  const toggle = (c) => {
-    if (revealed) return;
-    setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : s.length >= 5 ? s : [...s, c]));
-  };
-  const stateOf = (c) => {
-    if (!revealed) return sel.includes(c) ? 'sel' : null;
-    if (fiveOK) return sel.includes(c) ? 'right' : 'dim';
-    if (deal.best.five.includes(c)) return 'right';
-    return sel.includes(c) ? 'wrong' : 'dim';
-  };
-  const badgeOf = (c) => {
-    if (!revealed) return null;
-    if (fiveOK) return sel.includes(c) ? 'right' : null;
-    if (deal.best.five.includes(c)) return 'right';
-    return sel.includes(c) ? 'wrong' : null;
-  };
-  const avg = stats.attempts ? stats.time / stats.attempts / 1000 : 0;
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start mx-auto w-full max-w-[1100px]">
-      <div className="hl-panel p-4 sm:p-5 flex flex-col gap-5 min-w-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="hl-display text-[20px] font-semibold">Hand-reading drill</h2>
-            <p className="text-[13px] hl-muted">Tap the five cards that make the best hand, then name it. Enter checks; 1–9 picks a hand type.</p>
-          </div>
-          <Seg label="Deal mode" value={settings.drillMode} onChange={(v) => setSettings((s) => ({ ...s, drillMode: v }))} options={[
-            { value: 'tricky', label: 'Tricky spots', icon: Sparkles, title: 'Mostly wheels, Broadway, boards that play, three pairs, flush-vs-straight and other easy misreads' },
-            { value: 'natural', label: 'Random', icon: Shuffle, title: 'Uniformly random deals' },
-          ]} />
-        </div>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2"><span className="hl-label">Your cards</span>
-            <div className="flex gap-2">{deal.hole.map((c) => <PlayingCard key={c} card={c} size="lg" fourColor={settings.fourColor} state={stateOf(c)} badge={badgeOf(c)} onClick={() => toggle(c)} />)}</div>
-          </div>
-          <div className="flex flex-col gap-2"><span className="hl-label">Board</span>
-            <div className="flex flex-wrap gap-2">{deal.board.map((c) => <PlayingCard key={c} card={c} size="lg" fourColor={settings.fourColor} state={stateOf(c)} badge={badgeOf(c)} onClick={() => toggle(c)} />)}</div>
-          </div>
-          <div className="text-[13px] hl-muted">{sel.length} of 5 selected</div>
-        </div>
-        <div className="flex flex-col gap-2">
-          <span className="hl-label">Hand type</span>
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORY_NAMES.map((name, i) => {
-              const st = revealed ? (i === deal.best.category ? { borderColor: 'var(--good)', boxShadow: '0 0 0 1px var(--good)' } : i === cat ? { borderColor: 'var(--crit)' } : undefined) : undefined;
-              return <button key={name} type="button" className="hl-chipbtn" aria-pressed={cat === i} disabled={revealed && i !== cat && i !== deal.best.category} style={st} onClick={() => !revealed && setCat(i)}><span className="opacity-60 mr-1">{i + 1}</span>{name}</button>;
-            }).reverse()}
-          </div>
-        </div>
-        {!revealed ? (
-          <div className="flex gap-2">
-            <button type="button" className="hl-btn hl-btn-primary" disabled={sel.length !== 5 || cat == null} onClick={submit}>Check answer</button>
-            <button type="button" className="hl-btn" onClick={next}>Skip</button>
-          </div>
-        ) : (
-          <div className="hl-sub p-3 flex flex-col gap-2 hl-in">
-            <div className="flex flex-wrap items-center gap-2">
-              <GradeBadge grade={fiveOK && catOK ? { key: 'best', label: 'Correct' } : fiveOK || catOK ? { key: 'small', label: 'Half right' } : { key: 'blunder', label: 'Not quite' }} />
-              <span className="hl-display text-[16px] font-semibold">{deal.best.desc}</span>
-            </div>
-            <ul className="text-[13px] flex flex-col gap-1">
-              <li className="flex gap-2">{fiveOK ? <Check size={15} color="var(--good)" className="shrink-0" /> : <X size={15} color="var(--crit)" className="shrink-0" />}<span>Five cards: {fiveOK ? 'right' : `yours make ${describeScore(selScore)}; the best five are ${deal.best.five.map(cardText).join(' ')}`}.{deal.best.equivalentSets > 1 ? ` (${deal.best.equivalentSets} different sets of five tie for best here; any of them counts.)` : ''}</span></li>
-              <li className="flex gap-2">{catOK ? <Check size={15} color="var(--good)" className="shrink-0" /> : <X size={15} color="var(--crit)" className="shrink-0" />}<span>Hand type: {catOK ? 'right' : `you said ${CATEGORY_NAMES[cat]}, it is ${deal.best.name}`}.</span></li>
-              {deal.best.holeUsed === 0 && <li className="hl-muted">The board plays: neither of your cards improves the best five.</li>}
-              {drillMatches('wheel', deal.hole, deal.board, deal.best) && <li className="hl-muted">The Ace plays low here: A-2-3-4-5 is the lowest straight.</li>}
-              {drillMatches('flushOverStraight', deal.hole, deal.board, deal.best) && <li className="hl-muted">There is also a straight, but a flush ranks higher.</li>}
-              {drillMatches('threePair', deal.hole, deal.board, deal.best) && <li className="hl-muted">Three pairs: only the top two count, and the best remaining card is the kicker.</li>}
-              {drillMatches('twoTrips', deal.hole, deal.board, deal.best) && <li className="hl-muted">Two sets of three make a full house: the higher three plus two of the lower.</li>}
-              {drillMatches('counterfeit', deal.hole, deal.board, deal.best) && <li className="hl-muted">Counterfeited: the board&rsquo;s two pairs outrank your pocket pair, so your pair does not play.</li>}
-            </ul>
-            <button type="button" className="hl-btn hl-btn-primary self-start flex items-center gap-1.5" onClick={next}><Shuffle size={15} />Next hand <span className="text-[11px] opacity-70">Enter</span></button>
-          </div>
-        )}
-      </div>
-      <div className="hl-panel p-4 flex flex-col gap-3">
-        <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2"><ListChecks size={16} className="hl-brass" />Your drill record</h3>
-        <div className="grid grid-cols-2 gap-2 text-[13px]">
-          {[
-            ['Hands', fmtInt(stats.attempts)], ['All correct', stats.attempts ? fmtPct(stats.both / stats.attempts, 0) : '–'],
-            ['Right five', stats.attempts ? fmtPct(stats.five / stats.attempts, 0) : '–'], ['Right type', stats.attempts ? fmtPct(stats.cat / stats.attempts, 0) : '–'],
-            ['Streak', `${stats.streak} (best ${stats.bestStreak})`], ['Avg time', stats.attempts ? `${avg.toFixed(1)} s` : '–'],
-          ].map(([k, v]) => <div key={k} className="hl-sub px-3 py-2"><div className="hl-label">{k}</div><div className="hl-mono text-[16px]">{v}</div></div>)}
-        </div>
-        <button type="button" className="hl-chipbtn self-start" onClick={() => setStats({ attempts: 0, five: 0, cat: 0, both: 0, streak: 0, bestStreak: 0, time: 0 })}><RotateCcw size={11} className="inline mr-1" />Reset</button>
-      </div>
-    </div>
-  );
-}
 
 /* ---------- Long-form pages: shared layout ---------- */
 
@@ -3556,7 +3375,7 @@ function GuideView({ settings }) {
       </Block>
 
       <Block id="g-preflop" title="Before the flop" icon={Grid3x3}>
-        <p>There are 169 distinct starting hands. This chart groups them into five tiers by how they fare all-in against a random hand. Brighter means stronger.</p>
+        <p>There are 169 distinct starting hands. This chart groups them into five tiers by how they fare all-in against a random hand. Brighter means stronger. The tiers describe a full table: with fewer players every hand moves up, so the label shown for your hand in Play already accounts for how many are at the table.</p>
         <HandGrid label="Starting-hand tiers"
           shade={(cls) => ({ alpha: tierShade[startingHandTier(cls).key] })}
           describe={(cls) => `${CLASS_NAMES[cls]}: ${startingHandTier(cls).label} (top ${fmtPct(CLASS_TOP[cls], 0)} of hands)`} />
@@ -3565,7 +3384,7 @@ function GuideView({ settings }) {
             <div key={t.key} className="grid items-start gap-3 text-[13px]" style={{ gridTemplateColumns: '14px 6.5rem minmax(0,1fr)' }}>
               <span className="mt-1 inline-block w-3.5 h-3.5 rounded-sm" style={{ background: `rgba(217,164,65,${tierShade[t.key]})`, border: '1px solid #34474f' }} />
               <span className="font-semibold" style={{ color: 'var(--text)' }}>{t.label}</span>
-              <span className="hl-muted">top {Math.round(t.max * 100)}%. {t.note}</span>
+              <span className="hl-muted">top {Math.round(t.max * 100)}% at a full table. {t.note}</span>
             </div>
           ))}
         </div>
@@ -3828,48 +3647,940 @@ function RulesView({ settings }) {
   );
 }
 
+/* ---------- Android back button ---------- */
+
+// Open sheets register a close handler; the Android back button (and Escape) closes the topmost.
+const backStack = [];
+function useBackHandler(active, handler) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    if (!active) return undefined;
+    const entry = () => ref.current();
+    backStack.push(entry);
+    return () => { const i = backStack.lastIndexOf(entry); if (i >= 0) backStack.splice(i, 1); };
+  }, [active]);
+}
+
+/* ---------- Move analysis (shared by the hand review and the per-move pop-up) ---------- */
+
+function verdictText(review) {
+  if (review.lossBB <= 0.25) return 'That was the highest-value option.';
+  return <>Best was <Strong>{review.bestLabel}</Strong>. Your choice gave up <Strong>{fmtNum(review.loss, 1)} chips ({review.lossBB.toFixed(2)} BB)</Strong> on average.</>;
+}
+
+function AnalysisBody({ an, review, settings }) {
+  const [tab, setTab] = useState('equity');
+  const [open, setOpen] = useState(false);
+  if (!an || an.status !== 'done' || !review) {
+    return <p className="text-[14px] hl-muted flex items-center gap-2 py-6 justify-center"><Calculator size={16} className="hl-pulse hl-brass" />Working out the numbers…</p>;
+  }
+  const mm = mentalMath(an);
+  const lessons = keyLessons(an, review.choice);
+  const ck = choiceKey(review.choice);
+  const rows = an.ranked.slice();
+  if (!rows.some((a) => a.key === ck)) rows.push({ key: ck, label: review.label, ev: review.ev });
+  rows.sort((a, b) => b.ev - a.ev);
+  return (
+    <div className="flex flex-col gap-5">
+      <section className="flex flex-col gap-3">
+        <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Brain size={16} className="hl-brass" />Check your mental maths</h3>
+        <MentalMathSteps an={an} mm={mm} fourColor={settings.fourColor} />
+      </section>
+      <section className="flex flex-col gap-2">
+        <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="hl-brass" />How each option scored</h3>
+        <EVBars rows={rows} bestKey={an.best.key} chosenKey={ck} bb={an.snap.bb} />
+      </section>
+      {lessons.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Lightbulb size={16} className="hl-brass" />Takeaways</h3>
+          <ul className="flex flex-col gap-1.5 text-[14px]">
+            {lessons.map((l, i) => <li key={i} className="flex gap-2"><ChevronRight size={15} className="hl-brass shrink-0 mt-0.5" /><span>{l}</span></li>)}
+          </ul>
+        </section>
+      )}
+      <details className="hl-details hl-sub" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary className="px-3 py-3 text-[14px]"><ChevronRight size={16} className="hl-caret hl-brass" />Full breakdown</summary>
+        {open && (
+          <div className="px-3 pb-3 flex flex-col gap-3">
+            <div className="flex overflow-x-auto hl-noscroll border-b hl-bl" role="tablist" aria-label="Breakdown sections">
+              {BREAKDOWN_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="hl-tab" onClick={() => setTab(t.key)}><t.icon size={14} />{t.label}</button>)}
+            </div>
+            <div role="tabpanel">
+              {tab === 'equity' && <BreakdownEquity an={an} />}
+              {tab === 'price' && <BreakdownPrice an={an} />}
+              {tab === 'bets' && <BreakdownBets an={an} />}
+              {tab === 'outs' && <BreakdownOuts an={an} fourColor={settings.fourColor} />}
+              {tab === 'range' && <BreakdownRange an={an} />}
+            </div>
+          </div>
+        )}
+      </details>
+    </div>
+  );
+}
+
+function AnalysisDialog({ an, review, settings, onClose, onGuide }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY') { e.preventDefault(); onClose(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const ready = an && an.status === 'done' && review;
+  return (
+    <Modal labelledBy="hl-an-title" onClose={onClose} wide>
+      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="hl-label">{ready ? `${STREET_LABEL[an.snap.street]} · your move` : 'Your move'}</span>
+          <h2 id="hl-an-title" className="hl-display text-[20px] font-semibold flex flex-wrap items-center gap-2">{review ? review.label : '…'}{ready && <GradeBadge grade={gradeLabel(review.lossBB)} />}</h2>
+          {ready && <p className="text-[13px] hl-muted">{verdictText(review)}</p>}
+        </div>
+        <button type="button" className="hl-btn !p-2 shrink-0" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="overflow-y-auto px-4 sm:px-5 py-4"><AnalysisBody an={an} review={review} settings={settings} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t hl-bl">
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onGuide}><BookOpen size={12} />How to do this maths</button>
+        <button type="button" className="hl-btn hl-btn-primary hl-big px-6" onClick={onClose} autoFocus>Continue</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- Action dock (sticks to the bottom of the screen while you play) ---------- */
+
+function resultHeadline(g) {
+  const r = g.result;
+  if (!r) return '';
+  const heroWon = r.winners.includes(0);
+  if (heroWon && r.pots.every((pt) => pt.winners.length > 1)) return 'Split pot';
+  if (heroWon) return 'You win the pot';
+  return `${r.winners.map((w) => g.players[w].name).join(' and ')} ${r.winners.length > 1 ? 'win' : 'wins'}`;
+}
+
+function handShortLabel(g) {
+  const hero = g.players[0];
+  if (hero.folded || !hero.hole.length) return null;
+  if (g.board.length < 3) {
+    const cls = classOfCards(hero.hole[0], hero.hole[1]);
+    return `${friendlyClass(cls)} · ${startingHandTier(cls, g.players.length).label.toLowerCase()} hand`;
+  }
+  const bf = bestFive([...hero.hole, ...g.board], 2);
+  return bf.holeUsed === 0 ? `${bf.desc} (board plays)` : bf.desc;
+}
+
+function useMediaQuery(query) {
+  const get = () => typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia(query).matches;
+  const [match, setMatch] = useState(get);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    on();
+    if (mq.addEventListener) mq.addEventListener('change', on); else mq.addListener(on);
+    return () => { if (mq.removeEventListener) mq.removeEventListener('change', on); else mq.removeListener(on); };
+  }, [query]);
+  return match;
+}
+
+function ActionDock({ g, settings, onAct, onNext, raiseTo, setRaiseTo, onHint, onReview, canReview }) {
+  const [custom, setCustom] = useState(false);
+  const [showSizes, setShowSizes] = useState(false);
+  // On short phone screens the size chips fold away behind a "Size" button so the table stays visible.
+  const short = useMediaQuery('(max-width: 639px) and (max-height: 700px)');
+  const heroTurn = !g.handOver && g.toAct === 0;
+  const hero = g.players[0];
+  if (g.handOver) {
+    const story = showdownStory(g);
+    return (
+      <div className="hl-dock">
+        <div className="flex flex-col gap-0.5 px-1">
+          <span className="hl-display text-[16px] font-semibold flex items-center gap-2"><Trophy size={16} className="hl-brass" />{resultHeadline(g)}</span>
+          {story && <span className="text-[13px] hl-muted">{story}</span>}
+        </div>
+        <div className="grid gap-2" style={{ gridTemplateColumns: canReview ? '1fr 1fr' : '1fr' }}>
+          {canReview && <button type="button" className="hl-btn hl-big flex items-center justify-center gap-2" onClick={onReview}><Brain size={17} />Review hand</button>}
+          <button type="button" className="hl-btn hl-btn-primary hl-big flex items-center justify-center gap-2" onClick={onNext}><Play size={17} />Next hand</button>
+        </div>
+      </div>
+    );
+  }
+  if (!heroTurn) {
+    return (
+      <div className="hl-dock">
+        <div className="min-h-[52px] flex items-center gap-2 px-1 text-[14px] hl-muted">
+          <Timer size={16} className="hl-brass hl-pulse" />
+          {g.runout ? 'Everyone left is all-in: dealing the rest of the board.' : hero.folded ? `You folded. ${g.players[g.toAct]?.name ?? 'The table'} to act…` : `${g.players[g.toAct]?.name ?? 'Opponent'} is thinking…`}
+        </div>
+      </div>
+    );
+  }
+  const legal = legalActions(g, 0);
+  const sizes = sizingOptions(g, 0);
+  const verb = legal.isBet ? 'Bet' : 'Raise to';
+  const step = g.config.bb;
+  const main = [];
+  if (legal.canFold) main.push(<button key="f" type="button" className="hl-btn hl-big" onClick={() => onAct({ type: 'fold' })}>Fold</button>);
+  if (legal.canCheck) main.push(<button key="k" type="button" className="hl-btn hl-big" onClick={() => onAct({ type: 'check' })}>Check</button>);
+  if (legal.canCall) main.push(<button key="c" type="button" className="hl-btn hl-big" onClick={() => onAct({ type: 'call' })}>{legal.callIsAllIn ? 'All-in ' : 'Call '}<span className="hl-mono">{fmtInt(legal.callAmount)}</span></button>);
+  if (legal.canRaise) {
+    main.push(
+      <button key="r" type="button" className="hl-btn hl-btn-primary hl-big leading-tight" onClick={() => onAct({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo })}>
+        {raiseTo === legal.maxTo ? 'All-in' : verb} <span className="hl-mono">{fmtInt(raiseTo)}</span>
+      </button>,
+    );
+  }
+  return (
+    <div className="hl-dock">
+      <div className="flex items-center justify-between gap-2 px-1 text-[13px] min-w-0">
+        {settings.showHand && handShortLabel(g)
+          ? <span className="truncate"><span className="hl-muted">You have </span><strong>{handShortLabel(g)}</strong></span>
+          : <span className="hl-muted">Pot <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(potTotal(g))}</span>{legal.toCallRaw > 0 ? <> · to call <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(legal.callAmount)}</span></> : ''}</span>}
+        <span className="flex items-center gap-1.5 shrink-0">
+          {short && legal.canRaise && <button type="button" className="hl-chipbtn" aria-pressed={showSizes} onClick={() => setShowSizes((v) => !v)}>Size</button>}
+          <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={() => onHint('options')}><HelpCircle size={13} />Options</button>
+        </span>
+      </div>
+      {legal.canRaise && (!short || showSizes) && (
+        <>
+          <div className="flex gap-1.5 overflow-x-auto hl-noscroll -mx-1 px-1">
+            {sizes.map((s) => (
+              <button key={s.key} type="button" className="hl-chipbtn shrink-0 !py-1.5" aria-pressed={!custom && raiseTo === s.to} onClick={() => { setRaiseTo(s.to); setCustom(false); }}>{s.label}</button>
+            ))}
+            <button type="button" className="hl-chipbtn shrink-0 !py-1.5" aria-pressed={custom} onClick={() => setCustom((v) => !v)}>Custom</button>
+          </div>
+          {custom && <div className="flex items-center gap-2">
+            <button type="button" className="hl-iconbtn" aria-label="Smaller" onClick={() => setRaiseTo(Math.max(legal.minTo, raiseTo - step))}><Minus size={16} /></button>
+            <input type="range" aria-label={`${verb} amount`} min={legal.minTo} max={legal.maxTo} step="1" value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))} className="hl-range flex-1" />
+            <button type="button" className="hl-iconbtn" aria-label="Bigger" onClick={() => setRaiseTo(Math.min(legal.maxTo, raiseTo + step))}><Plus size={16} /></button>
+          </div>}
+        </>
+      )}
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${main.length}, minmax(0, 1fr))` }}>{main}</div>
+      {!legal.canRaise && legal.raiseLocked && <span className="text-[12px] hl-muted px-1">The last all-in was not a full raise, so you may only call or fold.</span>}
+    </div>
+  );
+}
+
+/* ---------- Hand review: the analysis of every decision, after each hand ---------- */
+
+function DecisionRow({ review, an, settings, open, onToggle }) {
+  const grade = review ? gradeLabel(review.lossBB) : null;
+  const lesson = review && an && an.status === 'done' ? keyLessons(an, review.choice)[0] : null;
+  return (
+    <div className="hl-sub">
+      <button type="button" className="w-full text-left px-3 py-3 flex flex-col gap-1.5" aria-expanded={open} onClick={onToggle}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="hl-label w-16 shrink-0">{review ? STREET_LABEL[review.street] : '…'}</span>
+          <span className="font-semibold text-[15px]">{review ? review.label : 'Analysing…'}</span>
+          {grade && <GradeBadge grade={grade} />}
+          <ChevronRight size={16} className="hl-brass ml-auto shrink-0" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }} />
+        </span>
+        {review && <span className="text-[13px] hl-muted">{verdictText(review)}</span>}
+        {!open && lesson && <span className="text-[13px] flex gap-1.5"><Lightbulb size={14} className="hl-brass shrink-0 mt-0.5" />{lesson}</span>}
+      </button>
+      {open && (
+        <div className="px-3 pb-4 pt-1 border-t hl-bl">
+          {an ? <AnalysisBody an={an} review={review} settings={settings} /> : <p className="text-[13px] hl-muted py-3">The detailed numbers for this move are no longer in memory; only the most recent hands keep them.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HandReview({ record, reviews, analyses, settings, onClose, onNext, onGuide }) {
+  const [openKey, setOpenKey] = useState(null);
+  const rows = record.keys.map((k) => ({ k, review: reviews.find((r) => r.key === k), an: analyses.get(k) }));
+  const graded = rows.filter((r) => r.review);
+  const best = graded.filter((r) => r.review.lossBB <= 0.25).length;
+  const lost = graded.reduce((s, r) => s + r.review.lossBB, 0);
+  return (
+    <Modal labelledBy="hl-hand-title" onClose={onClose} wide>
+      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
+        <div className="flex flex-col gap-1 min-w-0">
+          <span className="hl-label">Hand {record.handId} review</span>
+          <h2 id="hl-hand-title" className="hl-display text-[20px] font-semibold flex flex-wrap items-center gap-2">
+            {record.headline}
+            <span className="hl-mono text-[15px] rounded-full px-2 py-0.5" style={{ border: '1px solid var(--line2)', color: 'var(--text)' }}>{record.net >= 0 ? '+' : '−'}{fmtInt(Math.abs(record.net))}</span>
+          </h2>
+          {graded.length > 0 && <p className="text-[13px] hl-muted">{graded.length} decision{graded.length === 1 ? '' : 's'} · {best} best move{best === 1 ? '' : 's'} · gave up {lost.toFixed(2)} BB</p>}
+        </div>
+        <button type="button" className="hl-btn !p-2 shrink-0" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="overflow-y-auto px-4 sm:px-5 py-4 flex flex-col gap-5">
+        <section className="flex flex-col gap-2.5">
+          <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Eye size={16} className="hl-brass" />What happened</h3>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
+            <span className="flex items-center gap-1.5"><span className="hl-faint w-12">You</span><Cards cards={record.heroHole} fourColor={settings.fourColor} /></span>
+            {record.board.length > 0 && <span className="flex items-center gap-1.5"><span className="hl-faint">Board</span><Cards cards={record.board} fourColor={settings.fourColor} /></span>}
+          </div>
+          {record.opponents.map((o) => (
+            <div key={o.name} className="flex flex-wrap items-center gap-2 text-[13px]">
+              <span className="hl-faint w-12">{o.name}</span>
+              <Cards cards={o.hole} fourColor={settings.fourColor} />
+              <span className="hl-muted">{ARCHETYPES[o.arch]?.short} · {o.shown ? 'shown at the showdown' : o.folded ? 'folded (revealed here for practice)' : 'not shown (revealed here for practice)'}{o.desc ? ` · ${o.desc}` : ''}</span>
+            </div>
+          ))}
+          {record.story && <p className="text-[14px] hl-muted">{record.story}</p>}
+        </section>
+        <section className="flex flex-col gap-2">
+          <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Brain size={16} className="hl-brass" />Your decisions</h3>
+          {rows.length === 0 && <p className="text-[13px] hl-muted">You had no decision to make this hand.</p>}
+          {rows.map((r) => <DecisionRow key={r.k} review={r.review} an={r.an} settings={settings} open={openKey === r.k} onToggle={() => setOpenKey(openKey === r.k ? null : r.k)} />)}
+          {rows.length > 0 && <p className="text-[12px] hl-faint">Tap a decision for the full mental maths: your hand, the price, outs, equity and how each option scored.</p>}
+        </section>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t hl-bl">
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onGuide}><BookOpen size={12} />How to do this maths</button>
+        {onNext
+          ? <button type="button" className="hl-btn hl-btn-primary hl-big px-6 flex items-center gap-2" onClick={onNext} autoFocus><Play size={16} />Next hand</button>
+          : <button type="button" className="hl-btn hl-big px-6" onClick={onClose} autoFocus>Close</button>}
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- History and settings sheets ---------- */
+
+function sessionStats(reviews) {
+  const n = reviews.length;
+  const best = reviews.filter((r) => r.lossBB <= 0.25).length;
+  return { n, best, rate: n ? best / n : null, lost: reviews.reduce((s, r) => s + r.lossBB, 0) };
+}
+
+function HistorySheet({ hands, reviews, game, onOpenHand, onClose, onResetStats }) {
+  const st = sessionStats(reviews);
+  const hero = game.players[0];
+  const net = (game.handOver ? hero.stack : hero.stack + hero.totalBet) - game.config.startingStack * (1 + hero.rebuys);
+  const Tile = ({ label, value, sub }) => <div className="hl-sub px-3 py-2 flex flex-col"><span className="hl-label">{label}</span><span className="hl-display text-[20px] font-semibold">{value}</span>{sub && <span className="text-[11px] hl-muted">{sub}</span>}</div>;
+  const gradeColor = { best: 'var(--good)', small: 'var(--warn)', mistake: 'var(--serious)', blunder: 'var(--crit)' };
+  return (
+    <Modal labelledBy="hl-hist-title" onClose={onClose} wide>
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
+        <h2 id="hl-hist-title" className="hl-display text-[20px] font-semibold flex items-center gap-2"><History size={18} className="hl-brass" />Your play</h2>
+        <button type="button" className="hl-btn !p-2" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="overflow-y-auto px-4 sm:px-5 py-4 flex flex-col gap-5">
+        <div className="grid grid-cols-2 gap-2">
+          <Tile label="Decisions" value={fmtInt(st.n)} sub="graded so far" />
+          <Tile label="Best moves" value={st.rate == null ? '–' : fmtPct(st.rate, 0)} sub="within 0.25 BB of the best" />
+          <Tile label="Given up" value={`${st.lost.toFixed(1)} BB`} sub="average value lost to mistakes" />
+          <Tile label="Chips this session" value={`${net >= 0 ? '+' : '−'}${fmtInt(Math.abs(net))}`} sub={`${game.handId} hands${hero.rebuys ? `, ${hero.rebuys} rebuy${hero.rebuys > 1 ? 's' : ''}` : ''}`} />
+        </div>
+        <section className="flex flex-col gap-2">
+          <h3 className="hl-display text-[16px] font-semibold">Recent hands</h3>
+          {hands.length === 0 && <p className="text-[13px] hl-muted">Finished hands appear here. Tap one to review it.</p>}
+          {hands.map((h) => {
+            const rs = h.keys.map((k) => reviews.find((r) => r.key === k)).filter(Boolean);
+            return (
+              <button key={h.handId} type="button" className="hl-sub px-3 py-2.5 flex items-center gap-3 text-left" onClick={() => onOpenHand(h.handId)}>
+                <span className="hl-mono text-[12px] hl-faint w-10">#{h.handId}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[14px] font-semibold truncate">{h.headline}</span>
+                  <span className="flex items-center gap-1 mt-1" aria-label={`${rs.length} decisions`}>{rs.map((r) => <span key={r.key} className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: gradeColor[gradeLabel(r.lossBB).key] }} title={`${r.label}: ${gradeLabel(r.lossBB).label}`} />)}{rs.length === 0 && <span className="text-[12px] hl-faint">no decisions</span>}</span>
+                </span>
+                <span className="hl-mono text-[14px]">{h.net >= 0 ? '+' : '−'}{fmtInt(Math.abs(h.net))}</span>
+                <ChevronRight size={16} className="hl-brass" />
+              </button>
+            );
+          })}
+        </section>
+        <Collapsible title="This hand, action by action" icon={ListChecks}><ActionLog g={game} /></Collapsible>
+        <button type="button" className="hl-chipbtn self-start flex items-center gap-1" onClick={onResetStats}><RotateCcw size={12} />Reset decision stats</button>
+      </div>
+    </Modal>
+  );
+}
+
+function SettingsSheet({ settings, setSettings, onNewSession, onClose, pendingChange }) {
+  const set = (patch) => setSettings((s) => ({ ...s, ...patch }));
+  return (
+    <Modal labelledBy="hl-set-title" onClose={onClose} wide>
+      <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
+        <h2 id="hl-set-title" className="hl-display text-[20px] font-semibold flex items-center gap-2"><Settings size={18} className="hl-brass" />Table settings</h2>
+        <button type="button" className="hl-btn !p-2" onClick={onClose} aria-label="Close"><X size={18} /></button>
+      </div>
+      <div className="overflow-y-auto px-4 sm:px-5 py-4 flex flex-col gap-5">
+        <section className="flex flex-col gap-2">
+          <span className="hl-label">When to show the analysis</span>
+          <div className="flex flex-col gap-1.5">
+            {[
+              ['hand', 'After each hand', 'Play the hand without interruptions, then review every decision. Recommended.'],
+              ['move', 'After each move', 'Pause after every decision to check your maths straight away.'],
+              ['off', 'Only when I ask', 'A small note after each hand; open the review from it or from Your play.'],
+            ].map(([v, l, d]) => (
+              <label key={v} className="hl-sub px-3 py-2.5 flex items-start gap-3 cursor-pointer">
+                <input type="radio" name="hl-analysis" className="hl-range mt-1" style={{ width: 16, height: 16, flex: 'none' }} checked={settings.analysisMode === v} onChange={() => set({ analysisMode: v })} />
+                <span className="flex flex-col"><span className="text-[14px] font-semibold">{l}</span><span className="text-[12px] hl-muted">{d}</span></span>
+              </label>
+            ))}
+          </div>
+        </section>
+        <section className="flex flex-col gap-3">
+          <span className="hl-label">Table</span>
+          <div className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Players</span>
+            <Seg label="Number of players" value={settings.numPlayers} onChange={(v) => set({ numPlayers: v })} options={[{ value: 2, label: 'Heads-up' }, { value: 3, label: '3' }, { value: 4, label: '4' }]} />
+          </div>
+          {Array.from({ length: settings.numPlayers - 1 }, (_, i) => (
+            <label key={i} className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">{['Ava', 'Bruno', 'Chen'][i]}</span>
+              <select className="hl-select" value={settings.archetypes[i]} onChange={(e) => { const a = settings.archetypes.slice(); a[i] = e.target.value; set({ archetypes: a }); }}>
+                {ARCHETYPE_KEYS.map((k) => <option key={k} value={k}>{ARCHETYPES[k].name}</option>)}
+              </select>
+            </label>
+          ))}
+          <div className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Speed</span>
+            <Seg label="Opponent speed" value={settings.speed} onChange={(v) => set({ speed: v })} options={[{ value: 'slow', label: 'Slow' }, { value: 'normal', label: 'Normal' }, { value: 'fast', label: 'Fast' }]} />
+          </div>
+          {pendingChange && <span className="text-[12px] hl-brass">Table changes apply from the next hand.</span>}
+        </section>
+        <section className="flex flex-col gap-3">
+          <span className="hl-label">Display</span>
+          <Toggle id="hl-showhand" checked={settings.showHand} onChange={(v) => set({ showHand: v })} label="Name and highlight my hand" sub="Turn off to practise reading hands yourself." />
+          <Toggle id="hl-4c" checked={settings.fourColor} onChange={(v) => set({ fourColor: v })} label="Four-colour deck" sub="Spades black, hearts red, diamonds blue, clubs green." />
+          <Toggle id="hl-hints" checked={settings.hints} onChange={(v) => set({ hints: v })} label="Rule hints on the table (ⓘ)" />
+        </section>
+        <button type="button" className="hl-chipbtn self-start flex items-center gap-1" onClick={() => { onNewSession(); onClose(); }}><RotateCcw size={12} />New session (reset chips)</button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- Play ---------- */
+
+function PlayView({ settings, setSettings, reviews, setReviews, onGoGuide, active, sheet, setSheet }) {
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+  const [game, setGame] = useState(() => { const cfg = configFromSettings(settings); return startHand(newGame(cfg), Math.random, cfg); });
+  const analyses = useRef(new Map());
+  const [anTick, setAnTick] = useState(0);
+  const [pending, setPending] = useState([]);
+  const [dialogKey, setDialogKey] = useState(null);
+  const [hands, setHands] = useState([]);
+  const [reviewHand, setReviewHand] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [raiseTo, setRaiseTo] = useState(0);
+  const [hint, setHint] = useState(null);
+  const decisions = useRef([]);
+  const handStart = useRef({ handId: game.handId, chips: game.players[0].stack + game.players[0].totalBet });
+  const heroTurn = !game.handOver && game.toAct === 0;
+  const curKey = heroTurn ? `${game.handId}:${game.actionSeq}` : null;
+  const delay = SPEED_MS[settings.speed] || 750;
+  const paused = dialogKey != null || hint != null || sheet != null || reviewHand != null || !active;
+
+  useEffect(() => {
+    if (paused || game.handOver || game.runout || game.toAct < 0 || game.players[game.toAct].isHero) return undefined;
+    const t = setTimeout(() => {
+      const act = aiDecide(game, game.toAct);
+      setGame((g) => (g === game ? applyActionModeled(g, g.toAct, act) : g));
+    }, delay);
+    return () => clearTimeout(t);
+  }, [game, delay, paused]);
+
+  useEffect(() => {
+    if (paused || !game.runout || game.handOver) return undefined;
+    const t = setTimeout(() => setGame((g) => (g === game ? runoutStep(g) : g)), Math.max(700, delay + 150));
+    return () => clearTimeout(t);
+  }, [game, delay, paused]);
+
+  useEffect(() => {
+    handStart.current = { handId: game.handId, chips: game.players[0].stack + game.players[0].totalBet };
+  }, [game.handId]);
+
+  // Analyse each decision as soon as it comes up; nothing is shown until you have acted.
+  useEffect(() => {
+    if (!heroTurn || analyses.current.has(curKey)) return;
+    const key = curKey;
+    const snap = buildSnapshot(game, 0);
+    analyses.current.set(key, { status: 'computing', key });
+    if (analyses.current.size > 150) analyses.current.delete(analyses.current.keys().next().value);
+    runGenerator(analyzeDecision(snap),
+      (res) => { analyses.current.set(key, { status: 'done', ...res }); setAnTick((t) => t + 1); },
+      (err) => { analyses.current.set(key, { status: 'error', key, error: String(err && err.message ? err.message : err) }); setAnTick((t) => t + 1); });
+  }, [heroTurn, curKey, game]);
+
+  useEffect(() => {
+    if (!heroTurn) return;
+    const legal = legalActions(game, 0);
+    if (!legal.canRaise) return;
+    const sizes = sizingOptions(game, 0);
+    const pickSize = sizes.find((s) => s.key === '2.5x') || sizes.find((s) => s.key === '3xr') || sizes.find((s) => s.key === 'f0.5') || sizes.find((s) => s.key === 'f0.75') || sizes[0];
+    setRaiseTo(pickSize ? pickSize.to : legal.minTo);
+  }, [curKey]);
+
+  // Grade each move once its analysis is ready.
+  useEffect(() => {
+    if (!pending.length) return;
+    const ready = pending.filter((p) => { const an = analyses.current.get(p.key); return an && an.status !== 'computing'; });
+    if (!ready.length) return;
+    setPending((list) => list.filter((p) => !ready.includes(p)));
+    const graded = ready.filter((p) => analyses.current.get(p.key).status === 'done').map((p) => {
+      const an = analyses.current.get(p.key);
+      const ev = evOfChoice(an, p.choice);
+      const bestEV = Math.max(an.best.ev, ev);
+      const loss = Math.max(0, bestEV - ev);
+      return {
+        key: p.key, handId: p.handId, t: Date.now(), street: p.street, label: p.label, choice: p.choice, ev, bestEV,
+        bestLabel: ev >= an.best.ev ? p.label : an.best.label, loss, lossBB: loss / an.snap.bb, E: an.range.E,
+      };
+    });
+    if (graded.length) setReviews((list) => [...graded.reverse(), ...list].slice(0, 400));
+  }, [pending, anTick, setReviews]);
+
+  // When a hand ends, keep a record of it and open its review.
+  useEffect(() => {
+    if (!game.handOver) return undefined;
+    const hero = game.players[0];
+    const keys = decisions.current.filter((d) => d.handId === game.handId).map((d) => d.key);
+    const record = {
+      handId: game.handId, headline: resultHeadline(game), story: showdownStory(game), net: hero.stack - handStart.current.chips,
+      heroHole: hero.hole.slice(), board: game.board.slice(), keys,
+      opponents: game.players.filter((p) => !p.isHero).map((p) => ({ name: p.name, arch: p.arch, hole: p.hole.slice(), folded: p.folded, shown: game.result?.type === 'showdown' && !p.folded, desc: game.result?.hands?.[p.id]?.desc })),
+    };
+    setHands((list) => (list.some((h) => h.handId === record.handId) ? list : [record, ...list].slice(0, 30)));
+    const mode = settingsRef.current.analysisMode;
+    if (keys.length && mode === 'hand') {
+      const t = setTimeout(() => setReviewHand(record.handId), 700);
+      return () => clearTimeout(t);
+    }
+    if (keys.length && mode === 'off') setToast(record.handId);
+    return undefined;
+  }, [game.handOver, game.handId]);
+
+  useEffect(() => {
+    if (toast == null) return undefined;
+    const t = setTimeout(() => setToast(null), 7000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const act = useCallback((choice) => {
+    if (!heroTurn || paused) return;
+    const legal = legalActions(game, 0);
+    let c = choice;
+    if (c.type === 'allin') c = legal.canRaise ? { type: legal.isBet ? 'bet' : 'raise', to: legal.maxTo } : { type: 'call' };
+    if ((c.type === 'bet' || c.type === 'raise') && !(c.to === legal.maxTo || (c.to >= legal.minTo && c.to <= legal.maxTo))) return;
+    decisions.current.push({ key: curKey, handId: game.handId });
+    if (decisions.current.length > 600) decisions.current.splice(0, 200);
+    setPending((list) => [...list, { key: curKey, handId: game.handId, choice: c, label: choiceLabel(c, legal), street: game.street }]);
+    if (settingsRef.current.analysisMode === 'move') setDialogKey(curKey);
+    setGame((g) => (g === game ? applyActionModeled(g, 0, c) : g));
+  }, [heroTurn, paused, game, curKey]);
+
+  const nextHand = useCallback(() => {
+    setReviewHand(null);
+    setToast(null);
+    setGame((g) => (g.handOver ? startHand(g, Math.random, configFromSettings(settingsRef.current)) : g));
+  }, []);
+  const newSession = useCallback(() => {
+    const cfg = configFromSettings(settingsRef.current);
+    analyses.current.clear();
+    decisions.current = [];
+    setHands([]); setDialogKey(null); setReviewHand(null); setToast(null);
+    setGame(startHand(newGame(cfg), Math.random, cfg));
+  }, []);
+  const closeDialog = useCallback(() => setDialogKey(null), []);
+  const closeHint = useCallback(() => setHint(null), []);
+  const closeSheet = useCallback(() => setSheet(null), [setSheet]);
+  const closeReview = useCallback(() => setReviewHand(null), []);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || paused) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+      const k = e.key.toLowerCase();
+      if (game.handOver) { if (k === 'n') { e.preventDefault(); nextHand(); } return; }
+      if (!heroTurn) return;
+      const legal = legalActions(game, 0);
+      if (k === 'f' && legal.canFold) act({ type: 'fold' });
+      else if (k === 'c' || k === 'k') act(legal.canCheck ? { type: 'check' } : { type: 'call' });
+      else if ((k === 'r' || k === 'b') && legal.canRaise) act({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo });
+      else if (k === 'a' && (legal.canRaise || legal.canCall)) act({ type: 'allin' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, paused, game, heroTurn, act, nextHand, raiseTo]);
+
+  const heroFive = settings.showHand && !game.players[0].folded && game.board.length >= 3 && !game.result
+    ? bestFive([...game.players[0].hole, ...game.board], 2).five : null;
+  const pendingChange = settings.numPlayers !== game.players.length || game.players.some((p, i) => !p.isHero && p.arch !== settings.archetypes[i - 1]);
+  const currentRecord = game.handOver ? hands.find((h) => h.handId === game.handId) : null;
+  const reviewRecord = reviewHand != null ? hands.find((h) => h.handId === reviewHand) : null;
+  void anTick;
+
+  return (
+    <div className="mx-auto w-full max-w-[920px] flex flex-col gap-2 hl-noselect">
+      <PokerTable g={game} settings={settings} onHint={setHint} heroFive={heroFive} />
+      <div className="sticky z-20" style={{ bottom: 'calc(var(--hl-nav) + 8px)' }}>
+        <ActionDock g={game} settings={settings} onAct={act} onNext={nextHand} raiseTo={raiseTo} setRaiseTo={setRaiseTo} onHint={setHint}
+          onReview={() => setReviewHand(game.handId)} canReview={!!currentRecord && currentRecord.keys.length > 0} />
+      </div>
+      {toast != null && (
+        <div className="fixed left-1/2 z-40 hl-panel hl-up px-3 py-2 flex items-center gap-3 text-[13px] shadow-lg" style={{ bottom: 'calc(var(--hl-nav) + 150px)', transform: 'translateX(-50%)', maxWidth: 'calc(100vw - 32px)' }} role="status">
+          <Brain size={16} className="hl-brass" />
+          <span>Hand {toast} is ready to review.</span>
+          <button type="button" className="hl-chipbtn shrink-0" onClick={() => { setReviewHand(toast); setToast(null); }}>Review</button>
+        </div>
+      )}
+      {dialogKey && <AnalysisDialog key={dialogKey} an={analyses.current.get(dialogKey)} review={reviews.find((r) => r.key === dialogKey)} settings={settings} onClose={closeDialog} onGuide={() => { closeDialog(); onGoGuide(); }} />}
+      {reviewRecord && (
+        <HandReview key={reviewRecord.handId} record={reviewRecord} reviews={reviews} analyses={analyses.current} settings={settings} onClose={closeReview}
+          onNext={game.handOver && reviewRecord.handId === game.handId ? nextHand : null} onGuide={() => { closeReview(); onGoGuide(); }} />
+      )}
+      {sheet === 'history' && <HistorySheet hands={hands} reviews={reviews} game={game} onClose={closeSheet} onOpenHand={(id) => { setSheet(null); setReviewHand(id); }} onResetStats={() => setReviews([])} />}
+      {sheet === 'settings' && <SettingsSheet settings={settings} setSettings={setSettings} onNewSession={newSession} onClose={closeSheet} pendingChange={pendingChange} />}
+      {hint && <HintDialog topic={hint} game={game} onClose={closeHint} />}
+    </div>
+  );
+}
+
+/* ---------- Train: hand-recognition sessions ---------- */
+
+const LEVELS = ['Beginner', 'Intermediate', 'Advanced', 'Test'];
+const Stars = ({ n, size = 14 }) => (
+  <span className="inline-flex gap-0.5" aria-label={`${n} of 3 stars`}>
+    {[0, 1, 2].map((i) => <span key={i} style={{ fontSize: size, lineHeight: 1, color: i < n ? 'var(--brass)' : '#34474f' }}>★</span>)}
+  </span>
+);
+
+function TrainHub({ progress, onStart }) {
+  const totals = TRAINING_SESSIONS.reduce((a, s) => {
+    const p = progress[s.key];
+    if (p) { a.answered += p.answered; a.correct += p.correct; a.stars += p.bestStars; }
+    return a;
+  }, { answered: 0, correct: 0, stars: 0 });
+  return (
+    <div className="mx-auto w-full max-w-[920px] flex flex-col gap-5">
+      <div className="hl-panel p-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 className="hl-display text-[22px] font-extrabold">Train your eye</h2>
+          <p className="text-[14px] hl-muted">Short sessions of ten questions. Each one teaches a skill you use at the table: ranking hands, reading the board, comparing hands at a showdown, spotting draws and doing the maths fast.</p>
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="hl-sub py-2"><div className="hl-display text-[20px] font-semibold">{fmtInt(totals.answered)}</div><div className="hl-label">answered</div></div>
+          <div className="hl-sub py-2"><div className="hl-display text-[20px] font-semibold">{totals.answered ? fmtPct(totals.correct / totals.answered, 0) : '–'}</div><div className="hl-label">correct</div></div>
+          <div className="hl-sub py-2"><div className="hl-display text-[20px] font-semibold">{totals.stars}<span className="text-[13px] hl-muted">/{TRAINING_SESSIONS.length * 3}</span></div><div className="hl-label">stars</div></div>
+        </div>
+      </div>
+      {LEVELS.map((lvl) => (
+        <section key={lvl} className="flex flex-col gap-2">
+          <h3 className="hl-label px-1">{lvl}</h3>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {TRAINING_SESSIONS.filter((s) => s.level === lvl).map((s) => {
+              const p = progress[s.key];
+              return (
+                <button key={s.key} type="button" className="hl-panel p-4 text-left flex flex-col gap-2 hover:border-[#4a616b]" onClick={() => onStart(s.key)}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="hl-display text-[17px] font-semibold">{s.title}</span>
+                    <Stars n={p ? p.bestStars : 0} />
+                  </span>
+                  <span className="text-[13px] hl-muted">{s.blurb}</span>
+                  <span className="flex items-center justify-between text-[12px] hl-faint">
+                    <span>{s.count} questions{s.timed ? ' · timed' : ''}</span>
+                    <span>{p ? `best ${p.best}/${s.count} · played ${p.attempts}×` : 'not played yet'}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function CardGroup({ label, cards, fourColor, size = 'lg', state }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="hl-label">{label}</span>
+      <div className="flex flex-wrap gap-1.5">{cards.map((c) => <PlayingCard key={c} card={c} size={size} fourColor={fourColor} state={state ? state(c) : null} />)}</div>
+    </div>
+  );
+}
+
+function ChoiceQuestion({ q, answer, onAnswer, fourColor }) {
+  const done = answer !== undefined;
+  const tiles = q.options.some((o) => o.cards);
+  const styleFor = (o) => {
+    if (!done) return {};
+    if (o.id === q.answer) return { borderColor: 'var(--good)', boxShadow: '0 0 0 1px var(--good)' };
+    if (o.id === answer) return { borderColor: 'var(--crit)', boxShadow: '0 0 0 1px var(--crit)' };
+    return { opacity: 0.55 };
+  };
+  const mark = (o) => (done && o.id === q.answer ? <Check size={16} color="var(--good)" strokeWidth={3} /> : done && o.id === answer ? <X size={16} color="var(--crit)" strokeWidth={3} /> : null);
+  return (
+    <div className="flex flex-col gap-4">
+      {q.cards.length > 0 && (
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          {q.cards.map((g) => <CardGroup key={g.label} label={g.label} cards={g.cards} fourColor={fourColor} size={g.cards.length > 2 ? 'lg' : 'md'} />)}
+        </div>
+      )}
+      {tiles ? (
+        <div className="grid grid-cols-2 gap-2">
+          {q.options.map((o) => (
+            <button key={o.id} type="button" disabled={done} onClick={() => onAnswer(o.id)} className="hl-sub p-3 flex flex-col items-start gap-2 text-left disabled:cursor-default" style={styleFor(o)}>
+              <span className="flex items-center gap-2 text-[13px] font-semibold w-full">{o.label}<span className="ml-auto">{mark(o)}</span></span>
+              <span className="flex flex-wrap gap-1">{o.cards.map((c) => <PlayingCard key={c} card={c} size={o.cards.length > 2 ? 'sm' : 'md'} fourColor={fourColor} />)}</span>
+              {(done || !q.hideSubs) && o.sub && <span className="text-[12px] hl-muted">{o.sub}</span>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-2" style={{ gridTemplateColumns: q.options.length > 3 ? 'repeat(2, minmax(0,1fr))' : `repeat(${q.options.length}, minmax(0,1fr))` }}>
+          {q.options.map((o) => (
+            <button key={o.id} type="button" disabled={done} onClick={() => onAnswer(o.id)} className="hl-btn hl-big flex items-center justify-center gap-2 text-center disabled:cursor-default !opacity-100" style={styleFor(o)}>
+              {o.label}{mark(o)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Best5Question({ q, answer, onAnswer, fourColor }) {
+  const [sel, setSel] = useState([]);
+  const [cat, setCat] = useState(null);
+  const done = answer !== undefined;
+  const result = done ? checkAnswer(q, answer) : null;
+  const toggle = (c) => { if (done) return; setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : s.length >= 5 ? s : [...s, c])); };
+  const stateOf = (c) => {
+    if (!done) return sel.includes(c) ? 'sel' : null;
+    if (result.fiveOK) return answer.five.includes(c) ? 'right' : 'dim';
+    if (q.best.five.includes(c)) return 'right';
+    return answer.five.includes(c) ? 'wrong' : 'dim';
+  };
+  const Row = ({ label, cards }) => (
+    <div className="flex flex-col gap-1.5"><span className="hl-label">{label}</span>
+      <div className="flex flex-wrap gap-1.5">{cards.map((c) => <PlayingCard key={c} card={c} size="lg" fourColor={fourColor} state={stateOf(c)} onClick={done ? undefined : () => toggle(c)} />)}</div>
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-3"><Row label="Your cards" cards={q.hole} /><Row label="Board" cards={q.board} /></div>
+      <span className="text-[13px] hl-muted">{done ? (result.fiveOK ? 'Right five cards.' : 'Green: the best five.') : `${sel.length} of 5 cards selected`}</span>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+        {CAT_OPTIONS.map((o) => (
+          <button key={o.id} type="button" disabled={done} className="hl-chipbtn !py-2.5 !text-[13px] disabled:cursor-default" aria-pressed={!done && cat === o.id}
+            style={done ? (o.id === q.best.category ? { borderColor: 'var(--good)', boxShadow: '0 0 0 1px var(--good)' } : o.id === answer.category ? { borderColor: 'var(--crit)' } : { opacity: 0.5 }) : undefined}
+            onClick={() => setCat(o.id)}>{o.label}</button>
+        ))}
+      </div>
+      {!done && <button type="button" className="hl-btn hl-btn-primary hl-big" disabled={sel.length !== 5 || cat == null} onClick={() => onAnswer({ five: sel, category: cat })}>Check</button>}
+    </div>
+  );
+}
+
+function feedbackFor(q, answer) {
+  if (q.kind === 'best5') {
+    const r = checkAnswer(q, answer);
+    const notes = [`The best hand is ${q.best.desc}.`];
+    if (!r.fiveOK) notes.push(`Your five made ${describeScore(score(answer.five, 5))}.`);
+    if (!r.catOK) notes.push(`You named it ${CATEGORY_NAMES[answer.category]}; it is ${q.best.name}.`);
+    if (q.best.holeUsed === 0) notes.push('The board plays: neither of your cards improves the best five.');
+    if (q.best.equivalentSets > 1) notes.push(`${q.best.equivalentSets} different sets of five tie for best here; any of them counts.`);
+    return { correct: r.correct, text: notes.join(' '), reveal: r.fiveOK ? [] : [{ label: 'Best five', cards: q.best.five }] };
+  }
+  return { correct: answer === q.answer, text: q.explain, reveal: q.reveal || [] };
+}
+
+function SessionRunner({ run, setRun, onExit, onDone, fourColor }) {
+  const def = TRAINING_SESSIONS.find((s) => s.key === run.key);
+  const q = run.questions[run.idx];
+  const answer = run.answers[run.idx];
+  const done = answer !== undefined;
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!def.timed || run.finished) return undefined;
+    const t = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(t);
+  }, [def.timed, run.finished]);
+  const answerIt = (a) => setRun((r) => ({ ...r, answers: Object.assign([...r.answers], { [r.idx]: a }) }));
+  const next = () => {
+    if (run.idx + 1 < run.questions.length) setRun((r) => ({ ...r, idx: r.idx + 1 }));
+    else { setRun((r) => ({ ...r, finished: Date.now() })); onDone(run); }
+  };
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Enter' && done && e.target.tagName !== 'BUTTON') { e.preventDefault(); next(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  });
+  if (run.finished) return <SessionSummary run={run} def={def} onRetry={() => onExit(run.key)} onBack={() => onExit(null)} fourColor={fourColor} />;
+  const fb = done ? feedbackFor(q, answer) : null;
+  const elapsed = Math.round(((run.finished || now) - run.t0) / 1000);
+  return (
+    <div className="mx-auto w-full max-w-[720px] flex flex-col gap-4 hl-noselect">
+      <div className="flex items-center gap-3">
+        <button type="button" className="hl-iconbtn" aria-label="Leave session" onClick={() => onExit(null)}><X size={18} /></button>
+        <div className="flex-1 flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[13px]"><span className="font-semibold">{def.title}</span><span className="hl-mono hl-muted">{run.idx + 1} / {run.questions.length}{def.timed ? ` · ${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, '0')}` : ''}</span></div>
+          <div className="h-1.5 rounded-full overflow-hidden" style={{ background: '#25343c' }}><div className="h-full rounded-full" style={{ width: `${((run.idx + (done ? 1 : 0)) / run.questions.length) * 100}%`, background: 'var(--brass)', transition: 'width .25s' }} /></div>
+        </div>
+      </div>
+      <div className="hl-panel p-4 sm:p-5 flex flex-col gap-4">
+        <h2 className="hl-display text-[19px] font-semibold">{q.prompt}</h2>
+        {q.kind === 'best5'
+          ? <Best5Question key={run.idx} q={q} answer={answer} onAnswer={answerIt} fourColor={fourColor} />
+          : <ChoiceQuestion key={run.idx} q={q} answer={answer} onAnswer={answerIt} fourColor={fourColor} />}
+      </div>
+      {fb && (
+        <div className="hl-panel p-4 flex flex-col gap-3 hl-in" role="status">
+          <span className="flex items-center gap-2 hl-display text-[17px] font-semibold">
+            {fb.correct ? <Check size={18} color="var(--good)" strokeWidth={3} /> : <X size={18} color="var(--crit)" strokeWidth={3} />}{fb.correct ? 'Correct' : 'Not quite'}
+          </span>
+          <p className="text-[14px] hl-muted">{fb.text}</p>
+          {fb.reveal.map((g) => <CardGroup key={g.label} label={g.label} cards={g.cards} fourColor={fourColor} size="sm" />)}
+          <button type="button" className="hl-btn hl-btn-primary hl-big" onClick={next} autoFocus>{run.idx + 1 < run.questions.length ? 'Next question' : 'See results'}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SessionSummary({ run, def, onRetry, onBack, fourColor }) {
+  const results = run.questions.map((q, i) => ({ q, a: run.answers[i], fb: feedbackFor(q, run.answers[i]) }));
+  const correct = results.filter((r) => r.fb.correct).length;
+  const stars = starsFor(correct, results.length);
+  const secs = Math.round((run.finished - run.t0) / 1000);
+  const [open, setOpen] = useState(null);
+  return (
+    <div className="mx-auto w-full max-w-[720px] flex flex-col gap-4">
+      <div className="hl-panel p-5 flex flex-col items-center text-center gap-2 hl-in">
+        <span className="hl-label">{def.title}</span>
+        <Stars n={stars} size={34} />
+        <span className="hl-display text-[34px] font-extrabold">{correct} / {results.length}</span>
+        <span className="text-[14px] hl-muted">{stars === 3 ? 'Perfect session.' : stars === 2 ? 'Strong: one more push for three stars.' : stars === 1 ? 'Getting there. Read the explanations below, then try again.' : 'Review the misses below; each one explains the rule.'} {Math.floor(secs / 60)}:{String(secs % 60).padStart(2, '0')} total.</span>
+        <div className="grid grid-cols-2 gap-2 w-full mt-2">
+          <button type="button" className="hl-btn hl-big" onClick={onBack}>All sessions</button>
+          <button type="button" className="hl-btn hl-btn-primary hl-big flex items-center justify-center gap-2" onClick={onRetry}><RotateCcw size={16} />New questions</button>
+        </div>
+      </div>
+      <section className="flex flex-col gap-2">
+        <h3 className="hl-label px-1">Your answers</h3>
+        {results.map((r, i) => (
+          <div key={i} className="hl-sub">
+            <button type="button" className="w-full text-left px-3 py-3 flex items-center gap-2" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+              {r.fb.correct ? <Check size={16} color="var(--good)" strokeWidth={3} className="shrink-0" /> : <X size={16} color="var(--crit)" strokeWidth={3} className="shrink-0" />}
+              <span className="text-[14px] flex-1 min-w-0 truncate">{i + 1}. {r.q.prompt}</span>
+              <ChevronRight size={16} className="hl-brass shrink-0" style={{ transform: open === i ? 'rotate(90deg)' : 'none' }} />
+            </button>
+            {open === i && (
+              <div className="px-3 pb-3 flex flex-col gap-2">
+                {r.q.kind === 'best5'
+                  ? <CardGroup label="Your cards + board" cards={[...r.q.hole, ...r.q.board]} fourColor={fourColor} size="sm" state={(c) => (r.q.best.five.includes(c) ? 'hl' : null)} />
+                  : r.q.cards.map((g) => <CardGroup key={g.label} label={g.label} cards={g.cards} fourColor={fourColor} size="sm" />)}
+                <p className="text-[13px] hl-muted">{r.fb.text}</p>
+              </div>
+            )}
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function TrainView({ settings, active }) {
+  const [progress, setProgress] = usePersistentState('holdem-lab:training:v1', {});
+  const [run, setRun] = useState(null);
+  useBackHandler(active && run != null, () => setRun(null));
+  const start = useCallback((key) => { setRun({ key, questions: makeSession(key), idx: 0, answers: [], t0: Date.now(), finished: null }); window.scrollTo({ top: 0 }); }, []);
+  const onDone = useCallback((r) => {
+    const correct = r.questions.filter((q, i) => feedbackFor(q, r.answers[i]).correct).length;
+    setProgress((p) => {
+      const old = p[r.key] || { attempts: 0, best: 0, bestStars: 0, answered: 0, correct: 0 };
+      return { ...p, [r.key]: { attempts: old.attempts + 1, best: Math.max(old.best, correct), bestStars: Math.max(old.bestStars, starsFor(correct, r.questions.length)), answered: old.answered + r.questions.length, correct: old.correct + correct, last: Date.now() } };
+    });
+  }, [setProgress]);
+  useEffect(() => { if (run) window.scrollTo({ top: 0 }); }, [run && run.idx]);
+  if (run) return <SessionRunner run={run} setRun={setRun} onExit={(again) => { if (again) start(again); else setRun(null); }} onDone={onDone} fourColor={settings.fourColor} />;
+  return <TrainHub progress={progress} onStart={start} />;
+}
+
+/* ---------- Learn ---------- */
+
+function LearnView({ settings, page, setPage }) {
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="mx-auto w-full max-w-[1100px]">
+        <Seg label="Learn" value={page} onChange={setPage} options={[{ value: 'guide', label: 'Mental maths guide', icon: Brain }, { value: 'rules', label: 'Rules', icon: BookOpen }]} />
+      </div>
+      {page === 'guide' ? <GuideView settings={settings} /> : <RulesView settings={settings} />}
+    </div>
+  );
+}
+
 /* ---------- App ---------- */
 
 export default function HoldemLab() {
-  const [settings, setSettings] = usePersistentState('holdem-lab:settings:v2', DEFAULT_SETTINGS);
-  const [reviews, setReviews] = usePersistentState('holdem-lab:moves:v2', []);
+  const [settings, setSettings] = usePersistentState('holdem-lab:settings:v3', DEFAULT_SETTINGS);
+  const [reviews, setReviews] = usePersistentState('holdem-lab:moves:v3', []);
   const [view, setView] = useState('play');
-  const go = useCallback((v) => { setView(v); window.scrollTo({ top: 0 }); }, []);
+  const [learnPage, setLearnPage] = useState('guide');
+  const [playSheet, setPlaySheet] = useState(null);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const go = useCallback((v, page) => { setView(v); if (page) setLearnPage(page); window.scrollTo({ top: 0 }); }, []);
+  useEffect(() => {
+    // Android back button: close the topmost sheet, else return to the table, else leave the app.
+    window.__holdemBack = () => {
+      const top = backStack[backStack.length - 1];
+      if (top) { top(); return true; }
+      if (viewRef.current !== 'play') { go('play'); return true; }
+      return false;
+    };
+    return () => { delete window.__holdemBack; };
+  }, [go]);
   const views = [
-    { key: 'play', label: 'Play', icon: Play },
-    { key: 'guide', label: 'Guide', icon: Brain },
-    { key: 'rules', label: 'Rules', icon: BookOpen },
-    { key: 'drill', label: 'Hand drill', icon: Crosshair },
+    { key: 'play', label: 'Play', icon: Spade },
+    { key: 'train', label: 'Train', icon: Target },
+    { key: 'learn', label: 'Learn', icon: BookOpen },
   ];
+  const isApp = typeof window !== 'undefined' && window.__HOLDEM_ANDROID__;
   return (
     <div className="hl-root">
       <style>{CSS}</style>
-      <div className="mx-auto w-full max-w-[1100px] flex flex-col gap-4">
-        <header className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl" style={{ background: 'radial-gradient(circle at 35% 30%,#2b7d59,#13402f)', boxShadow: '0 0 0 2px #5a3a22' }}>
-              <span className="text-[20px] leading-none" style={{ color: '#fbf8f1' }}>{SUIT_SYMBOLS[0]}</span>
+      <header className="hl-top">
+        <div className="mx-auto w-full max-w-[1100px] flex items-center justify-between gap-3 py-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center w-8 h-8 rounded-lg" style={{ background: 'radial-gradient(circle at 35% 30%,#2b7d59,#13402f)', boxShadow: '0 0 0 2px #5a3a22' }}>
+              <span className="text-[16px] leading-none" style={{ color: '#fbf8f1' }}>{SUIT_SYMBOLS[0]}</span>
             </div>
-            <div>
-              <h1 className="hl-display text-[22px] sm:text-[26px] font-extrabold leading-none">Hold&apos;em Lab</h1>
-              <p className="text-[12px] hl-muted">Play, then check your thinking after every move.</p>
-            </div>
+            <span className="hl-display text-[19px] font-extrabold leading-none">Hold&apos;em Lab</span>
           </div>
-          <nav className="hl-seg" aria-label="Sections">
-            {views.map((v) => <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => go(v.key)}><v.icon size={14} />{v.label}</button>)}
-          </nav>
-        </header>
-        <div hidden={view !== 'play'}>
-          <PlayView settings={settings} setSettings={setSettings} reviews={reviews} setReviews={setReviews} onGoGuide={() => go('guide')} active={view === 'play'} />
+          <div className="flex items-center gap-2">
+            <div className="hidden md:block">
+              <nav className="hl-seg" aria-label="Sections">
+                {views.map((v) => <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => go(v.key)}><v.icon size={14} />{v.label}</button>)}
+              </nav>
+            </div>
+            {view === 'play' && (
+              <>
+                <button type="button" className="hl-iconbtn" aria-label="Your play and hand history" onClick={() => setPlaySheet('history')}><History size={18} /></button>
+                <button type="button" className="hl-iconbtn" aria-label="Table settings" onClick={() => setPlaySheet('settings')}><Settings size={18} /></button>
+              </>
+            )}
+          </div>
         </div>
-        {view === 'guide' && <GuideView settings={settings} />}
-        {view === 'rules' && <RulesView settings={settings} />}
-        {view === 'drill' && <DrillView settings={settings} setSettings={setSettings} active />}
-        <footer className="text-[11px] hl-faint flex flex-wrap gap-x-4 gap-y-1 pt-2">
-          <span className="flex items-center gap-1"><HelpCircle size={12} />Keys: F fold · C check/call · R bet/raise · A all-in · N next hand · Enter continue</span>
-          <span>Blinds 5/10, stacks 1,000 (100 BB).</span>
-        </footer>
-      </div>
+      </header>
+      <main className="hl-main">
+        <div hidden={view !== 'play'}>
+          <PlayView settings={settings} setSettings={setSettings} reviews={reviews} setReviews={setReviews} onGoGuide={() => go('learn', 'guide')} active={view === 'play'} sheet={playSheet} setSheet={setPlaySheet} />
+        </div>
+        {view === 'train' && <TrainView settings={settings} active />}
+        {view === 'learn' && <LearnView settings={settings} page={learnPage} setPage={setLearnPage} />}
+        {!isApp && (
+          <footer className="hidden md:flex mx-auto w-full max-w-[1100px] text-[11px] hl-faint flex-wrap gap-x-4 gap-y-1 pt-6">
+            <span className="flex items-center gap-1"><HelpCircle size={12} />Keys: F fold · C check/call · R bet/raise · A all-in · N next hand · Enter continue</span>
+            <span>Blinds 5/10, stacks 1,000 (100 BB).</span>
+          </footer>
+        )}
+      </main>
+      <nav className="hl-bottom md:hidden" aria-label="Sections">
+        {views.map((v) => (
+          <button key={v.key} type="button" aria-current={view === v.key ? 'page' : undefined} onClick={() => go(v.key)}>
+            <v.icon size={22} strokeWidth={view === v.key ? 2.4 : 1.8} />{v.label}
+          </button>
+        ))}
+      </nav>
     </div>
   );
 }

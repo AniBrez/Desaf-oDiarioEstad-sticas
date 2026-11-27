@@ -8,6 +8,7 @@ import {
   runoutStep, buildPots, aiDecide, buildSnapshot, analyzeDecision, evOfChoice, rangeStats,
   COMBO_ID, NUM_COMBOS, CLASS_NAMES, PREFLOP_EQ, CLASS_TOP, dealDrill, sizingOptions, nCr, cardCode,
   compareHands, SHOWDOWN_EXAMPLES, mentalMath, keyLessons, headsUpPreflopEquity, PREFLOP_MATCHUPS, startingHandTier, gradeLabel,
+  TRAINING_SESSIONS, makeSession, checkAnswer, starsFor, randomHandOfCategory, categoryWhy, COMBO_A, COMBO_B, friendlyClass, handRankText,
 } from '../PokerLab.jsx';
 
 const S = (str) => score(parseCards(str));
@@ -542,8 +543,98 @@ test('pre-flop matchups shown in the guide match reference equities', () => {
 test('starting-hand tiers and grade labels', () => {
   assert.equal(startingHandTier(CLASS_NAMES.indexOf('AA')).key, 'premium');
   assert.equal(startingHandTier(CLASS_NAMES.indexOf('72o')).key, 'weak');
+  // fewer players: the same hand rates higher
+  const s75 = CLASS_NAMES.indexOf('75s');
+  const order = ['weak', 'marginal', 'playable', 'strong', 'premium'];
+  assert.ok(order.indexOf(startingHandTier(s75, 2).key) > order.indexOf(startingHandTier(s75).key));
+  assert.equal(friendlyClass(CLASS_NAMES.indexOf('AKs')), 'A-K suited');
+  assert.equal(friendlyClass(CLASS_NAMES.indexOf('T9o')), '10-9 offsuit');
+  assert.equal(friendlyClass(CLASS_NAMES.indexOf('QQ')), 'pair of Queens');
+  assert.equal(handRankText(CLASS_NAMES.indexOf('AA')), 'in the top 1% of starting hands');
+  assert.match(handRankText(CLASS_NAMES.indexOf('32o')), /^among the weakest [12]% of starting hands$/);
   assert.equal(gradeLabel(0.1).label, 'Best move');
   assert.equal(gradeLabel(1).label, 'Slightly worse');
   assert.equal(gradeLabel(3).label, 'Mistake');
   assert.equal(gradeLabel(9).label, 'Big mistake');
+});
+
+/* ---------------- training sessions ---------------- */
+
+test('randomHandOfCategory deals every category, including the rare ones', () => {
+  const rng = mulberry32(41);
+  for (let cat = 0; cat < 9; cat++) for (let i = 0; i < 30; i++) {
+    const h = randomHandOfCategory(rng, cat);
+    assert.equal(new Set(h).size, 5);
+    assert.equal(score(h) >> 20, cat);
+    assert.ok(categoryWhy(h).length > 5);
+  }
+});
+
+test('every training session produces valid questions whose answers agree with the evaluator', () => {
+  const rng = mulberry32(42);
+  for (const def of TRAINING_SESSIONS) {
+    const t0 = Date.now();
+    const rounds = def.key === 'exam' ? 2 : 8;
+    for (let r = 0; r < rounds; r++) {
+      const qs = makeSession(def.key, rng);
+      assert.equal(qs.length, def.count);
+      for (const q of qs) {
+        if (q.kind === 'best5') {
+          const seven = [...q.hole, ...q.board];
+          assert.equal(new Set(seven).size, 7);
+          assert.equal(q.best.score, score(seven));
+          assert.ok(checkAnswer(q, { five: q.best.five, category: q.best.category }).correct);
+          assert.ok(!checkAnswer(q, { five: q.best.five, category: (q.best.category + 1) % 9 }).correct);
+          continue;
+        }
+        const ids = q.options.map((o) => o.id);
+        assert.equal(new Set(ids).size, ids.length, `duplicate options in ${q.session}`);
+        assert.ok(ids.includes(q.answer), `answer missing from options in ${q.session}`);
+        assert.ok(q.explain && q.explain.length > 20);
+        const shown = q.cards.flatMap((g) => g.cards).concat(q.options.flatMap((o) => o.cards || []));
+        if (q.session !== 'rank') assert.equal(new Set(shown).size, shown.length, `card shown twice in ${q.session}`);
+        assert.ok(checkAnswer(q, q.answer).correct);
+        if (q.session === 'rank') {
+          const [a, b] = q.options.map((o) => score(o.cards));
+          assert.notEqual(a >> 20, b >> 20);
+          assert.equal(q.answer, a > b ? 'A' : 'B');
+        }
+        if (q.session === 'name5') assert.equal(score(q.cards[0].cards) >> 20, q.answer);
+        if (q.session === 'whowins' || q.session === 'kickers') {
+          const [board, p1, p2] = q.cards.map((g) => g.cards);
+          const s1 = score([...p1, ...board]), s2 = score([...p2, ...board]);
+          assert.equal(q.answer, Math.sign(s1 - s2));
+          if (q.session === 'kickers') assert.equal(s1 >> 20, s2 >> 20);
+        }
+        if (q.session === 'nuts') {
+          const board = q.cards[0].cards;
+          let max = -1;
+          for (let k = 0; k < NUM_COMBOS; k++) {
+            if (board.includes(COMBO_A[k]) || board.includes(COMBO_B[k])) continue;
+            max = Math.max(max, score([COMBO_A[k], COMBO_B[k], ...board]));
+          }
+          for (const o of q.options) {
+            const s = score([...o.cards, ...board]);
+            if (o.id === 'nut') assert.equal(s, max); else assert.ok(s < max);
+          }
+        }
+        if (q.session === 'outs') {
+          const [hole, board] = q.cards.map((g) => g.cards);
+          assert.equal(q.answer, analyzeDraws(hole, board).outs.length);
+        }
+        if (q.session === 'potodds') {
+          const [, pot, bet] = q.prompt.match(/pot is (\d+)\. Your opponent bets (\d+)/).map(Number);
+          assert.equal(q.answer, Math.round((bet / (pot + 2 * bet)) * 100));
+        }
+      }
+    }
+    assert.ok(Date.now() - t0 < 4000 * rounds, `${def.key} is too slow to generate`);
+  }
+});
+
+test('session stars', () => {
+  assert.equal(starsFor(10, 10), 3);
+  assert.equal(starsFor(8, 10), 2);
+  assert.equal(starsFor(6, 10), 1);
+  assert.equal(starsFor(5, 10), 0);
 });

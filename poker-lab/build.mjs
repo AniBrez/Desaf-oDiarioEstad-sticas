@@ -1,6 +1,7 @@
 // Builds Hold'em Lab from the single source file PokerLab.jsx.
 //
 //   node build.mjs                     -> holdem-lab.html (one self-contained file, works offline)
+//   node build.mjs --android           -> also writes android/app/src/main/assets (then build the APK with Gradle)
 //   node build.mjs --artifact <file>   -> also writes a page for claude.ai Artifacts (React from cdnjs)
 //   node build.mjs --test-only         -> bundles tests/engine.test.mjs into .build/ for `node --test`
 //   node build.mjs --script <file.mjs> -> bundles and runs a helper script (e.g. tests/preflop-table.mjs)
@@ -75,7 +76,64 @@ const standalone = `<!doctype html>
 fs.writeFileSync(path.join(here, 'holdem-lab.html'), standalone);
 console.log(`holdem-lab.html  ${(standalone.length / 1024).toFixed(0)} KB`);
 
-// 2) Artifact page: React and ReactDOM come from cdnjs as UMD globals.
+// 2) Android: the same bundle as an asset of the WebView app, with the web fonts downloaded at
+//    build time and shipped inside the APK (with their OFL licences), so the app needs no network.
+if (args.includes('--android')) {
+  const assets = path.join(here, 'android/app/src/main/assets');
+  fs.rmSync(assets, { recursive: true, force: true });
+  fs.mkdirSync(path.join(assets, 'fonts'), { recursive: true });
+  const fontFace = androidFonts(path.join(assets, 'fonts'));
+  const js = safe(full.outputFiles[0].text).replace(/@import url\((?:'|\\')https:\/\/fonts\.googleapis\.com[^)]*\);?/g, '');
+  const page = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Hold'em Lab</title>
+<style>${fontFace}${css}html,body{margin:0;background:#0b1114;overscroll-behavior:none}</style>
+</head>
+<body>
+<div id="root"></div>
+<script>window.__HOLDEM_ANDROID__=true;</script>
+<script>${js}</script>
+</body>
+</html>
+`;
+  fs.writeFileSync(path.join(assets, 'index.html'), page);
+  console.log(`android/app/src/main/assets/index.html  ${(page.length / 1024).toFixed(0)} KB`);
+}
+
+function androidFonts(dir) {
+  const cache = path.join(out, 'fonts');
+  fs.mkdirSync(cache, { recursive: true });
+  const curl = (url, file) => execFileSync('curl', ['-sfL', '--max-time', '60', '-A', 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36', '-o', file, url]);
+  try {
+    const cssFile = path.join(cache, 'fonts.css');
+    if (!fs.existsSync(cssFile)) curl('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap', cssFile);
+    const blocks = fs.readFileSync(cssFile, 'utf8').split('/* ').filter((b) => b.startsWith('latin */'));
+    let faces = '';
+    for (const b of blocks) {
+      const url = b.match(/url\((https:[^)]+)\)/)[1];
+      const name = url.split('/').slice(-3).join('-');
+      const cached = path.join(cache, name);
+      if (!fs.existsSync(cached)) curl(url, cached);
+      fs.copyFileSync(cached, path.join(dir, name));
+      faces += b.slice(b.indexOf('@font-face')).replace(url, `fonts/${name}`).replace(/\s+/g, ' ');
+    }
+    for (const fam of ['inter', 'bricolagegrotesque', 'jetbrainsmono']) {
+      const lic = path.join(cache, `OFL-${fam}.txt`);
+      if (!fs.existsSync(lic)) curl(`https://raw.githubusercontent.com/google/fonts/main/ofl/${fam}/OFL.txt`, lic);
+      fs.copyFileSync(lic, path.join(dir, `OFL-${fam}.txt`));
+    }
+    return faces;
+  } catch (e) {
+    console.warn(`Web fonts could not be downloaded (${e.message.split('\n')[0]}); the app will use system fonts.`);
+    return '';
+  }
+}
+
+// 3) Artifact page: React and ReactDOM come from cdnjs as UMD globals.
 const artifactPath = argAfter('--artifact');
 if (artifactPath) {
   const globals = {

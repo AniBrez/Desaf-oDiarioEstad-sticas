@@ -1,21 +1,51 @@
 # Hold'em Lab
 
-A No-Limit Texas Hold'em trainer in one React file ([`PokerLab.jsx`](PokerLab.jsx)): play against AI opponents, and after every move check the mental maths you did against the exact numbers.
+A No-Limit Texas Hold'em trainer in one React file ([`PokerLab.jsx`](PokerLab.jsx)), for Android and the web: play against AI opponents, get an analysis of every decision after each hand, and train your eye with hand-recognition sessions.
 
-**Play it:** open [`holdem-lab.html`](holdem-lab.html) in any browser. It is a single self-contained file (React, Tailwind and Lucide icons are inlined) and works offline.
+- **Android:** install the APK (see [Android app](#android-app) below).
+- **Browser:** open [`holdem-lab.html`](holdem-lab.html). It is one self-contained file and works offline.
 
 ## What is in it
 
-| Page | What you get |
+Three tabs, at the bottom of the screen on a phone:
+
+| Tab | What you get |
 |---|---|
-| **Play** | Just play. Heads-up by default (3 or 4 players in *Table settings*), blinds 5/10, 1,000-chip stacks. After **every move** the game pauses and a pop-up checks your thinking: your hand and draws, the price you were offered (with the bet-size shortcut), your outs with the Rule of 2 and 4 next to the exact odds, your equity against what the opponent likely holds, the comparison, how every option scored, and two or three takeaways. A collapsed *Full breakdown* holds the exact equity, pot odds and MDF, the EV maths per bet size, every out card, and the opponent's range. You never type in estimates or parameters. |
-| **Guide** | How to think through a hand: the one idea (chance vs. price), which terms matter and which to skip, a 5-step routine, pot-odds and outs shortcut tables with exact values, playing made hands, value bets vs. bluffs, starting-hand tiers, how to beat each opponent style, EV explained, and a glossary. |
-| **Rules** | How you win, the button and blinds (including heads-up), how a hand unfolds, your options, bet sizes and minimum raises, hand rankings with frequencies, how to compare hands at a showdown step by step, 14 worked showdown examples (decided live by the evaluator), and special situations: side pots, uncalled bets, split pots and odd chips, counterfeits, three pairs, boards that play, short blinds. |
-| **Hand drill** | Seven cards: pick the best five and name the hand. "Tricky spots" deals wheels, Broadway, flush-over-straight, three pairs, two sets of trips, counterfeits and boards that play. |
+| **Play** | A thumb-friendly table: large Fold / Check-Call / Raise buttons, bet-size chips, and your hand named as you play. Heads-up by default, 3 or 4 players in *Table settings*. **After each hand** a review opens: what happened (every opponent's cards are revealed for practice, and the showdown is explained), then each of your decisions with its grade, what it cost, and the key takeaway. Tap a decision for the full mental maths: your hand and draws, the price (with the bet-size shortcut), outs with the Rule of 2 and 4 next to the exact odds, your equity against what the opponent likely holds, the comparison, and how every option scored. *Table settings* can switch the analysis to after each move, or to only when you ask. The history button shows your stats and every recent hand. |
+| **Train** | Eleven hand-recognition and quick-maths sessions of ten questions each, with stars and best scores: *Which hand is higher?*, *Name the hand*, *Best five of seven*, *Who wins?*, *Tricky boards*, *Spot the draw*, *Count the outs*, *Pot odds flash cards*, *Kickers and split pots*, *Find the nuts*, and a timed twenty-question *Mixed exam*. Every question is new each time, and every answer is explained by the evaluator. |
+| **Learn** | The mental maths guide (the one idea, what matters, a 5-step routine, pot-odds and outs shortcuts, made hands, value bets and bluffs, starting-hand tiers, the opponents, EV, glossary) and the full rules (showdown comparison step by step, 14 worked examples, side pots and other special cases). |
 
-*Table settings* holds everything optional: players and opponent styles, speed, the four-colour deck, whether your hand is named and highlighted, rule hints on the table, and whether the game pauses for the analysis (otherwise a short note appears with a button to open it).
+Keyboard on a computer: `F` fold · `C` check/call · `R` bet/raise · `A` all-in · `N` next hand · `Enter` continue.
 
-Keyboard: `F` fold · `C` check/call · `R` bet/raise · `A` all-in · `N` next hand · `Enter` continue. In the drill, `1`–`9` picks a hand type and `Enter` checks.
+## Android app
+
+**Install.** Copy `holdem-lab-1.0.0-release.apk` to the phone (or download it there), open it, and allow your browser or file manager to *install unknown apps* when Android asks. The app needs Android 8.0 or newer, requests no permissions and works offline: React, the fonts and the whole engine are inside the 0.3 MB APK. Your settings and statistics are kept on the phone.
+
+**Updates** install over the previous version only if both are signed with the same key. Builds from GitHub Actions use a throwaway key unless the release-key secrets below are set; installing one of those over a release-signed app needs an uninstall first (which clears the saved stats).
+
+**Build it yourself** (JDK 17+ and the Android SDK with platform 35; set `ANDROID_HOME`):
+
+```bash
+cd poker-lab
+npm install
+npm run android          # bundles the app into android/app/src/main/assets, then runs Gradle
+# -> android/app/build/outputs/apk/release/holdem-lab-1.0.0-release.apk
+```
+
+Release signing reads `android/keystore.properties` (never committed):
+
+```properties
+storeFile=/path/to/holdem-lab-release.jks
+storePassword=...
+keyAlias=holdemlab
+keyPassword=...
+```
+
+Without it, the release APK is signed with the local debug key.
+
+**GitHub Actions** ([`.github/workflows/android.yml`](../.github/workflows/android.yml)) tests and builds the APK whenever `poker-lab/` changes and attaches it to the run. To sign with your release key there, add the repository secrets `HOLDEM_KEYSTORE_BASE64` (the `.jks` file, base64-encoded), `HOLDEM_STORE_PASSWORD`, `HOLDEM_KEY_ALIAS` and `HOLDEM_KEY_PASSWORD`.
+
+The Android project ([`android/`](android)) is a single `MainActivity` hosting a WebView that loads the bundled page from the APK's assets. It keeps the game running through screen rotation, sends the back button to the app first (closing an open sheet, then returning to the table), and pads the page for the status and navigation bars. The fonts (Inter, Bricolage Grotesque, JetBrains Mono) are downloaded at build time and shipped with their SIL Open Font Licences.
 
 ## The maths
 
@@ -51,7 +81,7 @@ For a raise, $B_{\text{hero}}$ includes the call, and the pot if called is $P + 
 ```bash
 cd poker-lab
 npm install
-npm test                 # 32 engine tests (FULL=1 npm test adds the 7-card enumeration)
+npm test                 # 35 engine tests (FULL=1 npm test adds the 7-card enumeration)
 npm run build            # rebuilds holdem-lab.html from PokerLab.jsx
 node build.mjs --script tests/bench.mjs   # evaluator speed and equity timings
 ```

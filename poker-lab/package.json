@@ -2,11 +2,13 @@
   "name": "poker-lab",
   "private": true,
   "version": "1.0.0",
-  "description": "Hold'em Lab: a No-Limit Texas Hold'em trainer with a real hand evaluator, exact/Monte Carlo equity, range modelling and live EV maths.",
+  "description": "Hold'em Lab: a No-Limit Texas Hold'em trainer for the web and Android, with a real hand evaluator, exact/Monte Carlo equity, range modelling, hand reviews and hand-recognition training.",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node build.mjs --test-only && node --test .build/engine.test.mjs"
+    "test": "node build.mjs --test-only && node --test .build/engine.test.mjs",
+    "android:assets": "node build.mjs --android",
+    "android": "node build.mjs --android && cd android && ./gradlew assembleRelease"
   },
   "dependencies": {
     "lucide-react": "0.460.0",
