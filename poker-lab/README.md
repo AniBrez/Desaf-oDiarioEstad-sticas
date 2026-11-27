@@ -1,24 +1,21 @@
 # Hold'em Lab
 
-A No-Limit Texas Hold'em trainer in one React file ([`PokerLab.jsx`](PokerLab.jsx)): play against AI opponents, read hands, and see the exact maths behind every decision.
+A No-Limit Texas Hold'em trainer in one React file ([`PokerLab.jsx`](PokerLab.jsx)): play against AI opponents, and after every move check the mental maths you did against the exact numbers.
 
 **Play it:** open [`holdem-lab.html`](holdem-lab.html) in any browser. It is a single self-contained file (React, Tailwind and Lucide icons are inlined) and works offline.
 
 ## What is in it
 
-| Area | What you get |
+| Page | What you get |
 |---|---|
-| **Table** | Heads-up by default, or 3 / 4 players. Blinds 5/10, 1,000-chip stacks, rotating button, pre-flop → flop → turn → river → showdown, legal min-bet / min-raise sizing, all-ins, side pots, split pots with the odd chip rule, automatic rebuys. Quick sizes 1/3, 1/2, 3/4, Pot (plus 2.5 / 3 / 4 BB opens) and a slider. |
-| **Opponents** | Tight-Aggressive, Loose-Aggressive, Loose-Passive, Calling Station, Nit, chosen per seat. |
-| **Guide** | ⓘ buttons on the button, blinds, pot, street, position, board, your hand and every action explain the rule and what is legal right now. |
-| **Hand reading** | Your best five cards highlighted on the table with the exact name ("Two Pair, Aces and Tens, King kicker"), set vs. trips, and when the board plays. |
-| **Outs** | Every draw (flush, nut flush, open-ended, double gutshot, gutshot, one-ended, overcards, set, two pair / trips, full house) with its exact out cards, deduplicated, plus outs that may also help the opponent and backdoor draws. |
-| **Math & Strategy Lab** | Decision (EV ranking and the reasons), Equity (raw vs. range-adjusted, win / tie / lose), Odds & MDF, EV (with a fold-equity slider and chart), Outs, Range (13×13 grid, how it narrowed, what it holds) and Session. |
-| **Coach / Training** | Coach shows everything before you act. Training hides it, optionally asks for your equity estimate, then grades the move by EV loss and tracks accuracy, cumulative EV loss and estimate error. |
-| **Hand drill** | Seven cards: pick the best five and name the category. "Tricky spots" deals wheels, Broadway, flush-over-straight, three pairs, two trips, counterfeits and board-plays. |
-| **Rules & rankings** | Hand rankings with exact 5-card and 7-card frequencies, the betting rules and the key formulas. |
+| **Play** | Just play. Heads-up by default (3 or 4 players in *Table settings*), blinds 5/10, 1,000-chip stacks. After **every move** the game pauses and a pop-up checks your thinking: your hand and draws, the price you were offered (with the bet-size shortcut), your outs with the Rule of 2 and 4 next to the exact odds, your equity against what the opponent likely holds, the comparison, how every option scored, and two or three takeaways. A collapsed *Full breakdown* holds the exact equity, pot odds and MDF, the EV maths per bet size, every out card, and the opponent's range. You never type in estimates or parameters. |
+| **Guide** | How to think through a hand: the one idea (chance vs. price), which terms matter and which to skip, a 5-step routine, pot-odds and outs shortcut tables with exact values, playing made hands, value bets vs. bluffs, starting-hand tiers, how to beat each opponent style, EV explained, and a glossary. |
+| **Rules** | How you win, the button and blinds (including heads-up), how a hand unfolds, your options, bet sizes and minimum raises, hand rankings with frequencies, how to compare hands at a showdown step by step, 14 worked showdown examples (decided live by the evaluator), and special situations: side pots, uncalled bets, split pots and odd chips, counterfeits, three pairs, boards that play, short blinds. |
+| **Hand drill** | Seven cards: pick the best five and name the hand. "Tricky spots" deals wheels, Broadway, flush-over-straight, three pairs, two sets of trips, counterfeits and boards that play. |
 
-Keyboard: `F` fold · `C` check/call · `R` bet/raise · `A` all-in · `N` next hand. In the drill, `1`–`9` picks a category and `Enter` checks.
+*Table settings* holds everything optional: players and opponent styles, speed, the four-colour deck, whether your hand is named and highlighted, rule hints on the table, and whether the game pauses for the analysis (otherwise a short note appears with a button to open it).
+
+Keyboard: `F` fold · `C` check/call · `R` bet/raise · `A` all-in · `N` next hand · `Enter` continue. In the drill, `1`–`9` picks a hand type and `Enter` checks.
 
 ## The maths
 
@@ -54,7 +51,7 @@ For a raise, $B_{\text{hero}}$ includes the call, and the pot if called is $P + 
 ```bash
 cd poker-lab
 npm install
-npm test                 # 27 engine tests (FULL=1 npm test adds the 7-card enumeration)
+npm test                 # 32 engine tests (FULL=1 npm test adds the 7-card enumeration)
 npm run build            # rebuilds holdem-lab.html from PokerLab.jsx
 node build.mjs --script tests/bench.mjs   # evaluator speed and equity timings
 ```

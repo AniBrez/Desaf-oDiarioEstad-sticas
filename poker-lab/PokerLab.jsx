@@ -9,12 +9,11 @@
  * The engine is exported by name so it can be tested without a browser; the default export
  * is the app component.
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Info, Brain, Calculator, Target, TrendingUp, RotateCcw, Play, ChevronRight,
-  X, Check, Eye, EyeOff, BookOpen, Layers, Sigma, Percent, Scale, Trophy, Zap, Shuffle,
-  GraduationCap, Lightbulb, History, Users, Bot, Coins, HelpCircle, AlertTriangle, Timer,
-  Grid3x3, Sparkles, ListChecks, Crosshair,
+  AlertTriangle, BookOpen, Bot, Brain, Calculator, Check, ChevronRight, Coins, Crosshair, Eye,
+  Grid3x3, HelpCircle, History, Info, Layers, Lightbulb, ListChecks, Percent, Play, RotateCcw,
+  Scale, Settings, Shuffle, Sigma, Sparkles, Target, Timer, TrendingUp, Trophy, Users, X,
 } from 'lucide-react';
 
 /* =========================================================================================
@@ -1524,7 +1523,7 @@ export function buildSnapshot(g, heroIdx = 0) {
   const Peff = g.players.reduce((s, q, i) => s + (i === heroIdx ? q.totalBet : Math.min(q.totalBet, heroCap)), 0);
   const opps = g.players
     .filter((q, i) => i !== heroIdx && !q.folded)
-    .map((q) => ({ idx: q.id, name: q.name, arch: q.arch, weights: g.ranges[q.id], stack: q.stack, streetBet: q.streetBet, totalBet: q.totalBet, allIn: q.allIn }));
+    .map((q) => ({ idx: q.id, name: q.name, arch: q.arch, weights: g.ranges[q.id], log: g.rangeLog[q.id] || [], stack: q.stack, streetBet: q.streetBet, totalBet: q.totalBet, allIn: q.allIn }));
   const n = g.players.length;
   const order = Array.from({ length: n }, (_, k) => (g.button + 1 + k) % n).filter((i) => !g.players[i].folded && (!g.players[i].allIn || i === heroIdx));
   const ip = order[order.length - 1] === heroIdx;
@@ -1610,10 +1609,10 @@ export function* betEVMultiway(snap, T, rng, iterations = 2500) {
 }
 
 export function gradeLabel(lossBB) {
-  if (lossBB <= 0.25) return { key: 'best', label: 'Best play', tone: 'pos' };
-  if (lossBB <= 1.5) return { key: 'small', label: 'Small leak', tone: 'warn' };
+  if (lossBB <= 0.25) return { key: 'best', label: 'Best move', tone: 'pos' };
+  if (lossBB <= 1.5) return { key: 'small', label: 'Slightly worse', tone: 'warn' };
   if (lossBB <= 5) return { key: 'mistake', label: 'Mistake', tone: 'neg' };
-  return { key: 'blunder', label: 'Blunder', tone: 'neg' };
+  return { key: 'blunder', label: 'Big mistake', tone: 'neg' };
 }
 
 const pct = (x, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -1803,6 +1802,191 @@ export function choiceLabel(c, legal) {
 }
 
 /* =========================================================================================
+ * 9b. Plain-language analysis: comparing hands, starting-hand tiers, the mental-maths check
+ * ========================================================================================= */
+
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth'];
+const KICKER_ORD = ['', 'top', 'second', 'third'];
+
+/** Which of two exact hands wins and why, in plain English. winner: 1 = first, -1 = second, 0 = split. */
+export function compareHands(sa, sb) {
+  if (sa === sb) {
+    return { winner: 0, decider: 'tie', reason: `Both make the same five-card hand (${describeScore(sa)}). Suits never break ties, so the pot is split.` };
+  }
+  const winner = sa > sb ? 1 : -1;
+  const hi = Math.max(sa, sb), lo = Math.min(sa, sb);
+  const ch = hi >> 20, cl = lo >> 20;
+  if (ch !== cl) {
+    return { winner, decider: 'category', reason: `${CATEGORY_NAMES[ch]} beats ${CATEGORY_NAMES[cl]}. The type of hand is compared first; once it differs, nothing else matters.` };
+  }
+  let i = 0;
+  while (i < 4 && field(hi, i) === field(lo, i)) i++;
+  const a = field(hi, i), b = field(lo, i);
+  const N = (r) => RANK_NAMES[r], Pl = (r) => RANK_PLURALS[r];
+  const t0 = field(hi, 0), t1 = field(hi, 1);
+  let reason;
+  switch (ch) {
+    case 0: reason = i === 0 ? `Neither has a pair, so the highest card decides: ${N(a)} beats ${N(b)}.`
+      : `Neither has a pair and the top ${i === 1 ? 'card is' : `${i} cards are`} the same, so the ${ORDINAL[i]} card decides: ${N(a)} beats ${N(b)}.`; break;
+    case 1: reason = i === 0 ? `Both have one pair; the higher pair wins: ${Pl(a)} beat ${Pl(b)}.`
+      : `Both have a pair of ${Pl(t0)}, so the kickers decide, highest first: the ${KICKER_ORD[i]} kicker is ${N(a)} against ${N(b)}.`; break;
+    case 2: reason = i === 0 ? `Both have two pair; the higher top pair wins: ${Pl(a)} beat ${Pl(b)}.`
+      : i === 1 ? `Both have two pair with ${Pl(t0)} on top, so the second pair decides: ${Pl(a)} beat ${Pl(b)}.`
+        : `Both have ${Pl(t0)} and ${Pl(t1)}, so the fifth card (the kicker) decides: ${N(a)} beats ${N(b)}.`; break;
+    case 3: reason = i === 0 ? `Both have three of a kind; the higher one wins: three ${Pl(a)} beat three ${Pl(b)}.`
+      : `Both have three ${Pl(t0)}, so the kickers decide: the ${KICKER_ORD[i]} kicker is ${N(a)} against ${N(b)}.`; break;
+    case 4: reason = `Both have a straight; the higher top card wins: ${N(a)}-high beats ${N(b)}-high${b === 3 ? ' (A-2-3-4-5, the wheel, is the lowest straight)' : ''}.`; break;
+    case 5: reason = i === 0 ? `Both have a flush; compare the highest card first: ${N(a)}-high beats ${N(b)}-high.`
+      : `Both have a flush with the same top ${i === 1 ? 'card' : `${i} cards`}, so the ${ORDINAL[i]} card decides: ${N(a)} beats ${N(b)}.`; break;
+    case 6: reason = i === 0 ? `Both have a full house; the three of a kind is compared first: ${Pl(a)} full beats ${Pl(b)} full.`
+      : `Both have ${Pl(t0)} full, so the pair decides: ${Pl(a)} beat ${Pl(b)}.`; break;
+    case 7: reason = i === 0 ? `Four ${Pl(a)} beat four ${Pl(b)}.` : `Same four of a kind, so the fifth card decides: ${N(a)} beats ${N(b)}.`; break;
+    default: reason = `Both have a straight flush; the higher top card wins: ${N(a)}-high beats ${N(b)}-high.`;
+  }
+  return { winner, decider: i, reason };
+}
+
+/** Starting-hand tiers by the pre-flop ordering (share of all 1,326 hands at or above the class). */
+export const TIERS = [
+  { key: 'premium', label: 'Premium', max: 0.05, note: 'Raise from any seat, and re-raise when someone else raises.' },
+  { key: 'strong', label: 'Strong', max: 0.15, note: 'Raise from any seat; usually call or re-raise a single raise.' },
+  { key: 'playable', label: 'Playable', max: 0.35, note: 'Raise when nobody has raised yet, especially heads-up or late in the order; often fold to a big re-raise.' },
+  { key: 'marginal', label: 'Marginal', max: 0.6, note: 'Worth playing heads-up or from the button when it is cheap; fold it to raises.' },
+  { key: 'weak', label: 'Weak', max: 1, note: 'Usually fold, unless you can see the flop for free in the big blind.' },
+];
+export function startingHandTier(cls) {
+  const top = CLASS_TOP[cls];
+  return TIERS.find((t) => top <= t.max + 1e-9) || TIERS[TIERS.length - 1];
+}
+
+const fracWord = (f) => {
+  const known = [[0.25, 'quarter-pot'], [1 / 3, 'third-pot'], [0.5, 'half-pot'], [2 / 3, 'two-thirds-pot'], [0.75, 'three-quarter-pot'], [1, 'pot-sized'], [1.5, '1.5× pot'], [2, '2× pot']];
+  const hit = known.find(([v]) => Math.abs(v - f) < 0.04);
+  return hit ? hit[1] : `${Math.round(f * 100)}%-of-pot`;
+};
+
+/**
+ * The numbers a player can work out in their head at this decision, next to the exact values:
+ * the price (pot odds) and its bet-size shortcut, outs with the Rule of 2 and 4, equity, the
+ * comparison, and for bets the fold equity and the bluff break-even.
+ */
+export function mentalMath(an) {
+  const s = an.snap;
+  const res = { street: s.street, facing: s.C > 0 };
+  if (s.C > 0) {
+    const potAfter = s.Peff + s.C;
+    const needed = s.C / potAfter;
+    let betFrac = null, shortcut = null;
+    if (s.facingVoluntary && s.B > 0 && s.P0 > 0 && s.C === s.B) {
+      betFrac = s.B / s.P0;
+      shortcut = betFrac / (1 + 2 * betFrac);
+    }
+    res.price = { C: s.C, pot: s.Peff, potAfter, needed, ratio: s.Peff / s.C, betFrac, betWord: betFrac != null ? fracWord(betFrac) : null, shortcut };
+  }
+  const d = an.draws;
+  if (d && d.outs.length) {
+    const N = d.outs.length;
+    res.outs = {
+      N, draws: d.draws.map((x) => ({ name: x.name, n: x.outs.length })), overlap: d.overlap, unseen: d.unseen, cardsToCome: d.cardsToCome,
+      next: { rule: Math.min(1, (2 * N) / 100), exact: d.pNext },
+      river: d.cardsToCome === 2 ? { rule: Math.min(1, (4 * N) / 100), exact: d.pByRiver } : null,
+      allIn: s.legal.callIsAllIn || s.opps.every((o) => o.allIn || o.stack <= s.C),
+    };
+  }
+  res.equity = { E: an.range.E, raw: an.raw.E, win: an.range.win, tie: an.range.tie };
+  if (!an.multi) {
+    const o = an.oppRanges[0];
+    const comp = rangeComposition(o.weights, s.board, [...s.hero, ...s.board]);
+    const pairPlus = s.board.length ? comp.slice(0, 3).reduce((t, c) => t + c.share, 0) : null;
+    res.read = { name: o.name, arch: ARCHETYPES[o.arch], pct: o.stats.pct, pairPlus, comp, acted: (o.log || []).length > 1 };
+  }
+  if (res.price) res.verdict = { profitable: an.range.E > res.price.needed, margin: an.range.E - res.price.needed };
+  const bets = an.actions.filter((a) => a.model);
+  if (bets.length) {
+    const pick = an.best.model ? an.best : bets.find((b) => b.sizeLabel === '1/2 pot') || bets[Math.floor(bets.length / 2)];
+    const m = pick.model;
+    res.bet = { label: pick.label, sizeLabel: pick.sizeLabel, to: pick.to, add: m.B_hero, f: m.f, E_called: m.E_called, bluffNeed: m.B_hero / (s.P + m.B_hero), ev: pick.ev, isBest: pick === an.best };
+  }
+  if (an.pre) res.tier = startingHandTier(an.pre.cls);
+  return res;
+}
+
+/** Two or three short lessons about the move hero made. */
+export function keyLessons(an, choice) {
+  const s = an.snap;
+  const mm = mentalMath(an);
+  const E = an.range.E;
+  const best = an.best;
+  const L = [];
+  const aggro = (t) => t === 'bet' || t === 'raise';
+  const who = an.multi ? 'the other players' : `${s.opps[0].name}`;
+  const p0 = (x) => pct(x, 0);
+  if (mm.price) {
+    const need = mm.price.needed;
+    if (choice.type === 'fold' && E > need + 0.03) L.push(`You folded with ${p0(E)} equity when the price only asked for ${p0(need)}. Calling there makes money on average.`);
+    else if (choice.type === 'call' && E < need - 0.03) L.push(`Calling needed ${p0(need)} equity, but against ${who}’s likely hands you had about ${p0(E)}, so the call loses chips over time.`);
+    else if (choice.type === 'fold') L.push(`Folding was right on the numbers: you needed ${p0(need)} and had about ${p0(E)}.`);
+    else L.push(`The key comparison: you needed ${p0(need)} and had about ${p0(E)}, so ${E > need ? 'putting more chips in was justified' : 'the price was too high'}.`);
+  } else if (!aggro(choice.type) && !aggro(best.type)) {
+    L.push(`Checking was right: betting would mostly fold out hands you beat and get called by hands that beat you.`);
+  }
+  if (aggro(best.type) && !aggro(choice.type) && best.model) {
+    const m = best.model;
+    if (m.E_called >= 0.5) L.push(`Betting was better for value: even against the hands that would call ${best.label.toLowerCase()}, you win ${p0(m.E_called)} of the time, so you get paid by worse hands.`);
+    else L.push(`Betting was better as a semi-bluff: about ${p0(m.f)} of ${who}’s range folds to ${best.label.toLowerCase()}, and you still win ${p0(m.E_called)} when called.`);
+  } else if (aggro(choice.type) && !aggro(best.type)) {
+    const near = an.actions.filter((a) => a.model).sort((x, y) => Math.abs(x.to - choice.to) - Math.abs(y.to - choice.to))[0];
+    if (near) L.push(`Your ${choice.type} mostly gets called by better hands (you win about ${p0(near.model.E_called)} when called) and only ${p0(near.model.f)} of hands fold, so it loses value compared with ${best.label.toLowerCase()}.`);
+  } else if (aggro(choice.type) && aggro(best.type) && choice.to !== best.to) {
+    L.push(`Betting was right; the size mattered: ${best.label.toLowerCase()} earned the most here.`);
+  }
+  if (mm.tier && an.pre) L.push(`${an.pre.name} is a ${mm.tier.label.toLowerCase()} starting hand (top ${p0(an.pre.top)} of hands). ${mm.tier.note}`);
+  if (mm.outs && mm.price && !mm.outs.allIn && mm.outs.river && (an.hand?.category ?? 0) <= 1) {
+    L.push(`With more betting to come, count on seeing one card at a time: ${mm.outs.N} outs × 2 ≈ ${p0(mm.outs.next.rule)} for the next card. Use × 4 only when you are all-in or certain to see both cards.`);
+  }
+  if (mm.read && s.facingVoluntary && mm.read.pairPlus != null) {
+    L.push(`Read the bet: a ${mm.read.arch.short} who plays like this holds about ${p0(mm.read.pct)} of all hands, and ${p0(mm.read.pairPlus)} of those have a pair or better.`);
+  }
+  return L.slice(0, 3);
+}
+
+/** All-in equity of one specific hand against another before the flop (Monte Carlo, fixed seed). */
+export function headsUpPreflopEquity(handA, handB, iterations = 40000, seed = 7) {
+  const A = parseCards(handA), B = parseCards(handB);
+  const w = new Float64Array(NUM_COMBOS);
+  w[COMBO_ID[B[0] * 52 + B[1]]] = 1;
+  return runSync(multiwayEquity(A, [], [w], iterations, mulberry32(seed)));
+}
+
+export const PREFLOP_MATCHUPS = [
+  ['Ah As', 'Kc Kd', 'Big pair vs. smaller pair', 'The smaller pair needs one of the two remaining cards of its rank.'],
+  ['Ah Kd', 'Qs Qc', 'Two overcards vs. a pair', 'The famous coin flip, slightly in favour of the pair.'],
+  ['2h 2d', 'Ac Kd', 'Small pair vs. two overcards', 'Even the smallest pair is a tiny favourite.'],
+  ['Ah Kd', 'As Qc', 'Same ace, better kicker', 'Dominated: the worse kicker mostly needs to pair its Queen.'],
+  ['9h 9d', 'As 8c', 'Pair vs. one over, one under', 'Only the Ace (and straights) can save the other hand.'],
+  ['Kh Qd', '8s 7c', 'Two high cards vs. two low cards', 'Higher cards win more often, but connected low cards are not dead.'],
+  ['Ah 9d', 'Kc Qs', 'Ace-nine vs. two face cards', 'The Ace makes it a modest favourite, but two live face cards still win often.'],
+];
+
+/** Showdown examples for the rules page. expect: 1 = first hand wins, -1 = second, 0 = split. */
+export const SHOWDOWN_EXAMPLES = [
+  { title: 'The type of hand comes first', a: 'Ah Kd', b: '7c 7d', board: 'Ac 7h 2s 9d Kc', expect: -1, note: 'Top two pair looks strong, but three of a kind is a higher category.' },
+  { title: 'Same pair: the kicker decides', a: 'Ah Kd', b: 'As Qc', board: 'Ad 9h 6s 4c 2d', expect: 1, note: 'This is why A-K beats A-Q so often: when an Ace comes, the second card usually settles it.' },
+  { title: 'A kicker only counts if it is in the best five', a: 'Ah 4c', b: 'Ad 3s', board: 'Kh Kd Qs Qc 9h', expect: 0, note: 'Both best fives are K-K-Q-Q-A. The 4 and the 3 are the sixth and seventh cards, so they never play.' },
+  { title: 'Counterfeited pair', a: '7c 7d', b: 'Ah 2s', board: 'Kc Kh Qd Qs 5c', expect: -1, note: 'The board’s two pairs are higher than the Sevens, so the pocket pair is reduced to a kicker, and the Ace is a better kicker.' },
+  { title: 'Three pairs: only the best two count', a: 'Ah 2d', b: 'Qc Qd', board: 'Ks Kd 6h 6c 2s', expect: -1, note: 'The first player has Kings, Sixes and Twos but only two pairs play: Kings and Sixes with an Ace. Kings and Queens is higher.' },
+  { title: 'Two sets of trips make a full house', a: '8c 8d', b: 'Ah Kd', board: '8s 5h 5d 5c Kc', expect: 1, note: 'Seven cards can hold two sets of three. You build a full house from three of the higher rank and two of the lower.' },
+  { title: 'Straights: the higher top card wins', a: '9c 8d', b: '3c 2d', board: '7h 6s 5d 4c Kd', expect: 1, note: '5-6-7-8-9 against 3-4-5-6-7. Only the top card of each straight matters.' },
+  { title: 'The wheel is the lowest straight', a: 'Ac 2d', b: '6c 2h', board: '3h 4s 5d Kc Qh', expect: -1, note: 'The Ace plays low in A-2-3-4-5, so that straight is Five-high and loses to Six-high.' },
+  { title: 'Flush against flush', a: 'Ah 3h', b: 'Kh Qh', board: '9h 7h 2h Jc 4s', expect: 1, note: 'If the top cards matched, you would compare the second cards, then the third, and so on down to the fifth.' },
+  { title: 'A flush on the board', a: 'Ac 2d', b: 'Kh 3c', board: 'Qh Jh 9h 6h 2h', expect: -1, note: 'Everyone has at least the board’s flush. One heart higher than the board’s lowest heart improves it.' },
+  { title: 'Full house: three of a kind first', a: 'Kc Kd', b: 'Qc Qd', board: 'Ks Qs 4h 4d 9c', expect: 1, note: 'Kings full of Fours beats Queens full of Fours; the pair only matters when the three of a kind is the same.' },
+  { title: 'Four of a kind on the board', a: 'Ah 2c', b: 'Kh Kd', board: 'Qs Qh Qd Qc 3h', expect: 1, note: 'Both have four Queens, so the single best remaining card plays. The pair of Kings counts as one King.' },
+  { title: 'Suits never break ties', a: 'Ah Kh', b: 'Ad Kc', board: 'Qs Js Ts 3h 2d', expect: 0, note: 'Both make the same Ten-to-Ace straight. Hearts, diamonds and clubs carry no extra value.' },
+  { title: 'The board plays', a: '2c 3d', b: '4c 5d', board: 'Ah Kh Qh Jh Th', expect: 0, note: 'A royal flush on the board is everyone’s best hand. Nobody can beat it, so the pot is split.' },
+];
+
+/* =========================================================================================
  * 10. Interface
  * ========================================================================================= */
 
@@ -1820,6 +2004,9 @@ padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(
 .hl-muted{color:var(--muted)}.hl-faint{color:var(--faint)}.hl-brass{color:var(--brass)}
 .hl-bl{border-color:var(--line)}
 .hl-label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.hl-prose p,.hl-prose li{color:var(--muted);font-size:14px;line-height:1.6}
+.hl-prose strong{color:var(--text);font-weight:600}
+.hl-prose h3{font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:17px;font-weight:600;color:var(--text);margin-top:.25rem}
 .hl-felt{background:radial-gradient(ellipse at 50% 42%,#2b7d59 0%,#1e5f45 48%,#13402f 100%);box-shadow:inset 0 0 0 2px rgba(255,255,255,.05),inset 0 0 70px rgba(0,0,0,.55),0 0 0 9px #5a3a22,0 0 0 11px #2e1d11,0 16px 40px rgba(0,0,0,.55)}
 .hl-cardface{background:#fbf8f1;border:1px solid #d6cfbf}
 .hl-cardback{background:repeating-linear-gradient(45deg,#8a2433 0 4px,#9e3141 4px 8px);border:2px solid #f3ece0}
@@ -1830,32 +2017,41 @@ padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(
 .hl-right{box-shadow:0 0 0 3px var(--good),0 0 12px rgba(10,172,35,.45)}
 .hl-wrong{box-shadow:0 0 0 3px var(--crit)}
 .hl-dim{opacity:.42;filter:saturate(.55)}
-.hl-btn{border-radius:10px;padding:.55rem .9rem;font-weight:600;border:1px solid var(--line2);background:var(--panel2);color:var(--text);transition:background .15s,border-color .15s,box-shadow .15s;cursor:pointer;line-height:1.2}
+.hl-btn{border-radius:10px;padding:.6rem 1rem;font-weight:600;border:1px solid var(--line2);background:var(--panel2);color:var(--text);transition:background .15s,border-color .15s,box-shadow .15s;cursor:pointer;line-height:1.2}
 .hl-btn:hover:not(:disabled){border-color:#4a616b;background:#1f2e36}
 .hl-btn:disabled{opacity:.45;cursor:not-allowed}
 .hl-btn-primary{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
 .hl-btn-primary:hover:not(:disabled){background:#e8b85c;border-color:#e8b85c}
-.hl-best{box-shadow:0 0 0 2px var(--brass),0 0 16px rgba(217,164,65,.35)}
 .hl-chipbtn{border-radius:999px;padding:.3rem .7rem;font-size:12px;font-weight:600;border:1px solid var(--line2);background:transparent;color:var(--text);cursor:pointer}
 .hl-chipbtn[aria-pressed=true]{background:var(--brass);color:var(--brass-ink);border-color:var(--brass)}
-.hl-seg{display:inline-flex;border:1px solid var(--line2);border-radius:10px;padding:2px;background:var(--panel2);gap:2px}
+.hl-seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line2);border-radius:10px;padding:2px;background:var(--panel2);gap:2px}
 .hl-seg button{border-radius:8px;padding:.35rem .7rem;font-size:13px;font-weight:600;color:var(--muted);background:transparent;cursor:pointer;display:inline-flex;align-items:center;gap:.35rem}
 .hl-seg button[aria-pressed=true]{background:var(--brass);color:var(--brass-ink)}
 .hl-tab{padding:.45rem .7rem;font-size:13px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap;display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;background:transparent}
 .hl-tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--brass)}
 .hl-range{accent-color:var(--brass);width:100%}
-.hl-select{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:.3rem .5rem;font-size:13px}
+.hl-select{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:.3rem .5rem;font-size:13px;max-width:100%}
 .hl-input{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;color:var(--text);padding:.35rem .5rem;font-size:14px;width:6.5rem}
-.hl-root button:focus-visible,.hl-root input:focus-visible,.hl-root select:focus-visible,.hl-root [tabindex]:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
+.hl-root button:focus-visible,.hl-root input:focus-visible,.hl-root select:focus-visible,.hl-root summary:focus-visible,.hl-root [tabindex]:focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 .hl-chip{background:radial-gradient(circle at 35% 30%,#f4dc9c,#d9a441 55%,#9c711f);border:2px dashed rgba(255,255,255,.55);width:16px;height:16px;border-radius:999px;display:inline-block}
 .hl-dealer{background:#f6f1e6;color:#1c1405;border:2px solid #c9bea6;font-weight:800;font-size:11px;width:22px;height:22px;border-radius:999px;display:flex;align-items:center;justify-content:center}
 .hl-var{font-family:'JetBrains Mono',ui-monospace,monospace;font-style:italic;color:var(--brass)}
 .hl-tip{background:#0b1114;border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font-size:12px;pointer-events:none;white-space:nowrap}
+.hl-step{width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;background:rgba(217,164,65,.15);color:var(--brass);border:1px solid rgba(217,164,65,.45)}
+.hl-details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:.5rem;font-weight:600}
+.hl-details>summary::-webkit-details-marker{display:none}
+.hl-details[open]>summary .hl-caret{transform:rotate(90deg)}
+.hl-caret{transition:transform .15s}
+.hl-table{width:100%;font-size:13px;border-collapse:collapse}
+.hl-table th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600;text-align:left;padding:.35rem .5rem .35rem 0}
+.hl-table td{border-top:1px solid var(--line);padding:.45rem .5rem .45rem 0;vertical-align:top}
 @keyframes hl-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .hl-in{animation:hl-in .22s ease-out both}
+@keyframes hl-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.hl-up{animation:hl-up .22s ease-out both}
 @keyframes hl-pulse{0%,100%{opacity:.35}50%{opacity:1}}
 .hl-pulse{animation:hl-pulse 1.1s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.hl-in,.hl-pulse{animation:none}.hl-hl,.hl-sel{transform:none}.hl-card{transition:none}}
+@media (prefers-reduced-motion:reduce){.hl-in,.hl-up,.hl-pulse{animation:none}.hl-hl,.hl-sel{transform:none}.hl-card,.hl-caret{transition:none}}
 `;
 
 const fmtPct = (x, d = 1) => (x == null || !Number.isFinite(x) ? '–' : `${(x * 100).toFixed(d)}%`);
@@ -1864,11 +2060,12 @@ const fmtInt = (x) => Math.round(x).toLocaleString('en-US');
 const fmtNum = (x, d = 1) => (Math.abs(x - Math.round(x)) < 1e-9 ? fmtInt(x) : x.toFixed(d));
 
 const DEFAULT_SETTINGS = {
-  numPlayers: 2, archetypes: ['tag', 'lp', 'station'], mode: 'coach', fourColor: true, hints: true,
-  speed: 'normal', estimate: true, drillMode: 'tricky',
+  numPlayers: 2, archetypes: ['tag', 'lp', 'station'], speed: 'normal', fourColor: true, showHand: true,
+  hints: false, pauseForAnalysis: true, drillMode: 'tricky',
 };
 const SPEED_MS = { slow: 1300, normal: 750, fast: 260 };
 const configFromSettings = (s) => ({ numPlayers: s.numPlayers, archetypes: s.archetypes.slice(0, s.numPlayers - 1), startingStack: 1000, sb: 5, bb: 10 });
+const choiceKey = (c) => (c.type === 'bet' || c.type === 'raise' ? `r${c.to}` : c.type);
 
 function usePersistentState(key, initial) {
   const [v, setV] = useState(() => {
@@ -1941,6 +2138,10 @@ function PlayingCard({ card, size = 'md', faceDown = false, fourColor = true, st
   return <div className={cls} role="img" aria-label={label} title={title || label}>{inner}</div>;
 }
 
+function Cards({ cards, size = 'xs', fourColor = true, state = null, gap = 'gap-0.5' }) {
+  return <span className={`inline-flex ${gap} align-middle`}>{cards.map((c) => <PlayingCard key={c} card={c} size={size} fourColor={fourColor} state={typeof state === 'function' ? state(c) : state} />)}</span>;
+}
+
 function HintButton({ topic, onHint, show, label }) {
   if (!show) return null;
   return (
@@ -1963,17 +2164,6 @@ const Vr = ({ children }) => <span className="hl-var">{children}</span>;
 function Formula({ children }) {
   return <div className="hl-mono text-[13px] leading-8 py-0.5" style={{ overflowWrap: 'anywhere' }}>{children}</div>;
 }
-function Section({ title, icon: Icon, children, right }) {
-  return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2">{Icon && <Icon size={16} className="hl-brass" />}{title}</h3>
-        {right}
-      </div>
-      {children}
-    </section>
-  );
-}
 function Seg({ value, options, onChange, label }) {
   return (
     <div className="hl-seg" role="group" aria-label={label}>
@@ -1985,17 +2175,40 @@ function Seg({ value, options, onChange, label }) {
     </div>
   );
 }
-function Toggle({ checked, onChange, label, id }) {
+function Toggle({ checked, onChange, label, id, sub }) {
   return (
-    <label htmlFor={id} className="inline-flex items-center gap-2 text-[13px] cursor-pointer select-none hl-muted">
-      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="hl-range w-4 h-4" style={{ width: 16 }} />
-      {label}
+    <label htmlFor={id} className="flex items-start gap-2.5 text-[13px] cursor-pointer select-none">
+      <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="hl-range mt-0.5" style={{ width: 16, height: 16, flex: 'none' }} />
+      <span className="flex flex-col"><span>{label}</span>{sub && <span className="text-[12px] hl-faint">{sub}</span>}</span>
     </label>
+  );
+}
+function Collapsible({ title, icon: Icon, children, defaultOpen = false, id }) {
+  return (
+    <details className="hl-details hl-panel" open={defaultOpen} id={id}>
+      <summary className="px-4 py-3 text-[14px]"><ChevronRight size={16} className="hl-caret hl-brass" />{Icon && <Icon size={16} className="hl-muted" />}{title}</summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+function Modal({ labelledBy, onClose, children, wide = false }) {
+  useEffect(() => {
+    const prev = document.activeElement;
+    return () => { if (prev && prev.focus) prev.focus(); };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(5,8,10,.66)' }} onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby={labelledBy} onClick={(e) => e.stopPropagation()}
+        className={`hl-panel hl-up w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} m-0 sm:m-4 flex flex-col max-h-[92vh] sm:max-h-[88vh]`}
+        style={{ borderRadius: 16, paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+        {children}
+      </div>
+    </div>
   );
 }
 
 /** Tall segmented bar: one whole split into Win / Tie / Lose. */
-function WTLBar({ win, tie, lose, id }) {
+function WTLBar({ win, tie, lose }) {
   const parts = [
     { name: 'Win', v: win, color: 'var(--pos)', ink: '#fff' },
     { name: 'Tie', v: tie, color: 'var(--mid)', ink: '#fff' },
@@ -2007,148 +2220,91 @@ function WTLBar({ win, tie, lose, id }) {
       <div className="relative flex w-full gap-[2px]" style={{ height: 28 }} role="img" aria-label={`Win ${fmtPct(win)}, tie ${fmtPct(tie)}, lose ${fmtPct(lose)}`}>
         {parts.map((p) => p.v > 0.0005 && (
           <div key={p.name} tabIndex={0} onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(p)} onBlur={() => setHover(null)}
-            className="relative flex items-center pl-1.5 overflow-visible" style={{ width: `${p.v * 100}%`, background: p.color, borderRadius: 4, minWidth: 2, outline: hover === p ? '2px solid var(--text)' : 'none' }}>
+            className="relative flex items-center pl-1.5" style={{ width: `${p.v * 100}%`, background: p.color, borderRadius: 4, minWidth: 2, outline: hover === p ? '2px solid var(--text)' : 'none' }}>
             {p.v >= 0.14 && <span className="text-[12px] font-semibold hl-num" style={{ color: p.ink }}>{fmtPct(p.v, 0)}</span>}
           </div>
         ))}
         {hover && <div className="hl-tip absolute -top-9 left-0 z-10"><strong className="hl-num">{fmtPct(hover.v, 2)}</strong> <span className="hl-muted">{hover.name}</span></div>}
       </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] hl-muted" id={id}>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] hl-muted">
         {parts.map((p) => <span key={p.name} className="inline-flex items-center gap-1.5"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: p.color }} />{p.name} <span className="hl-num" style={{ color: 'var(--text)' }}>{fmtPct(p.v)}</span></span>)}
       </div>
     </div>
   );
 }
 
-/** Horizontal bars around a zero baseline (EV of each action). */
-function EVBars({ actions, bestKey, bb }) {
-  const max = Math.max(1e-9, ...actions.map((a) => Math.abs(a.ev)));
+/** Horizontal bars around a zero baseline: the average result of each option. */
+function EVBars({ rows, bestKey, chosenKey, bb }) {
+  const max = Math.max(1e-9, ...rows.map((a) => Math.abs(a.ev)));
   return (
-    <div className="flex flex-col gap-1.5" role="table" aria-label="Expected value of each action">
-      {actions.map((a) => {
+    <div className="flex flex-col gap-1.5" role="table" aria-label="Average result of each option">
+      {rows.map((a) => {
         const w = (Math.abs(a.ev) / max) * 50;
         const pos = a.ev >= 0;
+        const mine = a.key === chosenKey;
         return (
-          <div key={a.key} role="row" className="grid items-center gap-2 text-[13px]" style={{ gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) 4.6rem' }} title={`${a.label}: EV ${fmtSigned(a.ev)} chips (${fmtSigned(a.ev / bb, 2)} BB)`}>
+          <div key={a.key} role="row" className="grid items-center gap-2 text-[13px]" style={{ gridTemplateColumns: 'minmax(0,1.4fr) minmax(0,1fr) 4.4rem' }} title={`${a.label}: ${fmtSigned(a.ev)} chips on average (${fmtSigned(a.ev / bb, 2)} BB)`}>
             <span role="cell" className="flex items-center gap-1.5 min-w-0">
-              {a.key === bestKey ? <Check size={14} className="hl-brass shrink-0" /> : <span className="w-3.5 shrink-0" />}
-              <span className={`truncate ${a.key === bestKey ? 'font-semibold' : ''}`}>{a.label}</span>
+              {a.key === bestKey ? <Check size={14} className="hl-brass shrink-0" aria-label="best" /> : <span className="w-3.5 shrink-0" />}
+              <span className={`truncate ${mine ? 'font-semibold' : 'hl-muted'}`} style={mine ? { color: 'var(--text)' } : undefined}>{a.label}</span>
+              {mine && <span className="shrink-0 rounded px-1 text-[10px] font-bold" style={{ background: '#25343c', color: '#cfd9d6' }}>YOU</span>}
             </span>
             <span role="cell" className="relative h-3" aria-hidden="true">
               <span className="absolute top-[-3px] bottom-[-3px] left-1/2 w-px" style={{ background: 'var(--line2)' }} />
-              <span className="absolute top-0 h-3" style={{
-                left: pos ? '50%' : `${50 - w}%`, width: `${Math.max(w, a.ev === 0 ? 0 : 0.6)}%`, background: pos ? 'var(--pos)' : 'var(--neg)',
-                borderRadius: pos ? '0 4px 4px 0' : '4px 0 0 4px',
-              }} />
+              <span className="absolute top-0 h-3" style={{ left: pos ? '50%' : `${50 - w}%`, width: `${Math.max(w, a.ev === 0 ? 0 : 0.6)}%`, background: pos ? 'var(--pos)' : 'var(--neg)', borderRadius: pos ? '0 4px 4px 0' : '4px 0 0 4px' }} />
             </span>
             <span role="cell" className="hl-mono text-right">{fmtSigned(a.ev)}</span>
           </div>
         );
       })}
-      <div className="flex justify-between text-[11px] hl-faint pt-1"><span>Chips from this decision on. 1 BB = {bb}.</span><span className="inline-flex items-center gap-2"><span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--neg)' }} />loses</span><span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--pos)' }} />wins</span></span></div>
-    </div>
-  );
-}
-
-function niceTicks(min, max, count = 4) {
-  const raw = (max - min || 1) / count;
-  const mag = 10 ** Math.floor(Math.log10(raw));
-  const norm = raw / mag;
-  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
-  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
-  const ticks = [];
-  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
-  return { lo, hi, ticks };
-}
-
-/** EV of a bet as a function of fold equity f: a straight line from (0, X) to (1, P). */
-function EVLine({ P, X, fModel, fUser, refEV, refLabel }) {
-  const W = 340, H = 150, L = 44, R = 10, T = 12, B = 26;
-  const ys = [X, P, 0, refEV ?? 0];
-  const { lo, hi, ticks } = niceTicks(Math.min(...ys), Math.max(...ys));
-  const x = (f) => L + f * (W - L - R);
-  const y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const ev = (f) => f * P + (1 - f) * X;
-  const [hf, setHf] = useState(null);
-  const svgRef = useRef(null);
-  const onMove = (e) => {
-    const rect = svgRef.current.getBoundingClientRect();
-    const px = ((e.clientX - rect.left) / rect.width) * W;
-    setHf(clamp((px - L) / (W - L - R), 0, 1));
-  };
-  const breakEven = X < 0 && P - X !== 0 ? -X / (P - X) : null;
-  return (
-    <div className="relative w-full">
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" onPointerMove={onMove} onPointerLeave={() => setHf(null)} role="img"
-        aria-label={`EV of this bet rises from ${fmtNum(X)} chips at zero fold equity to ${fmtNum(P)} chips if the opponent always folds.`}>
-        {ticks.map((t, i) => (
-          <g key={i}>
-            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="#25343c" strokeWidth="1" />
-            <text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="10" fill="#9fb0ac" className="hl-mono">{t.toLocaleString('en-US')}</text>
-          </g>
-        ))}
-        <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="#6b7780" strokeWidth="1" />
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => <text key={f} x={x(f)} y={H - 8} textAnchor="middle" fontSize="10" fill="#9fb0ac" className="hl-mono">{Math.round(f * 100)}%</text>)}
-        {refEV != null && (
-          <g>
-            <line x1={L} x2={W - R} y1={y(refEV)} y2={y(refEV)} stroke="#9fb0ac" strokeWidth="1" />
-            <text x={W - R} y={y(refEV) - 4} textAnchor="end" fontSize="10" fill="#9fb0ac">{refLabel} {fmtSigned(refEV)}</text>
-          </g>
-        )}
-        <line x1={x(0)} y1={y(ev(0))} x2={x(1)} y2={y(ev(1))} stroke="#d9a441" strokeWidth="2" strokeLinecap="round" />
-        {breakEven != null && breakEven > 0 && breakEven < 1 && <line x1={x(breakEven)} x2={x(breakEven)} y1={y(0) - 5} y2={y(0) + 5} stroke="#e8ede9" strokeWidth="1.5" />}
-        <circle cx={x(fModel)} cy={y(ev(fModel))} r="5" fill="#d9a441" stroke="#121b20" strokeWidth="2" />
-        {Math.abs(fUser - fModel) > 0.001 && <circle cx={x(fUser)} cy={y(ev(fUser))} r="5" fill="#338ced" stroke="#121b20" strokeWidth="2" />}
-        {hf != null && <line x1={x(hf)} x2={x(hf)} y1={T} y2={H - B} stroke="#9fb0ac" strokeWidth="1" />}
-        <rect x={L} y={T} width={W - L - R} height={H - T - B} fill="transparent" />
-      </svg>
-      {hf != null && (
-        <div className="hl-tip absolute top-1" style={{ left: `${(x(hf) / W) * 100}%`, transform: 'translateX(-50%)' }}>
-          <strong className="hl-num">{fmtSigned(ev(hf))} chips</strong> <span className="hl-muted">at f = {fmtPct(hf, 0)}</span>
-        </div>
-      )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] hl-muted pl-10">
-        <span>x: fold equity f</span><span>y: EV in chips</span>
-        <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full" style={{ background: '#d9a441' }} />model f</span>
-        <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full" style={{ background: '#338ced' }} />your f</span>
-        {breakEven != null && breakEven > 0 && breakEven < 1 && <span>break-even f = {fmtPct(breakEven)}</span>}
+      <div className="flex flex-wrap justify-between gap-2 text-[11px] hl-faint pt-1">
+        <span>Average chips won or lost from this point (1 BB = {bb}).</span>
+        <span className="inline-flex items-center gap-2"><span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--neg)' }} />loses</span><span className="inline-flex items-center gap-1"><span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: 'var(--pos)' }} />wins</span></span>
       </div>
     </div>
   );
 }
 
-/** 13x13 starting-hand grid shaded by range weight. */
-function RangeGrid({ classAvg, classN }) {
+/** 13x13 starting-hand grid; shade(cls) returns { alpha, text } for each cell. */
+function HandGrid({ shade, describe, label }) {
   const [hover, setHover] = useState(null);
   const cells = [];
   for (let i = 0; i < 13; i++) for (let j = 0; j < 13; j++) cells.push(i * 13 + j);
-  const info = hover != null ? `${CLASS_NAMES[hover]}: weight ${fmtPct(classAvg[hover], 0)} of ${classN[hover]} live combo${classN[hover] === 1 ? '' : 's'} (${fmtNum(classAvg[hover] * classN[hover], 1)} weighted)` : 'Hover or focus a cell for its weight. Brighter = more likely.';
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid gap-[2px] w-full max-w-[420px]" style={{ gridTemplateColumns: 'repeat(13,minmax(0,1fr))' }} role="grid" aria-label="Opponent range by starting hand">
+      <div className="grid gap-[2px] w-full max-w-[420px]" style={{ gridTemplateColumns: 'repeat(13,minmax(0,1fr))' }} role="grid" aria-label={label}>
         {cells.map((cls) => {
-          const w = classN[cls] ? classAvg[cls] : 0;
-          const alpha = classN[cls] ? 0.06 + 0.94 * w : 0;
+          const { alpha, empty } = shade(cls);
           return (
             <div key={cls} role="gridcell" tabIndex={0} onMouseEnter={() => setHover(cls)} onFocus={() => setHover(cls)} onMouseLeave={() => setHover(null)}
-              aria-label={`${CLASS_NAMES[cls]} ${fmtPct(w, 0)}`}
+              aria-label={describe(cls)}
               className="aspect-square flex items-center justify-center text-[8px] sm:text-[10px] font-semibold rounded-[3px] select-none"
-              style={{ background: classN[cls] ? `rgba(217,164,65,${alpha})` : 'transparent', border: classN[cls] ? 'none' : '1px solid #25343c', color: alpha > 0.55 ? '#1c1405' : '#c7d3d0', outline: hover === cls ? '2px solid #e8ede9' : 'none' }}>
+              style={{ background: empty ? 'transparent' : `rgba(217,164,65,${alpha})`, border: empty ? '1px solid #25343c' : 'none', color: alpha > 0.55 ? '#1c1405' : '#c7d3d0', outline: hover === cls ? '2px solid #e8ede9' : 'none' }}>
               {CLASS_NAMES[cls]}
             </div>
           );
         })}
       </div>
-      <div className="flex items-center gap-2 text-[11px] hl-muted">
-        <span>0%</span><span className="h-2 w-28 rounded" style={{ background: 'linear-gradient(90deg, rgba(217,164,65,.06), rgba(217,164,65,1))' }} /><span>100%</span>
-        <span className="ml-1">suited above the diagonal, offsuit below</span>
-      </div>
-      <div className="text-[12px] min-h-[1.5em]" aria-live="polite">{info}</div>
+      <div className="text-[12px] min-h-[1.5em]" aria-live="polite">{hover != null ? describe(hover) : 'Hover or tap a cell for details. Pairs on the diagonal, suited hands above it, offsuit below.'}</div>
     </div>
   );
 }
 
-/* ---------- Mechanics guide ---------- */
+function RangeGrid({ classAvg, classN }) {
+  return (
+    <HandGrid label="Opponent range by starting hand"
+      shade={(cls) => (classN[cls] ? { alpha: 0.06 + 0.94 * classAvg[cls] } : { alpha: 0, empty: true })}
+      describe={(cls) => `${CLASS_NAMES[cls]}: weight ${fmtPct(classAvg[cls], 0)} of ${classN[cls]} live combo${classN[cls] === 1 ? '' : 's'}`} />
+  );
+}
+
+function GradeBadge({ grade }) {
+  const map = { best: ['var(--good)', Check], small: ['var(--warn)', AlertTriangle], mistake: ['var(--serious)', AlertTriangle], blunder: ['var(--crit)', X] };
+  const [c, Icon] = map[grade.key] || map.best;
+  return <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap" style={{ border: `1px solid ${c}`, color: 'var(--text)' }}><Icon size={13} color={c} strokeWidth={3} />{grade.label}</span>;
+}
+
+/* ---------- On-table guide ---------- */
 
 function hintContent(topic, g) {
   const n = g.players.length;
@@ -2157,130 +2313,59 @@ function hintContent(topic, g) {
   const heroTurn = !g.handOver && g.toAct === 0;
   const legal = heroTurn ? legalActions(g, 0) : null;
   const P = potTotal(g);
-  const bets = P - g.pot;
   const { sb, bb } = g.config;
   const name = (i) => (g.players[i].isHero ? 'you' : g.players[i].name);
-  const order = (() => {
-    const pre = g.street === 'preflop';
-    const start = pre ? (n === 2 ? g.sbIdx : (g.bbIdx + 1) % n) : (g.button + 1) % n;
-    return Array.from({ length: n }, (_, k) => (start + k) % n).filter((i) => !g.players[i].folded).map((i) => `${g.players[i].isHero ? 'You' : g.players[i].name} (${roles[i]})`);
-  })();
   const now = (s) => `Right now: ${s}`;
   switch (topic) {
+    case 'options': {
+      if (!legal) return { title: 'Your options', body: ['It is not your turn yet.'] };
+      const body = [];
+      if (legal.canFold) body.push(`Fold: give up the hand. The ${hero.totalBet} chips you already put in stay in the pot; you lose nothing more.`);
+      if (legal.canCheck) body.push('Check: stay in without adding chips. Possible because nobody has bet more than you this round.');
+      if (legal.canCall) body.push(`Call ${legal.callAmount}: match the bet to stay in.${legal.callIsAllIn ? ' That is all your chips: you can win only as much from each opponent as you put in.' : ''}`);
+      if (legal.canRaise) body.push(`${legal.isBet ? 'Bet' : 'Raise to'} ${legal.minTo}–${legal.maxTo}: ${legal.isBet ? 'open the betting; the minimum is one big blind' : `the minimum is the current bet (${g.currentBet}) plus the last raise size (${g.lastFullRaise})`}. The top of the range is all-in.`);
+      else if (legal.raiseLocked) body.push('You cannot raise: the last all-in was smaller than a full raise, so the betting was not reopened for you.');
+      body.push(`The pot is ${P} chips.`);
+      return { title: 'Your options right now', body };
+    }
     case 'button': return {
       title: 'The dealer button',
       body: [
-        'The button (D) marks the nominal dealer. It moves one seat to the left after every hand, so everyone takes turns in every position.',
-        'After the flop the button always acts last. Acting last is an advantage: you see what everyone else did before you decide.',
-        n === 2 ? 'Heads-up the button also posts the small blind and acts first before the flop, then last on the flop, turn and river.' : 'The two seats to the button’s left post the small and big blinds.',
-        now(`${g.players[g.button].isHero ? 'you have' : g.players[g.button].name + ' has'} the button.`),
+        'The button (D) marks the nominal dealer and moves one seat to the left after every hand.',
+        'After the flop the button always acts last, the best seat at the table: you see everyone else’s decision before making yours.',
+        n === 2 ? 'Heads-up the button also posts the small blind and acts first before the flop.' : 'The two seats to the button’s left post the small and big blinds.',
+        now(`${g.players[g.button].isHero ? 'you have' : `${g.players[g.button].name} has`} the button.`),
       ],
     };
     case 'blinds': return {
-      title: 'Small blind and big blind',
+      title: 'Blinds',
       body: [
-        `Blinds are forced bets that seed the pot before any cards are seen: small blind ${sb}, big blind ${bb}.`,
-        'The big blind is the opening bet. Before the flop everyone must call it, raise, or fold. If nobody raises, the big blind gets an option to check or raise when the action comes back.',
-        'A player who cannot cover a blind posts what they have and is all-in. The others still have to call the full big blind to play.',
-        now(`${name(g.sbIdx)} posted the small blind, ${name(g.bbIdx)} the big blind.`),
+        `Forced bets that start each pot: small blind ${sb}, big blind ${bb}. Without them nobody would have a reason to bet.`,
+        'Before the flop everyone must call the big blind, raise or fold. If nobody raises, the big blind may still raise when the action comes back.',
+        now(`${name(g.sbIdx)} posted the small blind and ${name(g.bbIdx)} the big blind.`),
       ],
     };
     case 'pot': return {
       title: 'The pot',
       body: [
-        'The pot holds every chip put in this hand. Chips bet on the current street sit in front of each player until the round ends, then are swept into the middle.',
-        'In the math lab: P0 = the pot before the latest bet, B = that bet, P = P0 + B = everything in the middle now, C = what you must add to call.',
-        'If a player is all-in, the chips they cannot match form side pots: each player can only win, from each opponent, as much as they put in themselves.',
-        'Uncalled chips are returned. If you bet 100 and the only caller has 60, the extra 40 comes back to you.',
-        now(`${g.pot} collected from earlier streets + ${bets} bet this street = P ${P}.`),
+        'Every chip put in this hand. Bets made this round sit in front of each player until the round ends.',
+        'When someone is all-in for less, the extra chips form a side pot that only the others can win.',
+        now(`${P} chips in total.`),
       ],
     };
     case 'street': return {
-      title: 'Streets',
+      title: 'Betting rounds',
       body: [
-        'A hand has up to four betting rounds: pre-flop (two hole cards each), flop (three shared cards), turn (a fourth) and river (a fifth). Then the showdown.',
-        'A round ends when everyone still in has acted and has put in the same amount, or is all-in. If everyone checks, the round ends with no bets.',
-        'When only one player who can still bet is left (the others are all-in), there is no more betting: the remaining cards are dealt straight out.',
+        'Four rounds: pre-flop (two private cards each), flop (three shared cards), turn (one more) and river (one more). Then the showdown.',
+        'A round ends when everyone still in has acted and put in the same amount, or is all-in.',
         now(`${STREET_LABEL[g.street]}.`),
       ],
     };
-    case 'position': {
-      const snapIp = (() => {
-        const ord = Array.from({ length: n }, (_, k) => (g.button + 1 + k) % n).filter((i) => !g.players[i].folded);
-        return ord[ord.length - 1] === 0;
-      })();
-      return {
-        title: 'Position and order of action',
-        body: [
-          'Pre-flop the action starts left of the big blind (heads-up: with the button). After the flop it starts with the first player left of the button, and the button acts last.',
-          'Acting later is worth chips: you see bets and checks before deciding, you can control the pot size and you get to bluff when others show weakness.',
-          `Your seat this hand: ${roles[0]}. ${hero.folded ? 'You have folded.' : snapIp ? 'After the flop you are in position (you act last).' : 'After the flop you are out of position (someone acts after you).'}`,
-          `Order this street: ${order.join(' → ')}.`,
-        ],
-      };
-    }
-    case 'board': return {
-      title: 'The board',
+    case 'position': return {
+      title: 'Position',
       body: [
-        'Community cards that every player shares. Your hand is the best five cards out of your two hole cards and the board; you may use both, one or none of your hole cards.',
-        'Board texture: a "wet" board (suited, connected) gives many draws, so strong hands should bet to deny equity. A "dry" board (rainbow, disconnected) changes little on later streets.',
-        g.board.length ? now(`${g.board.map(cardText).join(' ')}.`) : now('no community cards yet.'),
-      ],
-    };
-    case 'fold': return {
-      title: 'Fold',
-      body: [
-        'Give up the hand. The chips you already put in stay in the pot, so folding has EV 0 from this point.',
-        'You can only fold when facing a bet. With nothing to call, check instead: it is free.',
-        legal ? (legal.canFold ? now(`you face ${legal.toCallRaw} more, so folding is legal.`) : now('no bet to fold to: checking is free.')) : 'It is not your turn.',
-      ],
-    };
-    case 'check': return {
-      title: 'Check',
-      body: [
-        'Pass without betting. Only legal when nobody has bet this round (or, pre-flop, when you are the big blind and nobody raised).',
-        legal ? now(legal.canCheck ? 'checking is legal.' : `you face a bet of ${legal.toCallRaw}, so you must call, raise or fold.`) : 'It is not your turn.',
-      ],
-    };
-    case 'call': return {
-      title: 'Call',
-      body: [
-        'Match the current bet. If you have fewer chips than the bet, you can still call all-in for what you have; the unmatched part of the bet is returned or forms a side pot you cannot win.',
-        'A call is profitable at showdown when your equity E is above the pot odds C / (P + C).',
-        legal ? (legal.canCall ? now(`calling costs ${legal.callAmount}${legal.callIsAllIn ? ' (your whole stack)' : ''}.`) : now('there is nothing to call.')) : 'It is not your turn.',
-      ],
-    };
-    case 'raise': return {
-      title: 'Bet and raise',
-      body: [
-        'A bet opens the betting on a street (minimum one big blind). A raise increases an existing bet.',
-        'Minimum raise: the new total must be at least the current bet plus the size of the last full raise. Example: blinds 5/10, someone raises to 30 (a raise of 20), so the next raise must be to at least 50.',
-        'In no-limit you may bet up to all of your chips. An all-in for less than a full raise does not reopen the betting for players who already acted: they may only call or fold.',
-        legal ? (legal.canRaise ? now(`${legal.isBet ? 'bet' : 'raise to'} anything from ${legal.minTo} to ${legal.maxTo} (all-in).`) : legal.raiseLocked ? now('the last all-in was not a full raise, so you may only call or fold.') : now('raising is not possible (no opponent can respond, or you cannot cover more than a call).')) : 'It is not your turn.',
-      ],
-    };
-    case 'allin': return {
-      title: 'All-in',
-      body: [
-        'Put every chip you have in. Nobody can make you fold once you are all-in: you play for the pot you have matched, and the rest of the board is dealt.',
-        'If your all-in is smaller than a full raise it still counts, but does not let players who already acted re-raise.',
-        legal ? now(`your stack is ${hero.stack} (total ${legal.maxTo} this street).`) : 'It is not your turn.',
-      ],
-    };
-    case 'sizing': return {
-      title: 'Bet sizing buttons',
-      body: [
-        'Pot-fraction sizes: a bet of 1/2 pot is half of P. A raise of "1/2 pot" calls first and then raises half of the pot after your call: raise to = current bet + fraction × (P + C).',
-        'Bigger bets give the opponent worse pot odds and must be called less often, but risk more when they are called.',
-        heroTurn && legal?.canRaise ? now(`legal range ${legal.minTo}–${legal.maxTo}.`) : 'Sizes appear when you can bet or raise.',
-      ],
-    };
-    case 'hand': return {
-      title: 'Your best hand',
-      body: [
-        'Highlighted cards are the five that make your best hand. Hands compare by category first (straight flush, four of a kind, full house, flush, straight, three of a kind, two pair, one pair, high card), then by the ranks inside the category, then by kickers.',
-        'Suits never break ties. If two players’ best five have identical ranks, they split the pot.',
-        'A-2-3-4-5 is the lowest straight (the wheel: the Ace plays low); 10-J-Q-K-A is the highest (Broadway).',
+        'After the flop the player left of the button acts first and the button acts last. Acting last means seeing what others do before you decide.',
+        `Your seat this hand: ${roles[0]}.`,
       ],
     };
     default: return { title: 'Guide', body: [] };
@@ -2293,18 +2378,18 @@ function HintDialog({ topic, game, onClose }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  if (!topic) return null;
   const h = hintContent(topic, game);
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: 'rgba(5,8,10,.6)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }} onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="hl-hint-title" className="hl-panel hl-in w-full sm:max-w-md m-0 sm:m-4 p-4 sm:p-5 flex flex-col gap-3 max-h-[80vh] overflow-y-auto" style={{ borderRadius: 16 }} onClick={(e) => e.stopPropagation()}>
+    <Modal labelledBy="hl-hint-title" onClose={onClose}>
+      <div className="p-4 sm:p-5 flex flex-col gap-3 overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <h2 id="hl-hint-title" className="hl-display text-lg font-semibold flex items-center gap-2"><Lightbulb size={18} className="hl-brass" />{h.title}</h2>
           <button type="button" className="hl-btn !p-1.5" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
-        {h.body.map((p, i) => <p key={i} className={p.startsWith('Right now') ? 'hl-sub px-3 py-2 text-[13px]' : 'text-[14px] hl-muted'} style={p.startsWith('Right now') ? { color: 'var(--text)' } : undefined}>{p}</p>)}
+        {h.body.map((p, i) => <p key={i} className={p.startsWith('Right now') ? 'hl-sub px-3 py-2 text-[13px]' : 'text-[14px] hl-muted'}>{p}</p>)}
+        <p className="text-[12px] hl-faint">Every rule is explained in detail on the Rules page.</p>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -2327,10 +2412,9 @@ const DEALER_POS = {
   4: [{ x: 72, y: 84 }, { x: 12, y: 57 }, { x: 66, y: 24 }, { x: 88, y: 57 }],
 };
 
-function Seat({ g, i, settings, highlightFive, onHint, analysisReady }) {
+function Seat({ g, i, settings, highlightFive, onHint }) {
   const p = g.players[i];
-  const n = g.players.length;
-  const roles = seatRoles(n, g.button);
+  const roles = seatRoles(g.players.length, g.button);
   const isTurn = !g.handOver && g.toAct === i;
   const won = g.result && g.result.winners.includes(i);
   const reveal = p.isHero || (g.revealAll && !p.folded);
@@ -2347,7 +2431,7 @@ function Seat({ g, i, settings, highlightFive, onHint, analysisReady }) {
         {p.hole.length ? p.hole.map((c, k) => <PlayingCard key={k} card={c} size={p.isHero ? 'lg' : 'sm'} faceDown={!reveal} fourColor={settings.fourColor} state={reveal ? cardState(c) : p.folded ? 'dim' : null} />)
           : [0, 1].map((k) => <PlayingCard key={k} card={null} size={p.isHero ? 'lg' : 'sm'} />)}
       </div>
-      <div className={`hl-panel px-2 sm:px-2.5 py-1 flex flex-col items-center min-w-[84px] ${isTurn ? 'hl-best' : ''}`} style={won ? { borderColor: 'var(--brass)' } : undefined}>
+      <div className="hl-panel px-2 sm:px-2.5 py-1 flex flex-col items-center min-w-[84px]" style={isTurn ? { borderColor: 'var(--brass)', boxShadow: '0 0 0 1px var(--brass)' } : won ? { borderColor: 'var(--brass)' } : undefined}>
         <div className="flex items-center gap-1.5 text-[12px] font-semibold whitespace-nowrap">
           {p.isHero ? <Users size={12} className="hl-brass" /> : <Bot size={12} className="hl-muted" />}
           <span>{p.name}</span>
@@ -2359,7 +2443,7 @@ function Seat({ g, i, settings, highlightFive, onHint, analysisReady }) {
         <div className="hl-mono text-[13px]">{fmtInt(p.stack)}</div>
         <div className="text-[11px] h-4 leading-4 whitespace-nowrap">
           {isTurn && !p.isHero ? <span className="hl-pulse hl-brass">thinking…</span>
-            : isTurn && p.isHero ? <span className="hl-brass">your move{settings.mode === 'coach' && !analysisReady ? ' · computing…' : ''}</span>
+            : isTurn && p.isHero ? <span className="hl-brass">your move</span>
               : won ? <span className="hl-brass font-semibold">wins {fmtInt(winAmt)}{hand ? ` · ${hand.name}` : ''}</span>
                 : p.lastAction ? <span className="hl-muted">{p.lastAction.text}</span>
                   : p.allIn ? <span className="hl-muted">all-in</span> : <span>&nbsp;</span>}
@@ -2369,54 +2453,43 @@ function Seat({ g, i, settings, highlightFive, onHint, analysisReady }) {
   );
 }
 
-function PokerTable({ g, settings, onHint, heroFive, analysisReady }) {
+function PokerTable({ g, settings, onHint, heroFive }) {
   const n = g.players.length;
   const seats = SEATS[n];
   const betPos = BET_POS[n];
   const P = g.handOver && g.result ? g.result.pots.reduce((s, pt) => s + pt.amount, 0) : potTotal(g);
-  const showdownFive = g.result?.type === 'showdown' ? (() => {
-    const best = g.result.pots[0];
-    return g.result.hands[best.winners[0]]?.five || null;
-  })() : null;
+  const showdownFive = g.result?.type === 'showdown' ? g.result.hands[g.result.pots[0].winners[0]]?.five || null : null;
   const five = showdownFive || heroFive;
   const boardState = (c) => (five ? (five.includes(c) ? 'hl' : 'dim') : null);
   const dealer = DEALER_POS[n][g.button];
   return (
     <div className="relative w-full px-1 pt-[76px] pb-[104px] sm:pt-[92px] sm:pb-[128px]">
       <div className="hl-felt relative w-full mx-auto rounded-[999px] aspect-[5/4] sm:aspect-[2/1] max-w-[820px]">
-        {/* street + hand number */}
         <div className="absolute flex items-center gap-1.5" style={{ left: '50%', top: '33%', transform: 'translate(-50%,-50%)' }}>
-          <span className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold" style={{ background: 'rgba(0,0,0,.35)', color: '#f1ead8' }}>{STREET_LABEL[g.street]} · Hand {g.handId}</span>
-          <HintButton topic="street" onHint={onHint} show={settings.hints} label="Streets" />
+          <span className="rounded-full px-2.5 py-0.5 text-[12px] font-semibold whitespace-nowrap" style={{ background: 'rgba(0,0,0,.35)', color: '#f1ead8' }}>{STREET_LABEL[g.street]} · Hand {g.handId}</span>
+          <HintButton topic="street" onHint={onHint} show={settings.hints} label="Betting rounds" />
         </div>
-        {/* board */}
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center gap-1 sm:gap-1.5">
           {[0, 1, 2, 3, 4].map((k) => <div key={k} className={g.board[k] != null ? 'hl-in' : ''}><PlayingCard card={g.board[k] ?? null} size="board" fourColor={settings.fourColor} state={g.board[k] != null ? boardState(g.board[k]) : null} /></div>)}
-          <span className="absolute -right-2.5 -top-2.5"><HintButton topic="board" onHint={onHint} show={settings.hints} label="Board" /></span>
         </div>
-        {/* pot */}
-        <div className="absolute left-1/2 flex items-center gap-1.5" style={{ top: '66%', transform: 'translate(-50%,-50%)' }}>
-          <span className="rounded-full px-3 py-1 text-[13px] font-semibold flex items-center gap-1.5" style={{ background: 'rgba(0,0,0,.4)', color: '#f6efdc' }}>
+        <div className="absolute flex items-center gap-1.5" style={{ left: '50%', top: '66%', transform: 'translate(-50%,-50%)' }}>
+          <span className="rounded-full px-3 py-1 text-[13px] font-semibold flex items-center gap-1.5 whitespace-nowrap" style={{ background: 'rgba(0,0,0,.4)', color: '#f6efdc' }}>
             <span className="hl-chip" /> Pot <span className="hl-mono">{fmtInt(P)}</span>
-            {P !== g.pot && g.pot > 0 && <span className="text-[11px] font-normal" style={{ color: '#cfe0d6' }}>({fmtInt(g.pot)} + {fmtInt(P - g.pot)} bet)</span>}
           </span>
           <HintButton topic="pot" onHint={onHint} show={settings.hints} label="Pot" />
         </div>
-        {/* bets in front of players */}
         {g.players.map((p, i) => p.streetBet > 0 && (
           <div key={`b${i}`} className="absolute flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-semibold hl-mono" style={{ left: `${betPos[i].x}%`, top: `${betPos[i].y}%`, transform: 'translate(-50%,-50%)', background: 'rgba(0,0,0,.45)', color: '#f6efdc' }}>
             <span className="hl-chip" />{fmtInt(p.streetBet)}
           </div>
         ))}
-        {/* dealer button */}
         <div className="absolute flex items-center gap-1" style={{ left: `${dealer.x}%`, top: `${dealer.y}%`, transform: 'translate(-50%,-50%)' }}>
           <span className="hl-dealer" title="Dealer button">D</span>
           <HintButton topic="button" onHint={onHint} show={settings.hints} label="Dealer button" />
         </div>
-        {/* seats */}
         {g.players.map((p, i) => (
           <div key={p.id} className="absolute" style={{ left: `${seats[i].x}%`, top: `${seats[i].y}%`, transform: `translate(-50%, ${seats[i].ty}%)` }}>
-            <Seat g={g} i={i} settings={settings} onHint={onHint} analysisReady={analysisReady} highlightFive={p.isHero ? five : g.result?.type === 'showdown' && !p.folded ? five : null} />
+            <Seat g={g} i={i} settings={settings} onHint={onHint} highlightFive={p.isHero ? five : g.result?.type === 'showdown' && !p.folded ? five : null} />
           </div>
         ))}
       </div>
@@ -2424,32 +2497,46 @@ function PokerTable({ g, settings, onHint, heroFive, analysisReady }) {
   );
 }
 
-/* ---------- Action bar ---------- */
+/* ---------- Action area ---------- */
 
-function ActionBar({ g, settings, an, onAct, onNext, raiseTo, setRaiseTo, estimate, setEstimate, onHint }) {
+function showdownStory(g) {
+  const r = g.result;
+  if (!r) return null;
+  if (r.type === 'fold') {
+    const w = g.players[r.winners[0]];
+    return w.isHero ? 'Everyone else folded, so you win without showing your cards.' : `${w.name} wins because everyone else folded. No cards are shown.`;
+  }
+  const hero = g.players[0];
+  if (hero.folded) return null;
+  const mine = r.hands[0];
+  const others = g.players.filter((p) => !p.isHero && !p.folded);
+  if (!others.length) return null;
+  const best = others.reduce((a, b) => (r.hands[b.id].score > r.hands[a.id].score ? b : a));
+  const cmp = compareHands(mine.score, r.hands[best.id].score);
+  return `Your ${mine.desc} vs ${best.name}’s ${r.hands[best.id].desc}. ${cmp.reason}`;
+}
+
+function ActionBar({ g, settings, onAct, onNext, raiseTo, setRaiseTo, onHint, onReview, canReview }) {
   const heroTurn = !g.handOver && g.toAct === 0;
   const hero = g.players[0];
-  const coach = settings.mode === 'coach';
-  const ready = an && an.status === 'done';
-  const legal = heroTurn ? legalActions(g, 0) : null;
-  const sizes = heroTurn ? sizingOptions(g, 0) : [];
-  const customEV = useMemo(() => {
-    if (!coach || !ready || !legal?.canRaise || !raiseTo) return null;
-    try { return evOfChoice(an, { type: legal.isBet ? 'bet' : 'raise', to: raiseTo }); } catch (e) { return null; }
-  }, [coach, ready, an, raiseTo, legal?.canRaise, legal?.isBet]);
   if (g.handOver) {
     const r = g.result;
-    const net = hero.stack - g.config.startingStack * (1 + hero.rebuys);
+    const heroWon = r?.winners.includes(0);
+    const split = heroWon && r.pots.every((pt) => pt.winners.length > 1);
+    const story = showdownStory(g);
     return (
-      <div className="hl-panel p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <div className="hl-display text-[16px] font-semibold flex items-center gap-2"><Trophy size={16} className="hl-brass" />
-            {r ? (r.winners.includes(0) ? (r.winners.length > 1 && r.pots.every((pt) => pt.winners.length > 1) ? 'Split pot' : 'You win the pot') : `${r.winners.map((w) => g.players[w].name).join(' and ')} ${r.winners.length > 1 ? 'win' : 'wins'}`) : 'Ready'}
+      <div className="hl-panel p-3 sm:p-4 flex flex-col gap-3">
+        <div className="flex flex-col gap-1 min-w-0">
+          <div className="hl-display text-[17px] font-semibold flex items-center gap-2"><Trophy size={17} className="hl-brass" />
+            {r ? (split ? 'Split pot' : heroWon ? 'You win the pot' : `${r.winners.map((w) => g.players[w].name).join(' and ')} ${r.winners.length > 1 ? 'win' : 'wins'}`) : 'Ready'}
           </div>
-          <div className="text-[13px] hl-muted">{r ? r.pots.map((pt, k) => `${r.pots.length > 1 ? (k === 0 ? 'Main pot' : `Side pot ${k}`) + ' ' : ''}${fmtInt(pt.amount)}: ${pt.winners.map((w) => g.players[w].name).join(' & ')}${pt.desc ? ` (${pt.desc})` : ''}`).join(' · ') : ''}</div>
-          <div className="text-[12px] hl-faint">Session: {net >= 0 ? '+' : '−'}{fmtInt(Math.abs(net))} chips ({fmtSigned(net / g.config.bb, 1)} BB) over {g.handId} hand{g.handId === 1 ? '' : 's'}{hero.rebuys ? `, ${hero.rebuys} rebuy${hero.rebuys > 1 ? 's' : ''}` : ''}</div>
+          {r && r.pots.length > 1 && <div className="text-[13px] hl-muted">{r.pots.map((pt, k) => `${k === 0 ? 'Main pot' : `Side pot ${k}`} ${fmtInt(pt.amount)}: ${pt.winners.map((w) => g.players[w].name).join(' & ')}`).join(' · ')}</div>}
+          {story && <p className="text-[14px] hl-muted">{story}</p>}
         </div>
-        <button type="button" className="hl-btn hl-btn-primary flex items-center gap-2" onClick={onNext}><Play size={16} />Deal next hand <span className="text-[11px] opacity-70">N</span></button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="hl-btn hl-btn-primary flex items-center gap-2" onClick={onNext}><Play size={16} />Deal next hand <span className="text-[11px] opacity-70">N</span></button>
+          {canReview && <button type="button" className="hl-btn flex items-center gap-2" onClick={onReview}><Brain size={16} />Review my last move</button>}
+        </div>
       </div>
     );
   }
@@ -2461,157 +2548,58 @@ function ActionBar({ g, settings, an, onAct, onNext, raiseTo, setRaiseTo, estima
       </div>
     );
   }
-  const evFor = (key) => (coach && ready ? an.actions.find((a) => a.key === key)?.ev : null);
-  const bestKey = coach && ready ? an.best.key : null;
-  const raiseKey = sizes.find((s) => s.to === raiseTo) ? `r${raiseTo}` : null;
-  const EVTag = ({ v }) => (v == null ? null : <span className="hl-mono text-[11px] font-medium opacity-80">EV {fmtSigned(v)}</span>);
+  const legal = legalActions(g, 0);
+  const sizes = sizingOptions(g, 0);
   const raiseVerb = legal.isBet ? 'Bet' : 'Raise to';
-  const bestIsRaise = bestKey && bestKey.startsWith('r');
+  const P = potTotal(g);
   return (
     <div className="hl-panel p-3 sm:p-4 flex flex-col gap-3">
-      {settings.mode === 'training' && settings.estimate && (
-        <div className="hl-sub px-3 py-2 flex flex-wrap items-center gap-3">
-          <label htmlFor="hl-estimate" className="text-[13px] flex items-center gap-1.5"><Crosshair size={14} className="hl-brass" />Your equity estimate</label>
-          <input id="hl-estimate" type="range" min="0" max="100" step="1" value={Math.round(estimate * 100)} onChange={(e) => setEstimate(Number(e.target.value) / 100)} className="hl-range flex-1 min-w-[140px]" />
-          <span className="hl-mono w-12 text-right">{Math.round(estimate * 100)}%</span>
-        </div>
-      )}
+      <div className="flex items-center justify-between gap-2 text-[13px]">
+        <span className="hl-muted">Pot <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(P)}</span>{legal.toCallRaw > 0 ? <> · to call <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(legal.callAmount)}</span></> : ' · nothing to call'}</span>
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={() => onHint('options')}><HelpCircle size={12} />What can I do?</button>
+      </div>
       <div className="flex flex-wrap items-stretch gap-2">
-        {legal.canFold && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={`hl-btn flex flex-col items-start ${bestKey === 'fold' ? 'hl-best' : ''}`} onClick={() => onAct({ type: 'fold' })}>
-              <span>Fold <span className="text-[11px] opacity-60">F</span></span><EVTag v={evFor('fold')} />
-            </button>
-            <HintButton topic="fold" onHint={onHint} show={settings.hints} label="Fold" />
-          </div>
-        )}
-        {legal.canCheck && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={`hl-btn flex flex-col items-start ${bestKey === 'check' ? 'hl-best' : ''}`} onClick={() => onAct({ type: 'check' })}>
-              <span>Check <span className="text-[11px] opacity-60">C</span></span><EVTag v={evFor('check')} />
-            </button>
-            <HintButton topic="check" onHint={onHint} show={settings.hints} label="Check" />
-          </div>
-        )}
-        {legal.canCall && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={`hl-btn flex flex-col items-start ${bestKey === 'call' ? 'hl-best' : ''}`} onClick={() => onAct({ type: 'call' })}>
-              <span>Call {fmtInt(legal.callAmount)}{legal.callIsAllIn ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">C</span></span><EVTag v={evFor('call')} />
-            </button>
-            <HintButton topic="call" onHint={onHint} show={settings.hints} label="Call" />
-          </div>
-        )}
+        {legal.canFold && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'fold' })}>Fold <span className="text-[11px] opacity-60">F</span></button>}
+        {legal.canCheck && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'check' })}>Check <span className="text-[11px] opacity-60">C</span></button>}
+        {legal.canCall && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'call' })}>Call {fmtInt(legal.callAmount)}{legal.callIsAllIn ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">C</span></button>}
         {legal.canRaise && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={`hl-btn hl-btn-primary flex flex-col items-start ${raiseKey && raiseKey === bestKey ? 'hl-best' : ''}`} onClick={() => onAct({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo })}>
-              <span>{raiseVerb} {fmtInt(raiseTo)}{raiseTo === legal.maxTo ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">R</span></span>
-              {customEV != null && <span className="hl-mono text-[11px] font-medium opacity-80">EV {fmtSigned(customEV)}</span>}
-            </button>
-            <HintButton topic="raise" onHint={onHint} show={settings.hints} label={legal.isBet ? 'Bet' : 'Raise'} />
-          </div>
+          <button type="button" className="hl-btn hl-btn-primary" onClick={() => onAct({ type: legal.isBet ? 'bet' : 'raise', to: raiseTo })}>
+            {raiseVerb} {fmtInt(raiseTo)}{raiseTo === legal.maxTo ? ' (all-in)' : ''} <span className="text-[11px] opacity-60">R</span>
+          </button>
         )}
-        {legal.canRaise && raiseTo !== legal.maxTo && (
-          <div className="flex items-center gap-1">
-            <button type="button" className={`hl-btn flex flex-col items-start ${bestKey === `r${legal.maxTo}` ? 'hl-best' : ''}`} onClick={() => onAct({ type: 'allin' })}>
-              <span>All-in {fmtInt(legal.maxTo)} <span className="text-[11px] opacity-60">A</span></span><EVTag v={evFor(`r${legal.maxTo}`)} />
-            </button>
-            <HintButton topic="allin" onHint={onHint} show={settings.hints} label="All-in" />
-          </div>
-        )}
-        {!legal.canRaise && legal.raiseLocked && <span className="self-center text-[12px] hl-muted">The last all-in was not a full raise: you may only call or fold.</span>}
+        {legal.canRaise && raiseTo !== legal.maxTo && <button type="button" className="hl-btn" onClick={() => onAct({ type: 'allin' })}>All-in {fmtInt(legal.maxTo)} <span className="text-[11px] opacity-60">A</span></button>}
+        {!legal.canRaise && legal.raiseLocked && <span className="self-center text-[12px] hl-muted">The last all-in was not a full raise, so you may only call or fold.</span>}
       </div>
       {legal.canRaise && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            {sizes.map((s) => {
-              const ev = evFor(`r${s.to}`);
-              return (
-                <button key={s.key} type="button" className="hl-chipbtn flex items-center gap-1" aria-pressed={raiseTo === s.to} onClick={() => setRaiseTo(s.to)}
-                  style={bestIsRaise && bestKey === `r${s.to}` ? { borderColor: 'var(--brass)' } : undefined} title={`${raiseVerb} ${s.to}`}>
-                  {bestIsRaise && bestKey === `r${s.to}` && <Check size={12} />}{s.label}<span className="hl-mono opacity-70">{s.to}</span>{ev != null && <span className="hl-mono opacity-70">· {fmtSigned(ev, 0)}</span>}
-                </button>
-              );
-            })}
-            <HintButton topic="sizing" onHint={onHint} show={settings.hints} label="Bet sizing" />
+            {sizes.map((s) => (
+              <button key={s.key} type="button" className="hl-chipbtn" aria-pressed={raiseTo === s.to} onClick={() => setRaiseTo(s.to)} title={`${raiseVerb} ${s.to}`}>
+                {s.label} <span className="hl-mono opacity-70">{s.to}</span>
+              </button>
+            ))}
           </div>
           <div className="flex items-center gap-3">
             <input type="range" aria-label={`${raiseVerb} amount`} min={legal.minTo} max={legal.maxTo} step="1" value={raiseTo} onChange={(e) => setRaiseTo(Number(e.target.value))} className="hl-range flex-1" />
             <input type="number" aria-label={`${raiseVerb} amount in chips`} className="hl-input hl-mono" min={legal.minTo} max={legal.maxTo} value={raiseTo}
               onChange={(e) => setRaiseTo(clamp(Math.round(Number(e.target.value) || legal.minTo), legal.minTo, legal.maxTo))} />
           </div>
-          <div className="text-[11px] hl-faint">Legal: {legal.isBet ? 'bet' : 'raise to'} {legal.minTo}–{legal.maxTo}. {legal.isBet ? 'Minimum bet is one big blind.' : `Minimum raise adds the last full raise (${g.lastFullRaise}) to the current bet (${g.currentBet}).`}</div>
         </div>
       )}
     </div>
   );
 }
 
-/* ---------- Hand readout and log ---------- */
-
-function HandReadout({ g, settings, onHint }) {
+function HandLabel({ g, settings }) {
   const hero = g.players[0];
-  const showHero = settings.mode === 'coach' || g.handOver;
-  if (g.result?.type === 'showdown') {
-    return (
-      <div className="hl-panel p-3 sm:p-4 flex flex-col gap-2">
-        <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2"><Eye size={16} className="hl-brass" />Showdown</h3>
-        {g.players.filter((p) => !p.folded).map((p) => {
-          const h = g.result.hands[p.id];
-          const won = g.result.winners.includes(p.id);
-          return (
-            <div key={p.id} className="flex flex-wrap items-center gap-2 text-[13px]">
-              <span className="w-14 font-semibold">{p.name}</span>
-              <div className="flex gap-1">{h.five.map((c) => <PlayingCard key={c} card={c} size="xs" fourColor={settings.fourColor} state={won ? 'hl' : null} />)}</div>
-              <span className={won ? 'font-semibold' : 'hl-muted'}>{h.desc}{h.holeUsed === 0 ? ' (board plays)' : ''}</span>
-              {won && <Trophy size={14} className="hl-brass" />}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-  if (hero.folded || !hero.hole.length) return null;
-  if (!showHero) {
-    return <div className="hl-panel p-3 text-[13px] hl-muted flex items-center gap-2"><EyeOff size={14} />Training mode: read your own hand. Your best five, highlighted, appears with the grade in the lab after you act.</div>;
-  }
+  if (!settings.showHand || hero.folded || !hero.hole.length || g.result?.type === 'showdown') return null;
   if (g.board.length < 3) {
     const cls = classOfCards(hero.hole[0], hero.hole[1]);
-    return (
-      <div className="hl-panel p-3 sm:p-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-        <span className="hl-label">Your hand</span>
-        <span className="hl-display text-[16px] font-semibold">{CLASS_NAMES[cls]}</span>
-        <span className="hl-muted">top {fmtPct(CLASS_TOP[cls], 1)} of starting hands · {fmtPct(PREFLOP_EQ[cls])} all-in vs a random hand</span>
-      </div>
-    );
+    const tier = startingHandTier(cls);
+    return <div className="text-[13px] hl-muted text-center">Your hand: <strong style={{ color: 'var(--text)' }}>{CLASS_NAMES[cls]}</strong>, a {tier.label.toLowerCase()} starting hand (top {fmtPct(CLASS_TOP[cls], 0)})</div>;
   }
   const bf = bestFive([...hero.hole, ...g.board], 2);
-  const used = bf.five.filter((c) => hero.hole.includes(c));
-  const rc = rankCounts([...hero.hole, ...g.board]);
-  let setNote = '';
-  if (bf.category === 3) {
-    const tr = field(bf.score, 0);
-    const holeTr = hero.hole.filter((c) => c >> 2 === tr).length;
-    setNote = holeTr === 2 ? 'A set: a pocket pair plus one on the board (well hidden).' : holeTr === 1 ? 'Trips: one hole card plus a pair on the board (your kicker matters).' : '';
-  }
-  return (
-    <div className="hl-panel p-3 sm:p-4 flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <span className="hl-label">Your best five</span>
-        <HintButton topic="hand" onHint={onHint} show={settings.hints} label="Hand ranking" />
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex gap-1">{bf.five.map((c) => <PlayingCard key={c} card={c} size="sm" fourColor={settings.fourColor} state="hl" />)}</div>
-        <div className="flex flex-col min-w-0">
-          <span className="hl-display text-[16px] font-semibold">{bf.desc}</span>
-          <span className="text-[12px] hl-muted">
-            {bf.holeUsed === 0 ? 'The board plays: your hole cards do not improve the best five.' : `Uses ${used.length === 2 ? 'both hole cards' : `one hole card (${used.map(cardText).join('')})`} and ${5 - used.length} from the board.`}
-            {setNote && ` ${setNote}`}
-            {rc.filter((k) => k === 2).length === 3 && ' Three pairs in seven cards: only the best two count.'}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
+  return <div className="text-[13px] hl-muted text-center">Your hand: <strong style={{ color: 'var(--text)' }}>{bf.desc}</strong>{bf.holeUsed === 0 ? ' (the board plays)' : ''}</div>;
 }
 
 function ActionLog({ g }) {
@@ -2622,382 +2610,261 @@ function ActionLog({ g }) {
     groups[groups.length - 1].items.push(e);
   }
   return (
-    <div className="hl-panel p-3 sm:p-4 flex flex-col gap-2">
-      <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2"><History size={16} className="hl-brass" />Hand history</h3>
-      <div className="flex flex-col gap-2 max-h-72 overflow-y-auto pr-1">
-        {groups.map((gr, i) => (
-          <div key={i} className="flex flex-col gap-0.5">
-            <div className="hl-label">{gr.label}</div>
-            {gr.items.map((e, k) => (
-              <div key={k} className={`text-[13px] ${e.kind === 'win' ? 'font-semibold' : e.who === 0 ? '' : 'hl-muted'}`}>
-                {e.kind === 'deal' ? <span className="flex flex-wrap items-center gap-1">{e.cards.map((c) => <span key={c} className="hl-mono rounded px-1" style={{ background: '#fbf8f1', color: ['#0f172a', '#dc2626', '#1d4ed8', '#15803d'][c & 3] }}>{cardText(c)}</span>)}<span className="hl-muted text-[12px]">pot {fmtInt(e.pot)}</span></span> : e.text}
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
+      {groups.map((gr, i) => (
+        <div key={i} className="flex flex-col gap-0.5">
+          <div className="hl-label">{gr.label}</div>
+          {gr.items.map((e, k) => (
+            <div key={k} className={`text-[13px] ${e.kind === 'win' ? 'font-semibold' : e.who === 0 ? '' : 'hl-muted'}`}>
+              {e.kind === 'deal' ? <span className="flex flex-wrap items-center gap-1">{e.cards.map((c) => <span key={c} className="hl-mono rounded px-1" style={{ background: '#fbf8f1', color: ['#0f172a', '#dc2626', '#1d4ed8', '#15803d'][c & 3] }}>{cardText(c)}</span>)}<span className="hl-muted text-[12px]">pot {fmtInt(e.pot)}</span></span> : e.text}
+            </div>
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
 
-/* ---------- Math & Strategy Lab ---------- */
+/* ---------- The analysis pop-up ---------- */
 
-const LAB_TABS = [
-  { key: 'decision', label: 'Decision', icon: Target },
-  { key: 'equity', label: 'Equity', icon: Percent },
-  { key: 'odds', label: 'Odds & MDF', icon: Scale },
-  { key: 'ev', label: 'EV', icon: Sigma },
-  { key: 'outs', label: 'Outs', icon: Layers },
-  { key: 'range', label: 'Range', icon: Grid3x3 },
-  { key: 'session', label: 'Session', icon: ListChecks },
-];
-
-function GradeBadge({ grade }) {
-  const map = { best: ['var(--good)', Check], small: ['var(--warn)', AlertTriangle], mistake: ['var(--serious)', AlertTriangle], blunder: ['var(--crit)', X] };
-  const [c, Icon] = map[grade.key] || map.best;
-  return <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold" style={{ border: `1px solid ${c}`, color: 'var(--text)' }}><Icon size={13} color={c} strokeWidth={3} />{grade.label}</span>;
-}
-
-function ReviewCard({ review, bb, previous = false, fourColor = true }) {
-  if (!review) return null;
+function Step({ n, title, children }) {
   return (
-    <div className="hl-sub p-3 flex flex-col gap-2 hl-in text-left">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="hl-label">{previous ? 'Your previous decision' : 'Your decision'} · {STREET_LABEL[review.street]}</span>
-        <GradeBadge grade={gradeLabel(review.lossBB)} />
+    <li className="grid gap-x-3" style={{ gridTemplateColumns: '26px minmax(0,1fr)' }}>
+      <span className="hl-step" aria-hidden="true">{n}</span>
+      <div className="flex flex-col gap-1 min-w-0">
+        <div className="font-semibold text-[14px] leading-[26px]">{title}</div>
+        <div className="text-[13px] hl-muted flex flex-col gap-1">{children}</div>
       </div>
-      {review.handDesc && (
-        <div className="flex flex-wrap items-center gap-2 text-[13px]">
-          <span className="hl-muted">Your hand:</span>
-          {(review.five || review.hole || []).map((c) => <PlayingCard key={c} card={c} size="xs" fourColor={fourColor} state={review.five ? 'hl' : null} />)}
-          <span className="font-semibold">{review.handDesc}</span>
-        </div>
-      )}
-      <div className="text-[14px]">You chose <strong>{review.label}</strong> (EV <span className="hl-mono">{fmtSigned(review.ev)}</span>). Best: <strong>{review.bestLabel}</strong> (EV <span className="hl-mono">{fmtSigned(review.bestEV)}</span>).</div>
-      <div className="text-[13px] hl-muted">EV loss: <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtNum(review.loss, 1)} chips = {review.lossBB.toFixed(2)} BB</span></div>
-      {review.estimate != null && (
-        <div className="text-[13px] hl-muted">Equity estimate: you said <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtPct(review.estimate, 0)}</span>, actual {fmtPct(review.E)} against the range (off by {(review.estErr * 100).toFixed(1)} points).</div>
-      )}
-      <div className="text-[11px] hl-faint">1 BB = {bb} chips. Graded by EV loss: under 0.25 BB is best play, under 1.5 BB a small leak, under 5 BB a mistake, more is a blunder.</div>
-    </div>
+    </li>
   );
 }
+const Strong = ({ children }) => <strong style={{ color: 'var(--text)' }} className="hl-num">{children}</strong>;
 
-function DecisionTab({ an, review, bb, fourColor }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <ReviewCard review={review} bb={bb} fourColor={fourColor} />
-      <div className="hl-sub p-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-col">
-          <span className="hl-label">Highest-EV play</span>
-          <span className="hl-display text-[20px] font-semibold flex items-center gap-2"><Sparkles size={18} className="hl-brass" />{an.best.label}</span>
-        </div>
-        <div className="text-right">
-          <div className="hl-mono text-[18px]">{fmtSigned(an.best.ev)}</div>
-          <div className="hl-mono text-[12px] hl-muted">{fmtSigned(an.best.ev / bb, 2)} BB</div>
-        </div>
-      </div>
-      <Section title="Every legal action, ranked by EV" icon={TrendingUp}>
-        <EVBars actions={an.ranked} bestKey={an.best.key} bb={bb} />
-      </Section>
-      <Section title="Why" icon={Brain}>
-        <ul className="flex flex-col gap-1.5 text-[13px] leading-relaxed">
-          {an.explanation.map((l, i) => <li key={i} className="flex gap-2"><ChevronRight size={14} className="hl-brass shrink-0 mt-1" /><span className={i === an.explanation.length - 1 ? 'hl-faint' : ''}>{l}</span></li>)}
-        </ul>
-      </Section>
-    </div>
+function MentalMathSteps({ an, mm, fourColor }) {
+  const s = an.snap;
+  const steps = [];
+  const opp = s.opps.length === 1 ? s.opps[0].name : 'the other players';
+  steps.push(
+    <Step key="hand" n={steps.length + 1} title="What you had">
+      {an.hand ? (
+        <div className="flex flex-wrap items-center gap-2"><Cards cards={an.hand.five} fourColor={fourColor} state="hl" /><span><Strong>{an.hand.desc}</Strong>{an.hand.holeUsed === 0 ? ' (the board plays)' : ''}</span></div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2"><Cards cards={s.hero} fourColor={fourColor} /><span><Strong>{an.pre.name}</Strong>: a {mm.tier.label.toLowerCase()} starting hand, top {fmtPct(an.pre.top, 0)} of all hands.</span></div>
+      )}
+      {mm.outs && <span>Draws: {mm.outs.draws.map((d) => `${d.name.toLowerCase()} (${d.n})`).join(', ')}.</span>}
+    </Step>,
   );
+  if (mm.price) {
+    const p = mm.price;
+    steps.push(
+      <Step key="price" n={steps.length + 1} title="The price (pot odds)">
+        <span>Call <Strong>{fmtInt(p.C)}</Strong> to win a pot of <Strong>{fmtInt(p.pot)}</Strong>: {fmtInt(p.C)} ÷ ({fmtInt(p.pot)} + {fmtInt(p.C)}) = <Strong>{fmtPct(p.needed)}</Strong>. You need to win at least that often.</span>
+        {p.shortcut != null && <span>Shortcut: a {p.betWord} bet always asks for {fmtPct(p.shortcut, 0)}.</span>}
+        <span className="hl-faint">As odds: {p.ratio.toFixed(1)} to 1.</span>
+      </Step>,
+    );
+  } else {
+    steps.push(
+      <Step key="price" n={steps.length + 1} title="The price">
+        <span>Nothing to call, so checking was free. The question was whether to bet: do worse hands call, or do better hands fold?</span>
+      </Step>,
+    );
+  }
+  if (mm.outs) {
+    const o = mm.outs;
+    steps.push(
+      <Step key="outs" n={steps.length + 1} title="Outs and the Rule of 2 and 4">
+        <span><Strong>{o.N}</Strong> unseen card{o.N === 1 ? '' : 's'} improve{o.N === 1 ? 's' : ''} you{o.overlap > 0 ? ` (${o.overlap} counted in two draws, so counted once)` : ''}.</span>
+        <span>Next card: {o.N} × 2 ≈ <Strong>{fmtPct(o.next.rule, 0)}</Strong> <span className="hl-faint">(exact {fmtPct(o.next.exact)} = {o.N}/{o.unseen})</span></span>
+        {o.river && <span>By the river: {o.N} × 4 ≈ <Strong>{fmtPct(o.river.rule, 0)}</Strong> <span className="hl-faint">(exact {fmtPct(o.river.exact)})</span>. Use this only if you will see both cards{o.allIn ? ', which you will: someone is all-in' : ''}.</span>}
+      </Step>,
+    );
+  }
+  steps.push(
+    <Step key="equity" n={steps.length + 1} title="Your chance to win (equity)">
+      {Math.abs(mm.equity.E - mm.equity.raw) < 0.005
+        ? <span>Against any two cards: <Strong>{fmtPct(mm.equity.E, 0)}</Strong>.</span>
+        : <span>Against the hands {opp} likely has: <Strong>{fmtPct(mm.equity.E, 0)}</Strong>. <span className="hl-faint">Against any two cards: {fmtPct(mm.equity.raw, 0)}.</span></span>}
+      {mm.read && !mm.read.acted && <span>{mm.read.name} has not acted yet, so they could hold any two cards.</span>}
+      {mm.read && mm.read.acted && (
+        <span>
+          {mm.read.name} plays {mm.read.arch.short === 'TAG' ? 'tight and aggressive' : mm.read.arch.name.toLowerCase()}; their actions point to about <Strong>{fmtPct(mm.read.pct, 0)}</Strong> of all hands
+          {mm.read.pairPlus != null ? <>, and <Strong>{fmtPct(mm.read.pairPlus, 0)}</Strong> of those have a pair or better.</> : '.'}
+        </span>
+      )}
+      {!an.hand && <span className="hl-faint">Before the flop there are no outs to count: think in starting-hand strength and how strong their action is.</span>}
+    </Step>,
+  );
+  if (mm.verdict) {
+    steps.push(
+      <Step key="compare" n={steps.length + 1} title="Compare">
+        <span><Strong>{fmtPct(mm.equity.E, 0)}</Strong> {mm.verdict.profitable ? '>' : '<'} <Strong>{fmtPct(mm.price.needed, 0)}</Strong> needed, so continuing {mm.verdict.profitable ? 'makes' : 'loses'} money on average{mm.verdict.profitable ? '' : ' unless you expect to win a lot more on later streets'}.</span>
+        {mm.bet && <span className="hl-faint">Raising to {mm.bet.to}: about {fmtPct(mm.bet.f, 0)} of their hands fold; when called you win {fmtPct(mm.bet.E_called, 0)}.</span>}
+      </Step>,
+    );
+  } else if (mm.bet) {
+    steps.push(
+      <Step key="bet" n={steps.length + 1} title="If you bet">
+        <span>{mm.bet.label}: about <Strong>{fmtPct(mm.bet.f, 0)}</Strong> of their hands fold, and when called you win <Strong>{fmtPct(mm.bet.E_called, 0)}</Strong>.</span>
+        <span>{mm.bet.E_called >= 0.5 ? 'You beat most hands that call: that is a value bet.' : 'You are behind the hands that call, so the bet works mainly by making better hands fold.'} As a pure bluff it would need folds {fmtPct(mm.bet.bluffNeed, 0)} of the time (bet ÷ (pot + bet)).</span>
+      </Step>,
+    );
+  }
+  return <ol className="flex flex-col gap-4">{steps}</ol>;
 }
 
 function equityMethodText(an) {
   const s = an.snap;
   const U = 52 - 2 - s.board.length;
-  if (an.multi) {
-    return `Monte Carlo: ${fmtInt(an.range.trials)} trials. Each deals all ${s.opps.length} opponents a hand (from their range, or any two cards for the raw figure, with card removal) and completes the board.`;
-  }
+  if (an.multi) return `Monte Carlo: ${fmtInt(an.range.trials)} simulated deals, each giving every opponent a hand from their range and completing the board.`;
   const t = an.table;
-  if (s.board.length === 5) return `Exact: every one of the C(${U},2) = ${fmtInt(nCr(U, 2))} possible opponent hands is compared with yours.`;
-  if (s.board.length === 4) return `Exact enumeration: C(${U},2) = ${fmtInt(nCr(U, 2))} opponent hands × ${U - 2} river cards = ${fmtInt(t.trials)} showdowns.`;
-  if (s.board.length === 3) return `Monte Carlo: ${t.perCombo} random turn-and-river runouts for each of the ${fmtInt(t.live.length)} possible opponent hands = ${fmtInt(t.trials)} trials (exact would need ${fmtInt(t.live.length * nCr(U - 2, 2))} showdowns).`;
-  return `Monte Carlo: ${t.perCombo} random five-card boards for each of the ${fmtInt(t.live.length)} possible opponent hands = ${fmtInt(t.trials)} trials.`;
+  if (s.board.length === 5) return `Exact: compared with every one of the C(${U},2) = ${fmtInt(nCr(U, 2))} possible opponent hands.`;
+  if (s.board.length === 4) return `Exact: ${fmtInt(nCr(U, 2))} opponent hands × ${U - 2} river cards = ${fmtInt(t.trials)} showdowns.`;
+  if (s.board.length === 3) return `Monte Carlo: ${t.perCombo} random turn-and-river runouts for each of the ${fmtInt(t.live.length)} possible opponent hands (${fmtInt(t.trials)} deals).`;
+  return `Monte Carlo: ${t.perCombo} random boards for each of the ${fmtInt(t.live.length)} possible opponent hands (${fmtInt(t.trials)} deals).`;
 }
 
-function EquityTab({ an }) {
+function BreakdownEquity({ an }) {
   const s = an.snap;
-  const opp = s.opps.length === 1 ? s.opps[0] : null;
-  const rs = an.oppRanges;
   const Col = ({ title, sub, e }) => (
     <div className="hl-sub p-3 flex flex-col gap-2 min-w-0">
-      <div className="flex flex-col">
-        <span className="hl-label">{title}</span>
-        <span className="text-[12px] hl-muted">{sub}</span>
-      </div>
-      <div className="flex flex-col"><span className="hl-display text-[28px] font-semibold hl-num leading-tight">{fmtPct(e.E)}</span><span className="text-[12px] hl-muted">equity E · {e.se > 0 ? `± ${(e.se * 100).toFixed(2)} pts (1 SE)` : 'exact'}</span></div>
+      <div className="flex flex-col"><span className="hl-label">{title}</span><span className="text-[12px] hl-muted">{sub}</span></div>
+      <div className="flex flex-col"><span className="hl-display text-[26px] font-semibold hl-num leading-tight">{fmtPct(e.E)}</span><span className="text-[12px] hl-muted">equity · {e.se > 0 ? `± ${(e.se * 100).toFixed(2)} pts` : 'exact'}</span></div>
       <WTLBar win={e.win} tie={e.tie} lose={e.lose} />
     </div>
   );
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <Col title="Raw equity" sub={`vs ${s.opps.length === 1 ? 'a uniformly random hand' : `${s.opps.length} random hands`}`} e={an.raw} />
-        <Col title="Range-adjusted equity" sub={opp ? `vs ${opp.name}’s range: ${fmtPct(rs[0].stats.pct)} of hands` : `vs the ranges: ${rs.map((r) => `${r.name} ${fmtPct(r.stats.pct, 0)}`).join(', ')}`} e={an.range} />
+        <Col title="Against any hand" sub={s.opps.length === 1 ? 'a uniformly random hand' : `${s.opps.length} random hands`} e={an.raw} />
+        <Col title="Against their likely hands" sub={an.oppRanges.map((r) => `${r.name}: ${fmtPct(r.stats.pct, 0)} of hands`).join(', ')} e={an.range} />
       </div>
-      <Section title="How it is computed" icon={Calculator}>
-        <Formula><Vr>E</Vr> = P(win) + 0.5 · P(tie) = {fmtPct(an.range.win, 2)} + 0.5 · {fmtPct(an.range.tie, 2)} = <strong>{fmtPct(an.range.E, 2)}</strong></Formula>
-        <p className="text-[13px] hl-muted">{equityMethodText(an)}</p>
-        {an.range.se > 0 && <p className="text-[12px] hl-faint">± is one standard error of the Monte Carlo estimate. The range figure weights each opponent hand by how likely the model says it is, given every action so far.</p>}
-        {an.raw.counts && (
-          <p className="text-[13px] hl-muted">Against any two cards you beat <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(an.raw.counts.wins)}</span>, tie <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(an.raw.counts.ties)}</span> and lose to <span className="hl-mono" style={{ color: 'var(--text)' }}>{fmtInt(an.raw.counts.losses)}</span> of the {fmtInt(an.raw.combos)} possible hands. Weighted by the range: {fmtNum(an.range.counts.wins, 1)} / {fmtNum(an.range.counts.ties, 1)} / {fmtNum(an.range.counts.losses, 1)} of {fmtNum(an.range.combos, 1)} weighted combos.</p>
-        )}
-      </Section>
-      {an.draws && an.draws.outs.length > 0 && (
-        <Section title="Outs vs. the Rule of 2 and 4" icon={Layers}>
-          <OutsMath d={an.draws} />
-          <p className="text-[12px] hl-faint">Hitting an out is not the same as equity: equity also counts the times you win without improving, and the times an out still loses.</p>
-        </Section>
-      )}
+      <Formula><Vr>E</Vr> = P(win) + ½ P(tie) = {fmtPct(an.range.win, 1)} + ½ × {fmtPct(an.range.tie, 1)} = <strong>{fmtPct(an.range.E, 1)}</strong></Formula>
+      <p className="text-[13px] hl-muted">{equityMethodText(an)} Equity assumes every remaining card is dealt with no more betting.</p>
     </div>
   );
 }
 
-function OutsMath({ d }) {
-  const N = d.outs.length, U = d.unseen;
-  const exact = d.pByRiver;
-  const err = d.rule - exact;
-  return (
-    <div className="flex flex-col gap-1">
-      {d.cardsToCome === 2 ? (
-        <>
-          <Formula>P(hit by river) = 1 − <Frac n={`C(${U - N},2)`} d={`C(${U},2)`} /> = 1 − <Frac n={fmtInt(nCr(U - N, 2))} d={fmtInt(nCr(U, 2))} /> = <strong>{fmtPct(exact, 2)}</strong></Formula>
-          <Formula>P(hit on the turn) = <Frac n={<Vr>N</Vr>} d={<Vr>U</Vr>} /> = <Frac n={N} d={U} /> = {fmtPct(d.pNext, 2)}</Formula>
-          <Formula>Rule of 4: 4 × {N} = {fmtPct(d.rule, 0)} → error {fmtSigned(err * 100, 2)} pts</Formula>
-        </>
-      ) : (
-        <>
-          <Formula>P(hit on the river) = <Frac n={<Vr>N</Vr>} d={<Vr>U</Vr>} /> = <Frac n={N} d={U} /> = <strong>{fmtPct(exact, 2)}</strong></Formula>
-          <Formula>Rule of 2: 2 × {N} = {fmtPct(d.rule, 0)} → error {fmtSigned(err * 100, 2)} pts</Formula>
-        </>
-      )}
-      <p className="text-[12px] hl-faint"><Vr>N</Vr> = {N} outs, <Vr>U</Vr> = {U} unseen cards (52 minus your 2 and the {52 - 2 - U} on the board; opponents’ cards are unknown, so they count as unseen).</p>
-    </div>
-  );
-}
-
-function OddsTab({ an, bb }) {
+function BreakdownPrice({ an }) {
   const { pot, snap: s } = an;
-  const E = an.range.E;
   if (pot.C === 0) {
     return (
-      <div className="flex flex-col gap-4">
-        <p className="text-[13px] hl-muted">Nothing to call: no pot odds to compare. Here is the price each bet size would give your opponent{an.multi ? 's' : ''}.</p>
-        <Formula><Vr>P</Vr> = {fmtInt(s.P)} (pot now)</Formula>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px] hl-num">
-            <thead><tr className="hl-label text-left"><th className="py-1 pr-2 font-semibold">Bet</th><th className="pr-2 font-semibold">Their pot odds B/(P+2B)</th><th className="pr-2 font-semibold">They must defend P/(P+B)</th><th className="font-semibold">Bluff works if folds &gt;</th></tr></thead>
-            <tbody>
-              {s.sizes.map((z) => {
-                const Bh = z.to - s.heroStreetBet;
-                return (
-                  <tr key={z.key} className="border-t hl-bl">
-                    <td className="py-1 pr-2 hl-mono">{z.label} ({Bh})</td>
-                    <td className="pr-2 hl-mono">{fmtPct(Bh / (s.P + 2 * Bh))}</td>
-                    <td className="pr-2 hl-mono">{fmtPct(s.P / (s.P + Bh))}</td>
-                    <td className="hl-mono">{fmtPct(Bh / (s.P + Bh))}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <p className="text-[12px] hl-faint">A pure bluff of B into P breaks even when the opponent folds B/(P+B) of the time. The opponent’s minimum defence frequency is the other side of the same number.</p>
+      <div className="flex flex-col gap-3">
+        <p className="text-[13px] hl-muted">Nothing to call. This is the price each bet would give the opponent, and how often a pure bluff must work.</p>
+        <table className="hl-table hl-num">
+          <thead><tr><th>Bet</th><th>Their price</th><th>Bluff needs folds</th></tr></thead>
+          <tbody>
+            {s.sizes.map((z) => {
+              const Bh = z.to - s.heroStreetBet;
+              return <tr key={z.key}><td className="hl-mono">{z.label} ({Bh})</td><td className="hl-mono">{fmtPct(Bh / (s.P + 2 * Bh))}</td><td className="hl-mono">{fmtPct(Bh / (s.P + Bh))}</td></tr>;
+            })}
+          </tbody>
+        </table>
       </div>
     );
   }
-  const needed = pot.potOdds;
-  const plus = E > needed;
-  const rawEV = an.raw.E * (pot.Peff + pot.C) - pot.C;
   return (
-    <div className="flex flex-col gap-4">
-      <Section title="The variables" icon={Coins}>
-        <div className="grid grid-cols-2 gap-2 text-[13px]">
-          {[
-            ['P0', pot.P0, 'pot before the latest bet'],
-            ['B', pot.B, s.facingVoluntary ? 'the opponent’s bet (chips added)' : 'the big blind you face'],
-            ['P', pot.P, 'P0 + B: the pot now'],
-            ['C', pot.C, 'what you must add to call'],
-          ].map(([k, v, d]) => (
-            <div key={k} className="hl-sub px-3 py-2"><div className="flex items-baseline justify-between"><Vr>{k}</Vr><span className="hl-mono text-[15px]">{fmtInt(v)}</span></div><div className="text-[11px] hl-muted">{d}</div></div>
-          ))}
-        </div>
-        {pot.uncalled > 0 && <p className="text-[12px] hl-muted">You can only call {pot.C} of the {s.toCallRaw} bet, so {fmtInt(pot.uncalled)} of it can never be won by you. The pot you are playing for is P′ = {fmtInt(pot.Peff)}, and the formulas below use P′.</p>}
-      </Section>
-      <Section title="Pot odds" icon={Scale}>
-        <Formula>Pot odds = <Frac n={<Vr>C</Vr>} d={<><Vr>P</Vr> + <Vr>C</Vr></>} /> = <Frac n={fmtInt(pot.C)} d={`${fmtInt(pot.Peff)} + ${fmtInt(pot.C)}`} /> = <strong>{fmtPct(needed, 2)}</strong></Formula>
-        <Formula>As a ratio: <Vr>P</Vr> : <Vr>C</Vr> = {fmtInt(pot.Peff)} : {fmtInt(pot.C)} = <strong>{(pot.Peff / pot.C).toFixed(2)} : 1</strong></Formula>
-        <div className="hl-sub px-3 py-2 text-[13px]">
-          A call is +EV if and only if <Vr>E</Vr> &gt; <Frac n={<Vr>C</Vr>} d={<><Vr>P</Vr> + <Vr>C</Vr></>} />. Here <Vr>E</Vr> = <span className="hl-mono">{fmtPct(E, 2)}</span> {plus ? '>' : '≤'} <span className="hl-mono">{fmtPct(needed, 2)}</span>, so calling is <strong>{plus ? '+EV' : '−EV'}</strong> ({fmtSigned(E * (pot.Peff + pot.C) - pot.C)} chips).
-        </div>
-        <p className="text-[12px] hl-muted">With raw equity ({fmtPct(an.raw.E)}) the call would look {an.raw.E > needed ? '+EV' : '−EV'} ({fmtSigned(rawEV)} chips). The range-adjusted number is the one to trust: it accounts for what the opponent’s actions say about their hand.</p>
-      </Section>
-      {pot.mdf != null ? (
-        <Section title="Minimum defence frequency" icon={Target}>
-          <Formula>MDF = <Frac n={<Vr>P0</Vr>} d={<><Vr>P0</Vr> + <Vr>B</Vr></>} /> = <Frac n={fmtInt(pot.P0)} d={`${fmtInt(pot.P0)} + ${fmtInt(pot.B)}`} /> = <strong>{fmtPct(pot.mdf, 1)}</strong></Formula>
-          <p className="text-[13px] hl-muted">A bluff that risks B = {fmtInt(pot.B)} to win P0 = {fmtInt(pot.P0)} needs you to fold only α = B/(P0+B) = {fmtPct(pot.alpha, 1)} of the time to break even. If you continue (call or raise) with less than {fmtPct(pot.mdf, 0)} of your hands, the opponent profits by betting any two cards. MDF is a defence target for your whole range; whether this particular hand should continue is what the pot odds and EV decide.</p>
-          {an.multi && <p className="text-[12px] hl-faint">Multiway, MDF is shared among everyone still to act, so each player can defend less.</p>}
-        </Section>
-      ) : (
-        <p className="text-[12px] hl-faint">MDF applies to a voluntary bet. You are only facing the big blind, so it does not apply here.</p>
+    <div className="flex flex-col gap-3">
+      <Formula>Pot odds = <Frac n={<Vr>C</Vr>} d={<><Vr>P</Vr> + <Vr>C</Vr></>} /> = <Frac n={fmtInt(pot.C)} d={`${fmtInt(pot.Peff)} + ${fmtInt(pot.C)}`} /> = <strong>{fmtPct(pot.potOdds, 1)}</strong></Formula>
+      <p className="text-[13px] hl-muted"><Vr>P</Vr> = {fmtInt(pot.P)} is the pot including the bet ({fmtInt(pot.P0)} before it + {fmtInt(pot.B)}), <Vr>C</Vr> = {fmtInt(pot.C)} is your call.{pot.uncalled > 0 ? ` You can only call ${pot.C}, so ${fmtInt(pot.uncalled)} of the bet would be returned and the pot you play for is ${fmtInt(pot.Peff)}.` : ''}</p>
+      {pot.mdf != null && (
+        <>
+          <Formula>MDF = <Frac n={<Vr>P0</Vr>} d={<><Vr>P0</Vr> + <Vr>B</Vr></>} /> = <Frac n={fmtInt(pot.P0)} d={`${fmtInt(pot.P0)} + ${fmtInt(pot.B)}`} /> = <strong>{fmtPct(pot.mdf, 0)}</strong></Formula>
+          <p className="text-[13px] hl-muted">Minimum defence frequency: across all the hands you could hold here, you should continue with about this share, or the bettor profits by betting anything. It guides your overall strategy; for this one hand, the price comparison decides.</p>
+        </>
       )}
     </div>
   );
 }
 
-function EVTab({ an, bb }) {
+function BreakdownBets({ an }) {
   const s = an.snap;
-  const { pot } = an;
   const E = an.range.E;
   const bets = an.actions.filter((a) => a.model);
-  const [sel, setSel] = useState(() => (an.best.model ? an.best.key : bets[0]?.key));
-  const [fUser, setFUser] = useState(null);
-  const chosen = bets.find((b) => b.key === sel) || bets[0];
-  useEffect(() => { setFUser(null); }, [sel, an.key]);
-  const passive = an.actions.find((a) => a.type === 'check' || a.type === 'call');
-  const fold = an.actions.find((a) => a.type === 'fold');
-  const ref = passive || fold;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-[13px] hl-muted"><Vr>E</Vr> = {fmtPct(E, 2)} (range-adjusted), <Vr>P</Vr> = {fmtInt(pot.P)}{pot.C > 0 ? <>, <Vr>C</Vr> = {fmtInt(pot.C)}</> : null}. EV counts chips won from this point, so chips already in the pot are sunk.</p>
-      <div className="flex flex-col gap-1">
-        {fold && <Formula>EV(Fold) = <strong>0</strong></Formula>}
-        {an.actions.find((a) => a.type === 'check') && <Formula>EV(Check) = <Vr>E</Vr> · <Vr>P</Vr> = {E.toFixed(3)} × {fmtInt(pot.P)} = <strong>{fmtSigned(E * pot.P)}</strong></Formula>}
-        {an.actions.find((a) => a.type === 'call') && <Formula>EV(Call) = <Vr>E</Vr> · (<Vr>P</Vr> + <Vr>C</Vr>) − <Vr>C</Vr> = {E.toFixed(3)} × ({fmtInt(pot.Peff)} + {fmtInt(pot.C)}) − {fmtInt(pot.C)} = <strong>{fmtSigned(E * (pot.Peff + pot.C) - pot.C)}</strong></Formula>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col">
+        {an.actions.find((a) => a.type === 'fold') && <Formula>EV(Fold) = <strong>0</strong></Formula>}
+        {an.actions.find((a) => a.type === 'check') && <Formula>EV(Check) = <Vr>E</Vr> × <Vr>P</Vr> = {E.toFixed(3)} × {fmtInt(s.P)} = <strong>{fmtSigned(E * s.P)}</strong></Formula>}
+        {an.actions.find((a) => a.type === 'call') && <Formula>EV(Call) = <Vr>E</Vr> × (<Vr>P</Vr> + <Vr>C</Vr>) − <Vr>C</Vr> = {E.toFixed(3)} × {fmtInt(an.pot.Peff + s.C)} − {fmtInt(s.C)} = <strong>{fmtSigned(E * (an.pot.Peff + s.C) - s.C)}</strong></Formula>}
       </div>
-      {chosen ? (
-        <Section title={s.legal.isBet ? 'EV of a bet' : 'EV of a raise'} icon={Sigma}>
-          <div className="flex flex-wrap gap-1.5">
-            {bets.map((b) => <button key={b.key} type="button" className="hl-chipbtn" aria-pressed={b.key === chosen.key} onClick={() => setSel(b.key)}>{b.sizeLabel} · {b.to}</button>)}
+      {bets.length > 0 && (
+        <>
+          <Formula>EV({s.legal.isBet ? 'Bet' : 'Raise'}) = <Vr>f</Vr> × <Vr>P</Vr> + (1 − <Vr>f</Vr>) × [<Vr>E</Vr><sub>called</sub> × pot if called − chips you add]</Formula>
+          <div className="overflow-x-auto">
+            <table className="hl-table hl-num">
+              <thead><tr><th>Size</th><th>They fold (f)</th><th>You win if called</th><th className="text-right">EV</th></tr></thead>
+              <tbody>
+                {bets.map((b) => (
+                  <tr key={b.key}><td className="hl-mono">{b.sizeLabel} · {b.to}</td><td className="hl-mono">{fmtPct(b.model.f, 0)}</td><td className="hl-mono">{fmtPct(b.model.E_called, 0)}</td><td className="hl-mono text-right">{fmtSigned(b.ev)}</td></tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          {(() => {
-            const m = chosen.model;
-            const f = fUser ?? m.f;
-            const X = m.E_called * m.potIfCalled - m.heroEff;
-            const ev = f * m.P + (1 - f) * X;
-            const isRaise = !s.legal.isBet;
-            return (
-              <div className="flex flex-col gap-2">
-                {isRaise ? (
-                  <Formula>EV(Raise) = <Vr>f</Vr>·<Vr>P</Vr> + (1 − <Vr>f</Vr>)·[<Vr>E</Vr><sub>called</sub>·(<Vr>P</Vr> + 2·<Vr>B</Vr><sub>hero</sub> − <Vr>C</Vr>) − <Vr>B</Vr><sub>hero</sub>]</Formula>
-                ) : (
-                  <Formula>EV(Bet) = <Vr>f</Vr>·<Vr>P</Vr> + (1 − <Vr>f</Vr>)·[<Vr>E</Vr><sub>called</sub>·(<Vr>P</Vr> + 2·<Vr>B</Vr><sub>hero</sub>) − <Vr>B</Vr><sub>hero</sub>]</Formula>
-                )}
-                <Formula>= {f.toFixed(3)}×{fmtInt(m.P)} + {(1 - f).toFixed(3)}×[{m.E_called.toFixed(3)}×{fmtInt(m.potIfCalled)} − {fmtInt(m.heroEff)}] = <strong>{fmtSigned(ev)}</strong> chips ({fmtSigned(ev / bb, 2)} BB)</Formula>
-                <p className="text-[12px] hl-muted">
-                  <Vr>B</Vr><sub>hero</sub> = {fmtInt(m.B_hero)} chips you add{isRaise ? ` (${fmtInt(pot.C)} to call + ${fmtInt(m.B_hero - pot.C)} raise)` : ''}. Pot if called = {fmtInt(m.potIfCalled)}.
-                  {m.heroEff < m.B_hero && ` The opponent can only call ${fmtInt(m.V)} more, so only ${fmtInt(m.heroEff)} of your chips are really at risk.`}
-                  {' '}<Vr>E</Vr><sub>called</sub> = {fmtPct(m.E_called)}: your equity against only the hands that continue{an.multi ? ' (all opponents’ continuing ranges)' : ''}.
-                </p>
-                <div className="hl-sub p-3 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2 text-[13px]">
-                    <label htmlFor="hl-f">Fold equity <Vr>f</Vr></label>
-                    <span className="hl-mono">{fmtPct(f, 0)} {fUser == null ? '(model)' : `(model ${fmtPct(m.fModel, 0)})`}</span>
-                  </div>
-                  <input id="hl-f" type="range" min="0" max="100" step="1" value={Math.round(f * 100)} onChange={(e) => setFUser(Number(e.target.value) / 100)} className="hl-range" />
-                  <div className="flex items-center justify-between text-[12px] hl-muted">
-                    <span>Model f = {an.multi ? 'chance every opponent folds' : `share of ${s.opps[0].name}’s range that folds to this size`}, from the {an.multi ? 'archetypes’' : `${ARCHETYPES[s.opps[0].arch]?.short}`} strategy.</span>
-                    {fUser != null && <button type="button" className="hl-chipbtn shrink-0" onClick={() => setFUser(null)}><RotateCcw size={11} className="inline mr-1" />model</button>}
-                  </div>
-                  <EVLine P={m.P} X={X} fModel={m.fModel} fUser={f} refEV={ref?.ev} refLabel={ref ? `EV(${ref.type === 'check' ? 'Check' : ref.type === 'call' ? 'Call' : 'Fold'})` : ''} />
-                  {ref && <p className="text-[12px]">{ev > ref.ev ? `At f = ${fmtPct(f, 0)} this ${isRaise ? 'raise' : 'bet'} beats ${ref.label.toLowerCase()} by ${fmtNum(ev - ref.ev, 1)} chips.` : `At f = ${fmtPct(f, 0)} ${ref.label.toLowerCase()} is better by ${fmtNum(ref.ev - ev, 1)} chips.`}</p>}
-                </div>
-              </div>
-            );
-          })()}
-        </Section>
-      ) : <p className="text-[13px] hl-muted">No bet or raise is possible here.</p>}
+          <p className="text-[12px] hl-faint">f comes from {s.opps.length === 1 ? `${s.opps[0].name}’s` : 'each opponent’s'} playing style applied to the hands they can still have. EV here counts chips from this decision to showdown, assumes no later bets and treats an opponent raise as a call{an.multi ? '; with several opponents, folds are treated as independent and one caller is assumed' : ''}.</p>
+        </>
+      )}
     </div>
   );
 }
 
-function OutsTab({ an, settings }) {
+function BreakdownOuts({ an, fourColor }) {
   const d = an.draws;
-  if (!d) {
-    return <p className="text-[13px] hl-muted">{an.snap.board.length === 0 ? 'Outs are counted once the flop is dealt. Pre-flop, the equity tab compares your hand with every possible holding.' : 'On the river there are no cards to come, so no outs: the hand is what it is.'}</p>;
-  }
+  if (!d) return <p className="text-[13px] hl-muted">{an.snap.board.length === 0 ? 'Outs are counted after the flop.' : 'No cards to come on the river, so no outs.'}</p>;
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-[13px]">Current hand: <strong>{describeScore(d.current)}</strong>. An out is an unseen card that improves your hand category with at least one of your hole cards in the best five.</p>
-      {d.draws.length === 0 && <p className="text-[13px] hl-muted">No draws: no single card improves your hand in a way that uses your hole cards.</p>}
+    <div className="flex flex-col gap-3">
+      <p className="text-[13px] hl-muted">An out is an unseen card that improves your hand type using at least one of your own cards.</p>
+      {d.draws.length === 0 && <p className="text-[13px] hl-muted">No single card improves your hand.</p>}
       {d.draws.map((dr) => (
         <div key={dr.id} className="hl-sub p-3 flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-2"><span className="font-semibold text-[14px]">{dr.name}</span><span className="hl-mono text-[13px]">{dr.outs.length} out{dr.outs.length === 1 ? '' : 's'}</span></div>
+          <div className="flex items-center justify-between gap-2"><span className="font-semibold text-[14px]">{dr.name}</span><span className="hl-mono text-[13px]">{dr.outs.length}</span></div>
           <p className="text-[12px] hl-muted">{dr.note}</p>
-          <div className="flex flex-wrap gap-1">{dr.outs.map((c) => <PlayingCard key={c} card={c} size="xs" fourColor={settings.fourColor} state={d.outMap.get(c).length > 1 ? 'hl' : null} title={`${cardText(c)}: ${d.outMap.get(c).join(' + ')}`} />)}</div>
+          <div className="flex flex-wrap gap-1">{dr.outs.map((c) => <PlayingCard key={c} card={c} size="xs" fourColor={fourColor} state={d.outMap.get(c).length > 1 ? 'hl' : null} title={`${cardText(c)}: ${d.outMap.get(c).join(' + ')}`} />)}</div>
         </div>
       ))}
-      {d.draws.length > 0 && (
-        <div className="hl-sub p-3 text-[13px] flex flex-col gap-1">
-          <div>Sum over draws: {d.draws.map((x) => x.outs.length).join(' + ')} = {d.naiveCount}. Cards counted twice: {d.overlap}{d.overlap > 0 ? ` (${[...d.outMap].filter(([, v]) => v.length > 1).map(([c]) => cardText(c)).join(' ')}, highlighted)` : ''}.</div>
-          <div className="font-semibold">Unique outs N = {d.outs.length}</div>
-        </div>
-      )}
-      {d.outs.length > 0 && <OutsMath d={d} />}
+      {d.overlap > 0 && <p className="text-[13px] hl-muted">{d.naiveCount} outs listed, but {d.overlap} card{d.overlap > 1 ? 's' : ''} (highlighted) complete two draws at once: <Strong>{d.outs.length} unique outs</Strong>.</p>}
       {d.warnings.size > 0 && (
-        <Section title="Outs that may also help the opponent" icon={AlertTriangle}>
-          <ul className="text-[13px] hl-muted flex flex-col gap-1">{[...d.warnings].map(([c, r]) => <li key={c}><span className="hl-mono" style={{ color: 'var(--text)' }}>{cardText(c)}</span> {r.join('; ')}</li>)}</ul>
-        </Section>
+        <p className="text-[13px] hl-muted">Careful with {[...d.warnings].map(([c]) => cardText(c)).join(' ')}: {[...new Set([...d.warnings.values()].flat())].join('; ')}. Such outs may also help the opponent.</p>
       )}
-      {d.backdoors.length > 0 && (
-        <Section title="Backdoor draws" icon={Layers}>
-          {d.backdoors.map((b) => <p key={b.id} className="text-[13px] hl-muted"><strong style={{ color: 'var(--text)' }}>{b.name}</strong>: {b.note} P = C(10,2)/C({d.unseen},2) = {fmtPct(b.prob, 2)}.</p>)}
-        </Section>
-      )}
+      {d.backdoors.map((b) => <p key={b.id} className="text-[13px] hl-muted"><Strong>{b.name}</Strong>: {b.note} About {fmtPct(b.prob, 1)}.</p>)}
     </div>
   );
 }
 
-function RangeTab({ g, settings }) {
-  const hero = g.players[0];
-  const dead = [...hero.hole, ...g.board];
-  const opps = g.players.filter((p) => !p.isHero);
+function BreakdownRange({ an }) {
+  const s = an.snap;
+  const dead = [...s.hero, ...s.board];
   return (
-    <div className="flex flex-col gap-5">
-      <p className="text-[13px] hl-muted">The model starts each opponent on all 1,326 hands, then multiplies every hand’s weight by the probability that the opponent’s strategy takes the action it took with that hand (Bayes’ rule). Hands that contain your cards or board cards are removed.</p>
-      {opps.map((p) => {
-        const w = g.ranges[p.id];
-        if (!w) return null;
-        const st = rangeStats(w, dead);
-        const comp = rangeComposition(w, g.board, dead);
-        const hist = g.rangeLog[p.id] || [];
-        const A = ARCHETYPES[p.arch];
+    <div className="flex flex-col gap-4">
+      <p className="text-[13px] hl-muted">Each opponent starts on all 1,326 possible hands. Every action re-weights each hand by how likely this playing style is to take that action with it.</p>
+      {an.oppRanges.map((o) => {
+        const comp = rangeComposition(o.weights, s.board, dead);
         return (
-          <div key={p.id} className={`flex flex-col gap-3 ${p.folded ? 'opacity-60' : ''}`}>
+          <div key={o.idx} className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="hl-display text-[15px] font-semibold">{p.name} · {A.name}{p.folded ? ' (folded)' : ''}</h4>
-              <span className="text-[13px]"><span className="hl-mono">{fmtPct(st.pct)}</span> <span className="hl-muted">of hands ({fmtNum(st.combos, 1)} of {fmtInt(st.live)} live combos)</span></span>
+              <span className="font-semibold">{o.name} · {ARCHETYPES[o.arch].name}</span>
+              <span className="text-[13px]"><span className="hl-mono">{fmtPct(o.stats.pct, 0)}</span> <span className="hl-muted">of hands</span></span>
             </div>
-            <p className="text-[12px] hl-muted">{A.blurb}</p>
-            <RangeGrid classAvg={st.classAvg} classN={st.classN} />
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <span className="hl-label">Range narrowing</span>
-                {hist.map((h, i) => (
-                  <div key={i} className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: 'minmax(0,1fr) 7rem 3.2rem' }}>
-                    <span className="truncate hl-muted">{h.label}</span>
-                    <span className="h-2 rounded-r" style={{ width: `${Math.max(2, h.pct * 100)}%`, background: 'var(--brass)', borderRadius: '0 4px 4px 0' }} />
-                    <span className="hl-mono text-right">{fmtPct(h.pct, 0)}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <span className="hl-label">{g.board.length ? 'What the range holds now' : 'Range make-up'}</span>
-                {comp.map((c) => (
-                  <div key={c.label} className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: 'minmax(0,1fr) 7rem 3.2rem' }}>
-                    <span className="truncate hl-muted">{c.label}</span>
-                    <span className="h-2" style={{ width: `${Math.max(1, c.share * 100)}%`, background: 'var(--brass)', borderRadius: '0 4px 4px 0' }} />
-                    <span className="hl-mono text-right">{fmtPct(c.share, 0)}</span>
-                  </div>
-                ))}
-              </div>
+            <RangeGrid classAvg={o.stats.classAvg} classN={o.stats.classN} />
+            <div className="flex flex-col gap-1.5">
+              <span className="hl-label">How the range narrowed</span>
+              {o.log.map((h, i) => (
+                <div key={i} className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: 'minmax(0,1fr) 6rem 3rem' }}>
+                  <span className="hl-muted">{h.label}</span>
+                  <span className="h-2" style={{ width: `${Math.max(2, h.pct * 100)}%`, background: 'var(--brass)', borderRadius: '0 4px 4px 0' }} />
+                  <span className="hl-mono text-right">{fmtPct(h.pct, 0)}</span>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <span className="hl-label">{s.board.length ? 'What the range holds on this board' : 'Range make-up'}</span>
+              {comp.map((c) => (
+                <div key={c.label} className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: 'minmax(0,1fr) 6rem 3rem' }}>
+                  <span className="hl-muted">{c.label}</span>
+                  <span className="h-2" style={{ width: `${Math.max(1, c.share * 100)}%`, background: 'var(--brass)', borderRadius: '0 4px 4px 0' }} />
+                  <span className="hl-mono text-right">{fmtPct(c.share, 0)}</span>
+                </div>
+              ))}
             </div>
           </div>
         );
@@ -3006,186 +2873,211 @@ function RangeTab({ g, settings }) {
   );
 }
 
-function SessionTab({ reviews, setReviews, bb, game }) {
-  const tr = reviews.filter((r) => r.mode === 'training');
-  const co = reviews.filter((r) => r.mode === 'coach');
-  const n = tr.length;
-  const best = tr.filter((r) => r.lossBB <= 0.25).length;
-  const loss = tr.reduce((s, r) => s + r.loss, 0);
-  const est = tr.filter((r) => r.estErr != null);
-  const mae = est.length ? est.reduce((s, r) => s + r.estErr, 0) / est.length : null;
-  const followed = co.filter((r) => r.lossBB <= 0.25).length;
-  const counts = { best: 0, small: 0, mistake: 0, blunder: 0 };
-  tr.forEach((r) => { counts[gradeLabel(r.lossBB).key]++; });
-  const hero = game.players[0];
-  const net = (game.handOver ? hero.stack : hero.stack + hero.totalBet) - game.config.startingStack * (1 + hero.rebuys);
-  const Tile = ({ label, value, sub }) => (
-    <div className="hl-sub px-3 py-2 flex flex-col"><span className="hl-label">{label}</span><span className="hl-display text-[22px] font-semibold">{value}</span>{sub && <span className="text-[11px] hl-muted">{sub}</span>}</div>
-  );
+const BREAKDOWN_TABS = [
+  { key: 'equity', label: 'Equity', icon: Percent },
+  { key: 'price', label: 'Price', icon: Scale },
+  { key: 'bets', label: 'EV maths', icon: Sigma },
+  { key: 'outs', label: 'Outs', icon: Layers },
+  { key: 'range', label: 'Range', icon: Grid3x3 },
+];
+
+function AnalysisDialog({ an, review, settings, onClose, onGuide }) {
+  const [tab, setTab] = useState('equity');
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const k = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SUMMARY')) { e.preventDefault(); onClose(); } };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const ready = an && an.status === 'done' && review;
+  const grade = ready ? gradeLabel(review.lossBB) : null;
+  const bb = ready ? an.snap.bb : 10;
+  const mm = ready ? mentalMath(an) : null;
+  const lessons = ready ? keyLessons(an, review.choice) : [];
+  const rows = ready ? (() => {
+    const list = an.ranked.slice();
+    const ck = choiceKey(review.choice);
+    if (!list.some((a) => a.key === ck)) list.push({ key: ck, label: review.label, ev: review.ev });
+    return list.sort((a, b) => b.ev - a.ev);
+  })() : [];
   return (
-    <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-2">
-        <Tile label="Training decisions" value={fmtInt(n)} sub={`${fmtInt(co.length)} more in coach mode`} />
-        <Tile label="Best-play accuracy" value={n ? fmtPct(best / n, 0) : '–'} sub={n ? `${best} of ${n} within 0.25 BB of best` : 'act in training mode'} />
-        <Tile label="Cumulative EV loss" value={n ? `${(loss / bb).toFixed(1)} BB` : '–'} sub={n ? `${fmtNum(loss, 0)} chips · ${(loss / bb / n).toFixed(2)} BB per decision` : ''} />
-        <Tile label="Equity estimate error" value={mae != null ? `${(mae * 100).toFixed(1)} pts` : '–'} sub={mae != null ? `mean absolute, ${est.length} estimates` : 'use the estimate slider'} />
+    <Modal labelledBy="hl-an-title" onClose={onClose} wide>
+      <div className="flex items-start justify-between gap-3 px-4 sm:px-5 pt-4 pb-3 border-b hl-bl">
+        <div className="flex flex-col gap-1.5 min-w-0">
+          <span className="hl-label">{ready ? `${STREET_LABEL[an.snap.street]} · your move` : 'Your move'}</span>
+          <h2 id="hl-an-title" className="hl-display text-[20px] font-semibold flex flex-wrap items-center gap-2">{review ? review.label : '…'}{grade && <GradeBadge grade={grade} />}</h2>
+          {ready && (
+            <p className="text-[13px] hl-muted">
+              {review.lossBB <= 0.25 ? 'That was the highest-value option.' : <>Best was <Strong>{review.bestLabel}</Strong>. Your choice gave up <Strong>{fmtNum(review.loss, 1)} chips ({review.lossBB.toFixed(2)} BB)</Strong> on average.</>}
+            </p>
+          )}
+        </div>
+        <button type="button" className="hl-btn !p-1.5 shrink-0" onClick={onClose} aria-label="Close"><X size={16} /></button>
       </div>
-      {n > 0 && (
-        <div className="flex flex-wrap gap-2">{Object.entries(counts).map(([k, v]) => <span key={k} className="flex items-center gap-1.5 text-[12px]"><GradeBadge grade={{ key: k, label: { best: 'Best play', small: 'Small leak', mistake: 'Mistake', blunder: 'Blunder' }[k] }} /><span className="hl-mono">{v}</span></span>)}</div>
-      )}
-      {co.length > 0 && <p className="text-[12px] hl-muted">Coach mode: you followed the top-EV advice (within 0.25 BB) in {followed} of {co.length} decisions.</p>}
-      <p className="text-[12px] hl-muted">Chip result this session: {net >= 0 ? '+' : '−'}{fmtInt(Math.abs(net))} chips ({fmtSigned(net / bb, 1)} BB){hero.rebuys ? `, after ${hero.rebuys} rebuy${hero.rebuys > 1 ? 's' : ''}` : ''}. Results swing with the cards; EV loss measures decisions.</p>
-      {reviews.length > 0 && (
-        <Section title="Recent decisions" icon={History} right={<button type="button" className="hl-chipbtn" onClick={() => setReviews([])}><RotateCcw size={11} className="inline mr-1" />Reset stats</button>}>
-          <div className="flex flex-col gap-1">
-            {reviews.slice(0, 14).map((r, i) => (
-              <div key={i} className="grid items-center gap-2 text-[12px]" style={{ gridTemplateColumns: '4.2rem minmax(0,1fr) 4.2rem' }}>
-                <span className="hl-muted">{STREET_LABEL[r.street]}</span>
-                <span className="truncate">{r.label}{r.lossBB > 0.25 ? <span className="hl-muted"> · best {r.bestLabel}</span> : ''}</span>
-                <span className="hl-mono text-right" title={gradeLabel(r.lossBB).label}>{r.lossBB <= 0.25 ? <Check size={12} className="inline" color="var(--good)" /> : `−${r.lossBB.toFixed(1)} BB`}</span>
-              </div>
-            ))}
+      <div className="overflow-y-auto px-4 sm:px-5 py-4 flex flex-col gap-5">
+        {!ready ? (
+          <p className="text-[14px] hl-muted flex items-center gap-2 py-6 justify-center"><Calculator size={16} className="hl-pulse hl-brass" />Working out the numbers…</p>
+        ) : (
+          <>
+            <section className="flex flex-col gap-3">
+              <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Brain size={16} className="hl-brass" />Check your mental maths</h3>
+              <MentalMathSteps an={an} mm={mm} fourColor={settings.fourColor} />
+            </section>
+            <section className="flex flex-col gap-2">
+              <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><TrendingUp size={16} className="hl-brass" />How each option scored</h3>
+              <EVBars rows={rows} bestKey={an.best.key} chosenKey={choiceKey(review.choice)} bb={bb} />
+            </section>
+            {lessons.length > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="hl-display text-[16px] font-semibold flex items-center gap-2"><Lightbulb size={16} className="hl-brass" />Takeaways</h3>
+                <ul className="flex flex-col gap-1.5 text-[14px]">
+                  {lessons.map((l, i) => <li key={i} className="flex gap-2"><ChevronRight size={15} className="hl-brass shrink-0 mt-0.5" /><span>{l}</span></li>)}
+                </ul>
+              </section>
+            )}
+            <details className="hl-details hl-sub" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+              <summary className="px-3 py-2.5 text-[14px]"><ChevronRight size={16} className="hl-caret hl-brass" />Full breakdown</summary>
+              {open && (
+                <div className="px-3 pb-3 flex flex-col gap-3">
+                  <div className="flex overflow-x-auto border-b hl-bl" role="tablist" aria-label="Breakdown sections">
+                    {BREAKDOWN_TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="hl-tab" onClick={() => setTab(t.key)}><t.icon size={14} />{t.label}</button>)}
+                  </div>
+                  <div role="tabpanel">
+                    {tab === 'equity' && <BreakdownEquity an={an} />}
+                    {tab === 'price' && <BreakdownPrice an={an} />}
+                    {tab === 'bets' && <BreakdownBets an={an} />}
+                    {tab === 'outs' && <BreakdownOuts an={an} fourColor={settings.fourColor} />}
+                    {tab === 'range' && <BreakdownRange an={an} />}
+                  </div>
+                </div>
+              )}
+            </details>
+          </>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3 border-t hl-bl">
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onGuide}><BookOpen size={12} />How to do this maths</button>
+        <button type="button" className="hl-btn hl-btn-primary flex items-center gap-2" onClick={onClose} autoFocus>Continue <span className="text-[11px] opacity-70">Enter</span></button>
+      </div>
+    </Modal>
+  );
+}
+
+/* ---------- Settings and session ---------- */
+
+function SettingsPanel({ settings, setSettings, onNewSession, onResetStats, pendingChange }) {
+  const set = (patch) => setSettings((s) => ({ ...s, ...patch }));
+  return (
+    <div className="hl-panel p-4 flex flex-col gap-4 hl-in">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-3">
+          <span className="hl-label">Table</span>
+          <div className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Players</span>
+            <Seg label="Number of players" value={settings.numPlayers} onChange={(v) => set({ numPlayers: v })} options={[{ value: 2, label: 'Heads-up' }, { value: 3, label: '3' }, { value: 4, label: '4' }]} />
           </div>
-        </Section>
-      )}
+          {Array.from({ length: settings.numPlayers - 1 }, (_, i) => (
+            <label key={i} className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">{['Ava', 'Bruno', 'Chen'][i]}</span>
+              <select className="hl-select" value={settings.archetypes[i]} onChange={(e) => { const a = settings.archetypes.slice(); a[i] = e.target.value; set({ archetypes: a }); }}>
+                {ARCHETYPE_KEYS.map((k) => <option key={k} value={k}>{ARCHETYPES[k].name}</option>)}
+              </select>
+            </label>
+          ))}
+          <label className="flex flex-wrap items-center gap-2 text-[13px]"><span className="hl-muted w-20">Speed</span>
+            <select className="hl-select" value={settings.speed} onChange={(e) => set({ speed: e.target.value })}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
+          </label>
+          {pendingChange && <span className="text-[12px] hl-brass">Table changes apply from the next hand.</span>}
+        </div>
+        <div className="flex flex-col gap-3">
+          <span className="hl-label">Learning</span>
+          <Toggle id="hl-pause" checked={settings.pauseForAnalysis} onChange={(v) => set({ pauseForAnalysis: v })} label="Pause and show the analysis after every move" sub="Off: a short note appears instead, with a button to open it." />
+          <Toggle id="hl-showhand" checked={settings.showHand} onChange={(v) => set({ showHand: v })} label="Name and highlight my hand" sub="Turn off to practise reading hands yourself." />
+          <Toggle id="hl-hints" checked={settings.hints} onChange={(v) => set({ hints: v })} label="Rule hints on the table (ⓘ)" />
+          <Toggle id="hl-4c" checked={settings.fourColor} onChange={(v) => set({ fourColor: v })} label="Four-colour deck" sub="Spades black, hearts red, diamonds blue, clubs green." />
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 border-t hl-bl pt-3">
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onNewSession}><RotateCcw size={12} />New session (reset chips)</button>
+        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onResetStats}><RotateCcw size={12} />Reset move stats</button>
+      </div>
     </div>
   );
 }
 
-function MathLab({ g, settings, an, review, prevReview, reviews, setReviews, tab, setTab, heroTurn, lastLabel }) {
-  const training = settings.mode === 'training';
-  const locked = training && heroTurn;
-  const bb = g.config.bb;
-  const needsAn = !['range', 'session'].includes(tab);
-  let body;
-  if (tab === 'session') body = <SessionTab reviews={reviews} setReviews={setReviews} bb={bb} game={g} />;
-  else if (locked) {
-    body = (
-      <div className="flex flex-col gap-3">
-      <ReviewCard review={prevReview} bb={bb} previous fourColor={settings.fourColor} />
-      <div className="flex flex-col items-center text-center gap-2 py-8 px-4">
-        <EyeOff size={22} className="hl-brass" />
-        <div className="hl-display text-[16px] font-semibold">Hidden until you act</div>
-        <p className="text-[13px] hl-muted max-w-sm">Training mode: decide on your own{settings.estimate ? ' and set your equity estimate' : ''}. Once you act, the full analysis of this spot appears here with your grade.</p>
-      </div>
-      </div>
-    );
-  } else if (tab === 'range') body = <RangeTab g={g} settings={settings} />;
-  else if (!an) body = <p className="text-[13px] hl-muted py-6 text-center">{g.handOver ? 'The analysis of your last decision this hand shows here. Deal the next hand to continue.' : 'The analysis appears when it is your turn to act.'}</p>;
-  else if (an.status === 'computing') body = <p className="text-[13px] hl-muted py-6 text-center flex items-center justify-center gap-2"><Calculator size={15} className="hl-pulse hl-brass" />Computing equity…</p>;
-  else if (an.status === 'error') body = <p className="text-[13px] py-6 text-center">The analysis failed: {an.error}</p>;
-  else if (tab === 'decision') body = <DecisionTab an={an} review={review} bb={bb} fourColor={settings.fourColor} />;
-  else if (tab === 'equity') body = <EquityTab an={an} />;
-  else if (tab === 'odds') body = <OddsTab an={an} bb={bb} />;
-  else if (tab === 'ev') body = <EVTab key={an.key} an={an} bb={bb} />;
-  else if (tab === 'outs') body = <OutsTab an={an} settings={settings} />;
+function SessionBar({ reviews, game, onToggleSettings, settingsOpen, onReviewLast, canReview }) {
+  const n = reviews.length;
+  const best = reviews.filter((r) => r.lossBB <= 0.25).length;
+  const lost = reviews.reduce((s, r) => s + r.lossBB, 0);
+  const hero = game.players[0];
+  const net = (game.handOver ? hero.stack : hero.stack + hero.totalBet) - game.config.startingStack * (1 + hero.rebuys);
+  const last = reviews[0];
   return (
-    <aside className="hl-panel flex flex-col min-w-0" aria-label="Math and Strategy Lab">
-      <div className="px-3 sm:px-4 pt-3 flex flex-col gap-1">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="hl-display text-[17px] font-semibold flex items-center gap-2"><Calculator size={18} className="hl-brass" />Math &amp; Strategy Lab</h2>
-          {an?.status === 'done' && needsAn && !locked && <span className="text-[11px] hl-faint hl-mono">{an.method === 'exact' ? 'exact' : 'Monte Carlo'} · {Math.round(an.ms)} ms</span>}
-        </div>
-        <div className="text-[12px] hl-muted min-h-[1.2em]">
-          {locked ? 'Your decision: analysis locked.' : heroTurn ? 'Live: your current decision.' : an?.status === 'done' && needsAn ? `Your last decision${lastLabel ? `: ${lastLabel}` : ''} (${STREET_LABEL[an.snap.street]}).` : ''}
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] hl-muted">
+        <span>Moves <span className="hl-mono" style={{ color: 'var(--text)' }}>{n}</span></span>
+        <span title="Moves within 0.25 BB of the best option">Best moves <span className="hl-mono" style={{ color: 'var(--text)' }}>{n ? fmtPct(best / n, 0) : '–'}</span></span>
+        <span title="Total expected chips given up by choosing a worse option">Given up <span className="hl-mono" style={{ color: 'var(--text)' }}>{lost.toFixed(1)} BB</span></span>
+        <span>Chips <span className="hl-mono" style={{ color: 'var(--text)' }}>{net >= 0 ? '+' : '−'}{fmtInt(Math.abs(net))}</span></span>
       </div>
-      <div className="flex overflow-x-auto border-b hl-bl px-2 mt-1" role="tablist" aria-label="Lab sections">
-        {LAB_TABS.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className="hl-tab" onClick={() => setTab(t.key)}><t.icon size={14} />{t.label}</button>
-        ))}
+      <div className="flex items-center gap-2">
+        {last && canReview && <button type="button" className="hl-chipbtn flex items-center gap-1.5" onClick={onReviewLast}>Last move: <GradeBadgeInline grade={gradeLabel(last.lossBB)} /></button>}
+        <button type="button" className="hl-chipbtn flex items-center gap-1" aria-expanded={settingsOpen} onClick={onToggleSettings}><Settings size={12} />Table settings</button>
       </div>
-      <div className="p-3 sm:p-4" role="tabpanel">{body}</div>
-    </aside>
+    </div>
   );
+}
+function GradeBadgeInline({ grade }) {
+  const c = { best: 'var(--good)', small: 'var(--warn)', mistake: 'var(--serious)', blunder: 'var(--crit)' }[grade.key];
+  const Icon = grade.key === 'best' ? Check : grade.key === 'blunder' ? X : AlertTriangle;
+  return <span className="inline-flex items-center gap-1"><Icon size={12} color={c} strokeWidth={3} />{grade.label}</span>;
 }
 
 /* ---------- Play view ---------- */
 
-function TableControls({ settings, setSettings, onNewSession, pendingChange }) {
-  const set = (patch) => setSettings((s) => ({ ...s, ...patch }));
-  return (
-    <div className="hl-panel p-3 flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3 justify-between">
-        <Seg label="Table mode" value={settings.mode} onChange={(v) => set({ mode: v })} options={[
-          { value: 'coach', label: 'Coach mode', icon: GraduationCap, title: 'See equity, outs, odds, EV and the recommended move before you act' },
-          { value: 'training', label: 'Training mode', icon: Target, title: 'Act first; the analysis and your grade appear afterwards' },
-        ]} />
-        <div className="flex flex-wrap items-center gap-3">
-          <Toggle id="hl-4c" checked={settings.fourColor} onChange={(v) => set({ fourColor: v })} label="4-colour deck" />
-          <Toggle id="hl-hints" checked={settings.hints} onChange={(v) => set({ hints: v })} label="Guide hints" />
-          {settings.mode === 'training' && <Toggle id="hl-est" checked={settings.estimate} onChange={(v) => set({ estimate: v })} label="Estimate equity first" />}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="flex items-center gap-2 text-[13px]"><Users size={14} className="hl-muted" /><span className="hl-muted">Players</span>
-          <Seg label="Number of players" value={settings.numPlayers} onChange={(v) => set({ numPlayers: v })} options={[{ value: 2, label: 'Heads-up' }, { value: 3, label: '3' }, { value: 4, label: '4' }]} />
-        </div>
-        {Array.from({ length: settings.numPlayers - 1 }, (_, i) => (
-          <label key={i} className="flex items-center gap-1.5 text-[13px]"><Bot size={14} className="hl-muted" /><span className="hl-muted">{['Ava', 'Bruno', 'Chen'][i]}</span>
-            <select className="hl-select" value={settings.archetypes[i]} onChange={(e) => { const a = settings.archetypes.slice(); a[i] = e.target.value; set({ archetypes: a }); }}>
-              {ARCHETYPE_KEYS.map((k) => <option key={k} value={k}>{ARCHETYPES[k].name}</option>)}
-            </select>
-          </label>
-        ))}
-        <label className="flex items-center gap-1.5 text-[13px]"><Zap size={14} className="hl-muted" /><span className="hl-muted">Speed</span>
-          <select className="hl-select" value={settings.speed} onChange={(e) => set({ speed: e.target.value })}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select>
-        </label>
-        <button type="button" className="hl-chipbtn flex items-center gap-1" onClick={onNewSession}><RotateCcw size={12} />New session</button>
-      </div>
-      {pendingChange && <div className="text-[12px] hl-brass">Table changes apply from the next hand.</div>}
-    </div>
-  );
-}
-
-function PlayView({ settings, setSettings, reviews, setReviews, onHint, hint, setHint }) {
+function PlayView({ settings, setSettings, reviews, setReviews, onGoGuide, active }) {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [game, setGame] = useState(() => { const cfg = configFromSettings(settings); return startHand(newGame(cfg), Math.random, cfg); });
   const analyses = useRef(new Map());
   const [anTick, setAnTick] = useState(0);
   const [lastKey, setLastKey] = useState(null);
-  const [lastLabel, setLastLabel] = useState('');
   const [pending, setPending] = useState(null);
+  const [dialogKey, setDialogKey] = useState(null);
+  const [toast, setToast] = useState(null);
   const [raiseTo, setRaiseTo] = useState(0);
-  const [estimate, setEstimate] = useState(0.5);
-  const [tab, setTab] = useState('decision');
+  const [hint, setHint] = useState(null);
+  const [showSettings, setShowSettings] = useState(false);
   const heroTurn = !game.handOver && game.toAct === 0;
   const curKey = heroTurn ? `${game.handId}:${game.actionSeq}` : null;
   const delay = SPEED_MS[settings.speed] || 750;
+  const paused = dialogKey != null || hint != null || !active;
 
-  // Opponents act after a short pause.
   useEffect(() => {
-    if (game.handOver || game.runout || game.toAct < 0 || game.players[game.toAct].isHero) return undefined;
+    if (paused || game.handOver || game.runout || game.toAct < 0 || game.players[game.toAct].isHero) return undefined;
     const t = setTimeout(() => {
       const act = aiDecide(game, game.toAct);
       setGame((g) => (g === game ? applyActionModeled(g, g.toAct, act) : g));
     }, delay);
     return () => clearTimeout(t);
-  }, [game, delay]);
+  }, [game, delay, paused]);
 
-  // All-in run-outs deal one street at a time.
   useEffect(() => {
-    if (!game.runout || game.handOver) return undefined;
+    if (paused || !game.runout || game.handOver) return undefined;
     const t = setTimeout(() => setGame((g) => (g === game ? runoutStep(g) : g)), Math.max(700, delay + 150));
     return () => clearTimeout(t);
-  }, [game, delay]);
+  }, [game, delay, paused]);
 
-  // Analyse every hero decision as soon as it comes up (results are kept by decision key).
+  // Analyse each decision as soon as it comes up; the result waits until you act.
   useEffect(() => {
-    if (!heroTurn) return;
+    if (!heroTurn || analyses.current.has(curKey)) return;
     const key = curKey;
-    if (analyses.current.has(key)) return;
     const snap = buildSnapshot(game, 0);
     analyses.current.set(key, { status: 'computing', key });
     if (analyses.current.size > 40) analyses.current.delete(analyses.current.keys().next().value);
     runGenerator(analyzeDecision(snap),
       (res) => { analyses.current.set(key, { status: 'done', ...res }); setAnTick((t) => t + 1); },
       (err) => { analyses.current.set(key, { status: 'error', key, error: String(err && err.message ? err.message : err) }); setAnTick((t) => t + 1); });
-    setAnTick((t) => t + 1);
   }, [heroTurn, curKey, game]);
 
-  // Default bet size for each new decision.
   useEffect(() => {
     if (!heroTurn) return;
     const legal = legalActions(game, 0);
@@ -3194,9 +3086,8 @@ function PlayView({ settings, setSettings, reviews, setReviews, onHint, hint, se
     const pick = sizes.find((s) => s.key === '2.5x') || sizes.find((s) => s.key === '3xr') || sizes.find((s) => s.key === 'f0.5') || sizes.find((s) => s.key === 'f0.75') || sizes[0];
     setRaiseTo(pick ? pick.to : legal.minTo);
   }, [curKey]);
-  useEffect(() => { if (curKey) setEstimate(0.5); }, [curKey]);
 
-  // Grade the decision once its analysis is ready.
+  // Grade the move once its analysis is ready.
   useEffect(() => {
     if (!pending) return;
     const an = analyses.current.get(pending.key);
@@ -3205,31 +3096,32 @@ function PlayView({ settings, setSettings, reviews, setReviews, onHint, hint, se
     if (an.status !== 'done') return;
     const ev = evOfChoice(an, pending.choice);
     const bestEV = Math.max(an.best.ev, ev);
-    const bestLabel = ev >= an.best.ev ? pending.label : an.best.label;
     const loss = Math.max(0, bestEV - ev);
-    const bb = an.snap.bb;
     const r = {
-      key: pending.key, t: Date.now(), mode: pending.mode, street: pending.street, label: pending.label, ev, bestEV, bestLabel,
-      loss, lossBB: loss / bb, E: an.range.E, estimate: pending.estimate, estErr: pending.estimate != null ? Math.abs(pending.estimate - an.range.E) : null,
-      five: an.hand ? an.hand.five : null, hole: an.snap.hero,
-      handDesc: an.hand ? `${an.hand.desc}${an.hand.holeUsed === 0 ? ' (the board plays)' : ''}` : an.pre ? `${an.pre.name}, top ${fmtPct(an.pre.top, 0)} of starting hands` : null,
+      key: pending.key, t: Date.now(), street: pending.street, label: pending.label, choice: pending.choice, ev, bestEV,
+      bestLabel: ev >= an.best.ev ? pending.label : an.best.label, loss, lossBB: loss / an.snap.bb, E: an.range.E,
     };
     setReviews((list) => [r, ...list].slice(0, 300));
+    if (!settingsRef.current.pauseForAnalysis) setToast(r.key);
   }, [pending, anTick, setReviews]);
 
+  useEffect(() => {
+    if (!toast) return undefined;
+    const t = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
   const act = useCallback((choice) => {
-    if (!heroTurn) return;
+    if (!heroTurn || paused) return;
     const legal = legalActions(game, 0);
     let c = choice;
     if (c.type === 'allin') c = legal.canRaise ? { type: legal.isBet ? 'bet' : 'raise', to: legal.maxTo } : { type: 'call' };
     if ((c.type === 'bet' || c.type === 'raise') && !(c.to === legal.maxTo || (c.to >= legal.minTo && c.to <= legal.maxTo))) return;
-    const label = choiceLabel(c, legal);
-    const s = settingsRef.current;
-    setPending({ key: curKey, choice: c, label, mode: s.mode, street: game.street, estimate: s.mode === 'training' && s.estimate ? estimate : null });
+    setPending({ key: curKey, choice: c, label: choiceLabel(c, legal), street: game.street });
     setLastKey(curKey);
-    setLastLabel(label);
+    if (settingsRef.current.pauseForAnalysis) setDialogKey(curKey);
     setGame((g) => (g === game ? applyActionModeled(g, 0, c) : g));
-  }, [heroTurn, game, curKey, estimate]);
+  }, [heroTurn, paused, game, curKey]);
 
   const nextHand = useCallback(() => {
     setGame((g) => (g.handOver ? startHand(g, Math.random, configFromSettings(settingsRef.current)) : g));
@@ -3237,16 +3129,18 @@ function PlayView({ settings, setSettings, reviews, setReviews, onHint, hint, se
   const newSession = useCallback(() => {
     const cfg = configFromSettings(settingsRef.current);
     analyses.current.clear();
-    setLastKey(null);
+    setLastKey(null); setDialogKey(null); setToast(null);
     setGame(startHand(newGame(cfg), Math.random, cfg));
   }, []);
+  const closeDialog = useCallback(() => setDialogKey(null), []);
+  const closeHint = useCallback(() => setHint(null), []);
 
-  // Keyboard: F fold, C check/call, R bet/raise, A all-in, N next hand.
   useEffect(() => {
+    if (!active) return undefined;
     const onKey = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || paused) return;
       const tag = (e.target && e.target.tagName) || '';
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) && e.target.type !== 'range') return;
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
       const k = e.key.toLowerCase();
       if (game.handOver) { if (k === 'n') { e.preventDefault(); nextHand(); } return; }
       if (!heroTurn) return;
@@ -3258,46 +3152,47 @@ function PlayView({ settings, setSettings, reviews, setReviews, onHint, hint, se
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [game, heroTurn, act, nextHand, raiseTo]);
+  }, [active, paused, game, heroTurn, act, nextHand, raiseTo]);
 
-  const curAn = curKey ? analyses.current.get(curKey) : null;
-  const shownAn = heroTurn ? curAn : lastKey ? analyses.current.get(lastKey) : null;
-  const lastReview = lastKey ? reviews.find((r) => r.key === lastKey) : null;
-  const review = heroTurn ? null : lastReview;
-  const heroFive = settings.mode === 'coach' && !game.players[0].folded && game.board.length >= 3 && !game.result
+  const heroFive = settings.showHand && !game.players[0].folded && game.board.length >= 3 && !game.result
     ? bestFive([...game.players[0].hole, ...game.board], 2).five : null;
   const pendingChange = settings.numPlayers !== game.players.length || game.players.some((p, i) => !p.isHero && p.arch !== settings.archetypes[i - 1]);
+  const canReview = lastKey != null && analyses.current.get(lastKey)?.status === 'done';
+  const dialogAn = dialogKey ? analyses.current.get(dialogKey) : null;
+  const dialogReview = dialogKey ? reviews.find((r) => r.key === dialogKey) : null;
+  const toastReview = toast ? reviews.find((r) => r.key === toast) : null;
   void anTick;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] items-start">
-      <div className="flex flex-col gap-3 min-w-0 lg:col-start-1">
-        <TableControls settings={settings} setSettings={setSettings} onNewSession={newSession} pendingChange={pendingChange} />
-        <PokerTable g={game} settings={settings} onHint={onHint} heroFive={heroFive} analysisReady={curAn?.status === 'done'} />
-        <ActionBar g={game} settings={settings} an={curAn} onAct={act} onNext={nextHand} raiseTo={raiseTo} setRaiseTo={setRaiseTo} estimate={estimate} setEstimate={setEstimate} onHint={onHint} />
-        <HandReadout g={game} settings={settings} onHint={onHint} />
-      </div>
-      <div className="flex flex-col gap-3 min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-3">
-        <MathLab g={game} settings={settings} an={shownAn} review={review} prevReview={heroTurn ? lastReview : null} reviews={reviews} setReviews={setReviews} tab={tab} setTab={setTab} heroTurn={heroTurn} lastLabel={lastLabel} />
-      </div>
-      <div className="min-w-0 lg:col-start-1">
-        <ActionLog g={game} />
-      </div>
-      {hint && <HintDialog topic={hint} game={game} onClose={() => setHint(null)} />}
+    <div className="mx-auto w-full max-w-[920px] flex flex-col gap-3">
+      <SessionBar reviews={reviews} game={game} settingsOpen={showSettings} onToggleSettings={() => setShowSettings((v) => !v)} onReviewLast={() => setDialogKey(lastKey)} canReview={canReview} />
+      {showSettings && <SettingsPanel settings={settings} setSettings={setSettings} onNewSession={newSession} onResetStats={() => setReviews([])} pendingChange={pendingChange} />}
+      <PokerTable g={game} settings={settings} onHint={setHint} heroFive={heroFive} />
+      <HandLabel g={game} settings={settings} />
+      <ActionBar g={game} settings={settings} onAct={act} onNext={nextHand} raiseTo={raiseTo} setRaiseTo={setRaiseTo} onHint={setHint} onReview={() => setDialogKey(lastKey)} canReview={canReview} />
+      <Collapsible title="Hand history" icon={History}><ActionLog g={game} /></Collapsible>
+      {toastReview && (
+        <div className="fixed left-1/2 z-40 hl-panel hl-up px-3 py-2 flex items-center gap-3 text-[13px] shadow-lg" style={{ bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)', maxWidth: 'calc(100vw - 32px)' }} role="status">
+          <GradeBadge grade={gradeLabel(toastReview.lossBB)} />
+          <span className="truncate">{toastReview.label}</span>
+          <button type="button" className="hl-chipbtn shrink-0" onClick={() => { setDialogKey(toast); setToast(null); }}>See analysis</button>
+        </div>
+      )}
+      {dialogKey && <AnalysisDialog key={dialogKey} an={dialogAn} review={dialogReview} settings={settings} onClose={closeDialog} onGuide={() => { closeDialog(); onGoGuide(); }} />}
+      {hint && <HintDialog topic={hint} game={game} onClose={closeHint} />}
     </div>
   );
 }
 
-/* ---------- Drill view ---------- */
+/* ---------- Hand drill ---------- */
 
-function DrillView({ settings, setSettings }) {
+function DrillView({ settings, setSettings, active }) {
   const [deal, setDeal] = useState(() => dealDrill(Math.random, settings.drillMode));
   const [sel, setSel] = useState([]);
   const [cat, setCat] = useState(null);
   const [revealed, setRevealed] = useState(false);
   const [t0, setT0] = useState(() => Date.now());
   const [stats, setStats] = usePersistentState('holdem-lab:drill', { attempts: 0, five: 0, cat: 0, both: 0, streak: 0, bestStreak: 0, time: 0 });
-  const cards = [...deal.hole, ...deal.board];
   const selScore = sel.length === 5 ? score(sel, 5) : null;
   const fiveOK = selScore === deal.best.score;
   const catOK = cat === deal.best.category;
@@ -3315,6 +3210,7 @@ function DrillView({ settings, setSettings }) {
     });
   };
   useEffect(() => {
+    if (!active) return undefined;
     const onKey = (e) => {
       const tag = (e.target && e.target.tagName) || '';
       if (['INPUT', 'SELECT', 'TEXTAREA'].includes(tag)) return;
@@ -3330,11 +3226,9 @@ function DrillView({ settings, setSettings }) {
   };
   const stateOf = (c) => {
     if (!revealed) return sel.includes(c) ? 'sel' : null;
-    const inBest = deal.best.five.includes(c);
-    const picked = sel.includes(c);
-    if (fiveOK) return picked ? 'right' : 'dim';
-    if (inBest) return 'right';
-    return picked ? 'wrong' : 'dim';
+    if (fiveOK) return sel.includes(c) ? 'right' : 'dim';
+    if (deal.best.five.includes(c)) return 'right';
+    return sel.includes(c) ? 'wrong' : 'dim';
   };
   const badgeOf = (c) => {
     if (!revealed) return null;
@@ -3342,32 +3236,31 @@ function DrillView({ settings, setSettings }) {
     if (deal.best.five.includes(c)) return 'right';
     return sel.includes(c) ? 'wrong' : null;
   };
-  const yourDesc = selScore != null ? describeScore(selScore) : null;
   const avg = stats.attempts ? stats.time / stats.attempts / 1000 : 0;
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px] items-start">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] items-start mx-auto w-full max-w-[1100px]">
       <div className="hl-panel p-4 sm:p-5 flex flex-col gap-5 min-w-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="hl-display text-[20px] font-semibold">Hand recognition drill</h2>
-            <p className="text-[13px] hl-muted">Tap the five cards that make the best hand, then name its category. Enter checks; 1–9 picks a category.</p>
+            <h2 className="hl-display text-[20px] font-semibold">Hand-reading drill</h2>
+            <p className="text-[13px] hl-muted">Tap the five cards that make the best hand, then name it. Enter checks; 1–9 picks a hand type.</p>
           </div>
           <Seg label="Deal mode" value={settings.drillMode} onChange={(v) => setSettings((s) => ({ ...s, drillMode: v }))} options={[
-            { value: 'tricky', label: 'Tricky spots', icon: Sparkles, title: 'Mostly wheels, Broadway, board-plays, three pairs, flush-vs-straight and other misreads' },
-            { value: 'natural', label: 'Natural odds', icon: Shuffle, title: 'Uniformly random deals' },
+            { value: 'tricky', label: 'Tricky spots', icon: Sparkles, title: 'Mostly wheels, Broadway, boards that play, three pairs, flush-vs-straight and other easy misreads' },
+            { value: 'natural', label: 'Random', icon: Shuffle, title: 'Uniformly random deals' },
           ]} />
         </div>
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2"><span className="hl-label">Your hole cards</span>
+          <div className="flex flex-col gap-2"><span className="hl-label">Your cards</span>
             <div className="flex gap-2">{deal.hole.map((c) => <PlayingCard key={c} card={c} size="lg" fourColor={settings.fourColor} state={stateOf(c)} badge={badgeOf(c)} onClick={() => toggle(c)} />)}</div>
           </div>
           <div className="flex flex-col gap-2"><span className="hl-label">Board</span>
             <div className="flex flex-wrap gap-2">{deal.board.map((c) => <PlayingCard key={c} card={c} size="lg" fourColor={settings.fourColor} state={stateOf(c)} badge={badgeOf(c)} onClick={() => toggle(c)} />)}</div>
           </div>
-          <div className="text-[13px] hl-muted">{sel.length} of 5 selected{sel.length === 5 && !revealed ? `: ${sel.map(cardText).join(' ')}` : ''}</div>
+          <div className="text-[13px] hl-muted">{sel.length} of 5 selected</div>
         </div>
         <div className="flex flex-col gap-2">
-          <span className="hl-label">Category</span>
+          <span className="hl-label">Hand type</span>
           <div className="flex flex-wrap gap-1.5">
             {CATEGORY_NAMES.map((name, i) => {
               const st = revealed ? (i === deal.best.category ? { borderColor: 'var(--good)', boxShadow: '0 0 0 1px var(--good)' } : i === cat ? { borderColor: 'var(--crit)' } : undefined) : undefined;
@@ -3387,126 +3280,571 @@ function DrillView({ settings, setSettings }) {
               <span className="hl-display text-[16px] font-semibold">{deal.best.desc}</span>
             </div>
             <ul className="text-[13px] flex flex-col gap-1">
-              <li className="flex gap-2">{fiveOK ? <Check size={15} color="var(--good)" /> : <X size={15} color="var(--crit)" />}<span>Five cards: {fiveOK ? 'right' : `your five make ${yourDesc}; the best five are ${deal.best.five.map(cardText).join(' ')}`}.{deal.best.equivalentSets > 1 ? ` (${deal.best.equivalentSets} different five-card sets tie for best here; any of them counts.)` : ''}</span></li>
-              <li className="flex gap-2">{catOK ? <Check size={15} color="var(--good)" /> : <X size={15} color="var(--crit)" />}<span>Category: {catOK ? 'right' : `you said ${CATEGORY_NAMES[cat]}, it is ${deal.best.name}`}.</span></li>
-              {deal.best.holeUsed === 0 && <li className="hl-muted">The board plays: neither hole card improves the best five, so anyone still in at least splits.</li>}
+              <li className="flex gap-2">{fiveOK ? <Check size={15} color="var(--good)" className="shrink-0" /> : <X size={15} color="var(--crit)" className="shrink-0" />}<span>Five cards: {fiveOK ? 'right' : `yours make ${describeScore(selScore)}; the best five are ${deal.best.five.map(cardText).join(' ')}`}.{deal.best.equivalentSets > 1 ? ` (${deal.best.equivalentSets} different sets of five tie for best here; any of them counts.)` : ''}</span></li>
+              <li className="flex gap-2">{catOK ? <Check size={15} color="var(--good)" className="shrink-0" /> : <X size={15} color="var(--crit)" className="shrink-0" />}<span>Hand type: {catOK ? 'right' : `you said ${CATEGORY_NAMES[cat]}, it is ${deal.best.name}`}.</span></li>
+              {deal.best.holeUsed === 0 && <li className="hl-muted">The board plays: neither of your cards improves the best five.</li>}
               {drillMatches('wheel', deal.hole, deal.board, deal.best) && <li className="hl-muted">The Ace plays low here: A-2-3-4-5 is the lowest straight.</li>}
-              {drillMatches('flushOverStraight', deal.hole, deal.board, deal.best) && <li className="hl-muted">A straight is also present, but the flush ranks higher.</li>}
+              {drillMatches('flushOverStraight', deal.hole, deal.board, deal.best) && <li className="hl-muted">There is also a straight, but a flush ranks higher.</li>}
               {drillMatches('threePair', deal.hole, deal.board, deal.best) && <li className="hl-muted">Three pairs: only the top two count, and the best remaining card is the kicker.</li>}
-              {drillMatches('twoTrips', deal.hole, deal.board, deal.best) && <li className="hl-muted">Two sets of trips make a full house: the higher three, with two of the lower.</li>}
-              {drillMatches('counterfeit', deal.hole, deal.board, deal.best) && <li className="hl-muted">Counterfeited: the board’s two pairs outrank your pocket pair, so your pair does not play.</li>}
+              {drillMatches('twoTrips', deal.hole, deal.board, deal.best) && <li className="hl-muted">Two sets of three make a full house: the higher three plus two of the lower.</li>}
+              {drillMatches('counterfeit', deal.hole, deal.board, deal.best) && <li className="hl-muted">Counterfeited: the board&rsquo;s two pairs outrank your pocket pair, so your pair does not play.</li>}
             </ul>
             <button type="button" className="hl-btn hl-btn-primary self-start flex items-center gap-1.5" onClick={next}><Shuffle size={15} />Next hand <span className="text-[11px] opacity-70">Enter</span></button>
           </div>
         )}
       </div>
       <div className="hl-panel p-4 flex flex-col gap-3">
-        <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2"><ListChecks size={16} className="hl-brass" />Drill stats</h3>
+        <h3 className="hl-display text-[15px] font-semibold flex items-center gap-2"><ListChecks size={16} className="hl-brass" />Your drill record</h3>
         <div className="grid grid-cols-2 gap-2 text-[13px]">
           {[
-            ['Hands', fmtInt(stats.attempts)], ['Fully correct', stats.attempts ? fmtPct(stats.both / stats.attempts, 0) : '–'],
-            ['Five cards right', stats.attempts ? fmtPct(stats.five / stats.attempts, 0) : '–'], ['Category right', stats.attempts ? fmtPct(stats.cat / stats.attempts, 0) : '–'],
+            ['Hands', fmtInt(stats.attempts)], ['All correct', stats.attempts ? fmtPct(stats.both / stats.attempts, 0) : '–'],
+            ['Right five', stats.attempts ? fmtPct(stats.five / stats.attempts, 0) : '–'], ['Right type', stats.attempts ? fmtPct(stats.cat / stats.attempts, 0) : '–'],
             ['Streak', `${stats.streak} (best ${stats.bestStreak})`], ['Avg time', stats.attempts ? `${avg.toFixed(1)} s` : '–'],
           ].map(([k, v]) => <div key={k} className="hl-sub px-3 py-2"><div className="hl-label">{k}</div><div className="hl-mono text-[16px]">{v}</div></div>)}
         </div>
         <button type="button" className="hl-chipbtn self-start" onClick={() => setStats({ attempts: 0, five: 0, cat: 0, both: 0, streak: 0, bestStreak: 0, time: 0 })}><RotateCcw size={11} className="inline mr-1" />Reset</button>
-        <p className="text-[12px] hl-muted">Tricky spots mixes in wheels, Broadway, flushes that also contain a straight, three pairs, two sets of trips, counterfeited pairs and boards that play. Natural odds deals uniformly, so most hands are one pair or two pair, as at the table.</p>
       </div>
     </div>
   );
 }
 
-/* ---------- Rules & rankings ---------- */
+/* ---------- Long-form pages: shared layout ---------- */
 
-const RANKING_EXAMPLES = [
-  ['Straight Flush', 'Ah Kh Qh Jh Th', 40, 41584, 'Five in sequence, all one suit. Ace-high is the Royal Flush; 5-4-3-2-A suited is the lowest.'],
-  ['Four of a Kind', 'Qc Qd Qh Qs 7d', 624, 224848, 'Four cards of one rank plus the best kicker.'],
-  ['Full House', 'Kd Ks Kc 7h 7s', 3744, 3473184, 'Three of a kind plus a pair. The trips decide first.'],
-  ['Flush', 'Ad Jd 9d 6d 3d', 5108, 4047644, 'Five of one suit. Compared card by card from the top.'],
-  ['Straight', '5c 4d 3s 2h Ac', 10200, 6180020, 'Five in sequence. The Ace plays high (10-J-Q-K-A) or low (A-2-3-4-5), never in the middle.'],
-  ['Three of a Kind', '7s 7h 7d Kc 2s', 54912, 6461620, 'Three of one rank. With a pocket pair it is a set; with one hole card and a board pair, trips.'],
-  ['Two Pair', 'As Ad Tc Th Ks', 123552, 31433400, 'Higher pair first, then lower pair, then the kicker.'],
-  ['One Pair', 'Jc Jd As Kh 8c', 1098240, 58627800, 'The pair, then three kickers in order.'],
-  ['High Card', 'Ah Kd 9s 7c 4h', 1302540, 23294460, 'No pair: five cards compared from the top.'],
+function Page({ title, intro, sections, children }) {
+  const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  return (
+    <div className="mx-auto w-full max-w-[1100px] grid gap-6 lg:grid-cols-[220px_minmax(0,1fr)] items-start">
+      <nav className="hl-panel p-3 flex lg:flex-col gap-1 overflow-x-auto lg:sticky lg:top-3" aria-label={`${title} sections`}>
+        {sections.map((s) => <button key={s.id} type="button" className="text-left text-[13px] px-2 py-1.5 rounded-md hl-muted whitespace-nowrap hover:bg-[#1f2e36]" onClick={() => go(s.id)}>{s.label}</button>)}
+      </nav>
+      <div className="flex flex-col gap-5 min-w-0">
+        <header className="flex flex-col gap-2">
+          <h2 className="hl-display text-[26px] sm:text-[30px] font-extrabold leading-tight">{title}</h2>
+          <p className="text-[15px] hl-muted max-w-[68ch]">{intro}</p>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
+function Block({ id, title, icon: Icon, children }) {
+  return (
+    <section id={id} className="hl-panel p-4 sm:p-6 flex flex-col gap-3 scroll-mt-4">
+      <h2 className="hl-display text-[20px] font-semibold flex items-center gap-2">{Icon && <Icon size={19} className="hl-brass" />}{title}</h2>
+      <div className="hl-prose flex flex-col gap-3 max-w-[72ch]">{children}</div>
+    </section>
+  );
+}
+function Callout({ children, title }) {
+  return <div className="hl-sub px-4 py-3 text-[14px] flex flex-col gap-1">{title && <span className="font-semibold">{title}</span>}<div className="hl-muted">{children}</div></div>;
+}
+function Tag({ level }) {
+  const map = { essential: ['Use every hand', 'var(--brass)'], important: ['Use often', '#9fb0ac'], know: ['Good to know', '#6f817d'], skip: ['Skip for now', '#4b5b60'] };
+  const [label, c] = map[level];
+  return <span className="inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" style={{ border: `1px solid ${c}`, color: level === 'essential' ? 'var(--brass)' : 'var(--muted)' }}>{label}</span>;
+}
+
+/* ---------- Guide: thinking and mental maths ---------- */
+
+const GUIDE_SECTIONS = [
+  { id: 'g-idea', label: 'The one idea' },
+  { id: 'g-matters', label: 'What matters' },
+  { id: 'g-routine', label: 'The 5-step routine' },
+  { id: 'g-price', label: 'The price (pot odds)' },
+  { id: 'g-outs', label: 'Outs, Rule of 2 & 4' },
+  { id: 'g-made', label: 'With a made hand' },
+  { id: 'g-betting', label: 'Value bets and bluffs' },
+  { id: 'g-preflop', label: 'Before the flop' },
+  { id: 'g-opponents', label: 'Reading opponents' },
+  { id: 'g-ev', label: 'EV: the scoreboard' },
+  { id: 'g-glossary', label: 'Glossary' },
 ];
 
-function LearnView({ settings }) {
+const COMMON_DRAWS = [
+  ['Flush draw', 9, 'four cards of one suit'],
+  ['Open-ended straight draw', 8, 'e.g. 8-7 on a 9-6-2 board'],
+  ['Flush draw + open-ended', 15, 'both at once (the shared cards counted once)'],
+  ['Flush draw + gutshot', 12, ''],
+  ['Pair + flush draw', 14, 'flush (9), trips (2) or pairing your other card (3)'],
+  ['Two overcards', 6, 'both your cards above the board'],
+  ['One pair → two pair or trips', 5, 'pair your kicker (3) or hit trips (2)'],
+  ['Gutshot (inside straight)', 4, 'one rank fills the gap'],
+  ['Pocket pair → set', 2, ''],
+];
+
+const GLOSSARY = [
+  ['Equity', 'essential', 'Your share of the pot if all cards were dealt now: how often you win (plus half your ties).'],
+  ['Pot odds (the price)', 'essential', 'How often you must win for a call to break even: call ÷ (pot + call).'],
+  ['Outs', 'essential', 'Unseen cards that would give you the best hand.'],
+  ['Rule of 2 and 4', 'essential', 'Outs × 2 ≈ chance of hitting on the next card; outs × 4 ≈ chance by the river.'],
+  ['Position', 'essential', 'Your place in the order of action. Acting last after the flop is a big advantage.'],
+  ['Kicker', 'essential', 'A card that is not part of your pair, trips or quads but still counts toward the best five. It breaks ties.'],
+  ['Range', 'important', 'All the hands an opponent could have, given how they have played.'],
+  ['Value bet', 'important', 'A bet made because worse hands will call it.'],
+  ['Bluff', 'important', 'A bet with a weak hand to make better hands fold.'],
+  ['Semi-bluff', 'important', 'A bet with a draw: you win if they fold now, or if you hit later.'],
+  ['Fold equity', 'important', 'The extra value from the chance that your bet makes the opponent fold.'],
+  ['Implied odds', 'important', 'Chips you expect to win on later streets if you hit, which make a call slightly below the price still worthwhile.'],
+  ['Reverse implied odds', 'know', 'The opposite: when you hit a weak version of your hand, you can lose more later (e.g. a low flush).'],
+  ['Expected value (EV)', 'know', 'The average chips a decision wins or loses if you could repeat it many times. The app measures every move by it.'],
+  ['Dominated hand', 'know', 'A hand sharing a card with a better one (A-Q against A-K). It wins only about a quarter of the time.'],
+  ['Nuts', 'know', 'The best possible hand on this board.'],
+  ['Board texture', 'know', 'How connected and suited the board is. "Wet" boards give many draws; "dry" ones few.'],
+  ['C-bet', 'know', 'A continuation bet: the pre-flop raiser bets again on the flop.'],
+  ['Check-raise', 'know', 'Checking, then raising when someone bets. Usually a strong hand or a strong draw.'],
+  ['Effective stack', 'know', 'The smaller of your stack and your opponent’s: the most either of you can win or lose.'],
+  ['SPR (stack-to-pot ratio)', 'know', 'Effective stack ÷ pot. Low SPR (under ~3): one pair is often worth all your chips. High: be careful with one pair.'],
+  ['Variance', 'know', 'The luck in short-term results. A good decision can lose; judge decisions by EV, not by outcome.'],
+  ['MDF (minimum defence frequency)', 'skip', 'How often you must continue against a bet so the bettor cannot profit by bluffing every hand. A strategy idea, not an in-hand calculation.'],
+  ['Blockers', 'skip', 'Cards you hold that make some opponent hands impossible (holding the A♥ means nobody else has the nut heart flush).'],
+  ['GTO', 'skip', '"Game-theory optimal": an unexploitable strategy computed by solvers. Not needed to beat these opponents.'],
+];
+
+const ADJUSTMENTS = [
+  ['tag', 'Plays few hands and bets them hard. Folds weak hands when you push back.', 'Respect their raises. Take pots when they check. Do not call big bets with marginal hands.'],
+  ['lag', 'Plays many hands and bets and bluffs often.', 'Call down more with decent hands and let them bluff. Re-raise your strong hands.'],
+  ['lp', 'Calls too much, rarely raises.', 'Value-bet more hands, bluff rarely. When they finally raise, believe them.'],
+  ['station', 'Almost never folds.', 'Never bluff. Bet your good hands, and bet bigger. Thin value bets (top pair, weak kicker) are profitable.'],
+  ['nit', 'Waits for premium hands.', 'Steal their blinds and bet when they check. Fold when they bet or raise big.'],
+];
+
+function GuideView({ settings }) {
+  const [matchups, setMatchups] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => setMatchups(PREFLOP_MATCHUPS.map(([a, b, label, note]) => ({ a, b, label, note, eq: headsUpPreflopEquity(a, b) }))), 30);
+    return () => clearTimeout(t);
+  }, []);
+  const priceRows = [[0.25, '¼ pot'], [1 / 3, '⅓ pot'], [0.5, '½ pot'], [2 / 3, '⅔ pot'], [0.75, '¾ pot'], [1, 'Pot'], [1.5, '1.5× pot'], [2, '2× pot']];
+  const tierShade = { premium: 1, strong: 0.72, playable: 0.46, marginal: 0.24, weak: 0.07 };
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-start">
-      <div className="hl-panel p-4 sm:p-5 flex flex-col gap-3 min-w-0">
-        <h2 className="hl-display text-[20px] font-semibold">Hand rankings</h2>
-        <p className="text-[13px] hl-muted">Best first. Counts are exact: the number of 5-card hands in a 52-card deck, and how often each is the best hand from 7 cards (every one of the C(52,7) = 133,784,560 seven-card combinations). The names below are generated by the same evaluator the game uses.</p>
+    <Page title="How to think through a hand" sections={GUIDE_SECTIONS}
+      intro="A practical guide to the few numbers that drive good poker decisions, how to estimate them in your head in a few seconds, and which terms you can safely ignore. After each move in Play, the pop-up repeats these same steps with the exact numbers so you can check yourself.">
+      <Block id="g-idea" title="The one idea behind every decision" icon={Lightbulb}>
+        <p>Every poker decision is a bet against a price. When you call, you pay chips for a chance to win the pot. <strong>If your chance of winning is bigger than the price, the call makes money over time</strong>, even though you will lose many individual hands.</p>
+        <Callout title="Example">
+          The pot is 100 and your opponent bets 50. To call you put in 50, and the pot you are playing for becomes 100 + 50 + 50 = 200. You need to win more than 50 ÷ 200 = <strong>25%</strong> of the time. If your hand wins one time in three (33%), then over 100 such spots you pay 100 × 50 = 5,000 chips and collect 33 × 200 = 6,600: a profit of 1,600 even though you lost 67 of them.
+        </Callout>
+        <p>Everything below is a way to estimate those two numbers, <strong>the price</strong> and <strong>your chance</strong>, in your head.</p>
+      </Block>
+
+      <Block id="g-matters" title="What matters, and what you can skip" icon={ListChecks}>
+        <p>Poker has a lot of jargon. Only a handful of ideas drive most decisions; the rest refine them. The labels below are used throughout this guide.</p>
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px] hl-num">
-            <thead><tr className="hl-label text-left"><th className="py-1 pr-2 font-semibold">Hand</th><th className="pr-2 font-semibold">Example</th><th className="pr-2 font-semibold text-right">5-card</th><th className="font-semibold text-right">7-card</th></tr></thead>
+          <table className="hl-table">
+            <thead><tr><th>Idea</th><th>In plain words</th><th>How much</th></tr></thead>
             <tbody>
-              {RANKING_EXAMPLES.map(([name, ex, c5, c7, note]) => {
-                const cards = parseCards(ex);
+              {[
+                ['Pot odds', 'The price: how often you must win to call.', 'essential'],
+                ['Equity', 'Your chance to win the hand.', 'essential'],
+                ['Outs', 'Cards that would make your hand best.', 'essential'],
+                ['Position', 'Who acts last. Acting last is worth chips.', 'essential'],
+                ['Ranges', 'What the opponent could have, from how they played.', 'important'],
+                ['Value vs. bluff', 'Why you are betting: to get called by worse, or to fold out better.', 'important'],
+                ['Implied odds', 'Extra chips you can win later when you hit.', 'important'],
+                ['Expected value', 'The scoreboard. The app calculates it for you.', 'know'],
+                ['SPR, board texture', 'Context that shifts how strong a hand needs to be.', 'know'],
+                ['MDF, blockers, GTO', 'Advanced theory. Not needed to beat these opponents.', 'skip'],
+              ].map(([a, b, l]) => <tr key={a}><td className="font-semibold" style={{ color: 'var(--text)' }}>{a}</td><td className="hl-muted">{b}</td><td><Tag level={l} /></td></tr>)}
+            </tbody>
+          </table>
+        </div>
+      </Block>
+
+      <Block id="g-routine" title="The 5-step routine for every decision" icon={Target}>
+        <ol className="flex flex-col gap-3">
+          {[
+            ['What do I have?', 'Name your hand (pair of Kings, flush draw, nothing). Is it likely the best right now, or are you drawing to improve?'],
+            ['What do they probably have?', 'Their actions are information. A raise or a big bet usually means a strong hand or a strong draw. Checking usually means weak or medium. Their style matters: a calling station bets only good hands; a loose-aggressive player bluffs often.'],
+            ['What is my chance?', 'Drawing: count your outs and multiply by 2 for one card or 4 for two. Ahead: estimate the share of their likely hands you beat. Neither is exact; within 5 to 10 points is good enough.'],
+            ['What is the price?', 'Facing a bet: call ÷ (pot + call), where the pot includes their bet. Use the shortcut table below. Nothing to call: the question becomes whether betting gains more than checking.'],
+            ['Decide.', 'Chance above the price: call, or raise if you are strong. Chance below the price: fold, unless you will win a lot more later (implied odds). Nobody bet: bet when worse hands will call or better hands will fold; otherwise check.'],
+          ].map(([t, d], i) => (
+            <li key={t} className="grid gap-x-3" style={{ gridTemplateColumns: '26px minmax(0,1fr)' }}><span className="hl-step">{i + 1}</span><div><strong className="leading-[26px]">{t}</strong><p>{d}</p></div></li>
+          ))}
+        </ol>
+        <Callout>Do it in this order every time, then compare with the pop-up after your move: it shows each of these numbers worked out exactly.</Callout>
+      </Block>
+
+      <Block id="g-price" title="The price: pot odds" icon={Scale}>
+        <Formula>you need to win = <Frac n="what you call" d="pot (including their bet) + what you call" /></Formula>
+        <p>The bigger the bet compared with the pot, the more often you need to win. You rarely need to compute it: bets come in a few standard sizes, and each size always asks for the same share.</p>
+        <div className="overflow-x-auto">
+          <table className="hl-table hl-num">
+            <thead><tr><th>They bet</th><th>Example (pot 100)</th><th>You need</th><th>Odds</th></tr></thead>
+            <tbody>
+              {priceRows.map(([f, label]) => (
+                <tr key={label}><td style={{ color: 'var(--text)' }}>{label}</td><td className="hl-mono hl-muted">call {Math.round(100 * f)} to win {Math.round(100 + 100 * f)}</td><td className="hl-mono" style={{ color: 'var(--text)' }}>{fmtPct(f / (1 + 2 * f), 0)}</td><td className="hl-mono hl-muted">{((1 + f) / f).toFixed(1)} : 1</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <Callout title="Memorise three">Half pot → <strong>25%</strong>. Two-thirds pot → about <strong>30%</strong>. Pot → <strong>33%</strong>. Even a huge bet never asks for more than 50%.</Callout>
+        <p>Before the flop the same rule applies. On the button heads-up you have posted 5 and the big blind is 10: calling 5 more to play for a pot of 20 needs only 5 ÷ 20 = 25%. That is why you can play many hands there.</p>
+      </Block>
+
+      <Block id="g-outs" title="Your chance when drawing: outs and the Rule of 2 and 4" icon={Layers}>
+        <p>An <strong>out</strong> is an unseen card that would give you the best hand. Count them, then:</p>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li><strong>Outs × 2</strong> ≈ your chance on the <strong>next card</strong>.</li>
+          <li><strong>Outs × 4</strong> ≈ your chance by the <strong>river</strong>, when two cards are still to come and you will see both.</li>
+        </ul>
+        <p>Why it works: after the flop 47 cards are unseen, so each out is about 1/47 ≈ 2% per card. Your opponent’s cards are unknown, so they count as unseen too.</p>
+        <div className="overflow-x-auto">
+          <table className="hl-table hl-num">
+            <thead><tr><th>Draw (on the flop)</th><th>Outs</th><th>Next card</th><th>By the river</th></tr></thead>
+            <tbody>
+              {COMMON_DRAWS.map(([name, n, note]) => {
+                const next = n / 47, river = 1 - nCr(47 - n, 2) / nCr(47, 2);
                 return (
-                  <tr key={name} className="border-t hl-bl align-top">
-                    <td className="py-2 pr-2"><div className="font-semibold">{name}</div><div className="text-[12px] hl-muted max-w-[240px]">{note}</div></td>
-                    <td className="py-2 pr-2"><div className="flex gap-0.5">{cards.map((c) => <PlayingCard key={c} card={c} size="xs" fourColor={settings.fourColor} />)}</div><div className="text-[11px] hl-faint mt-1 max-w-[220px]">{describeScore(score(cards))}</div></td>
-                    <td className="py-2 pr-2 text-right hl-mono whitespace-nowrap">{fmtInt(c5)}<div className="text-[11px] hl-faint">{fmtPct(c5 / 2598960, 4)}</div></td>
-                    <td className="py-2 text-right hl-mono whitespace-nowrap">{fmtPct(c7 / 133784560, 2)}</td>
+                  <tr key={name}>
+                    <td><span style={{ color: 'var(--text)' }}>{name}</span>{note && <div className="text-[12px] hl-faint">{note}</div>}</td>
+                    <td className="hl-mono" style={{ color: 'var(--text)' }}>{n}</td>
+                    <td className="hl-mono">{fmtPct(next, 0)} <span className="hl-faint">(×2: {2 * n}%)</span></td>
+                    <td className="hl-mono">{fmtPct(river, 0)} <span className="hl-faint">(×4: {4 * n}%)</span></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         </div>
-      </div>
-      <div className="flex flex-col gap-4 min-w-0">
-        <div className="hl-panel p-4 sm:p-5 flex flex-col gap-2">
-          <h2 className="hl-display text-[18px] font-semibold flex items-center gap-2"><BookOpen size={18} className="hl-brass" />How a hand runs</h2>
-          <ol className="text-[13px] flex flex-col gap-1.5 list-decimal pl-5">
-            <li>The two players left of the button post the blinds (heads-up: the button posts the small blind).</li>
-            <li>Everyone gets two private hole cards. Pre-flop betting starts left of the big blind.</li>
-            <li>The flop: three shared cards, then a betting round starting left of the button.</li>
-            <li>The turn (one card) and the river (one card), each followed by a betting round.</li>
-            <li>Showdown: the best five-card hand from seven cards wins. Identical hands split the pot; an odd chip goes to the first winner left of the button.</li>
-          </ol>
+        <Callout title="Which multiplier?">
+          Facing a bet on the flop with chips still behind, you only know you will see the turn: use <strong>× 2</strong>. If you or the opponent are all-in, you will see both cards: use <strong>× 4</strong>. On the turn there is one card left: always × 2. With more than 8 outs, × 4 overshoots a little: subtract the outs above 8 (15 outs: 60 − 7 = 53%; exact 54%).
+        </Callout>
+        <p><strong>Count each card once.</strong> With a flush draw and an open-ended straight draw, two of the straight cards are also flush cards: 9 + 8 − 2 = 15 outs, not 17.</p>
+        <p><strong>Discount dirty outs.</strong> A card that completes your straight but puts a third suited card on the board may give someone a flush. A card that pairs the board can give an opponent a full house.</p>
+        <p><strong>Why the app’s equity can look better than × 2.</strong> The equity in the pop-up assumes all remaining cards are dealt with no more betting. Facing a bet on the flop, it counts the river too, so it flatters draws a little. If the turn misses and they bet again, you will often have to fold. What makes these calls work anyway is <strong>implied odds</strong>: when you do hit, you usually win more chips later.</p>
+      </Block>
+
+      <Block id="g-made" title="When you have a made hand" icon={Eye}>
+        <p>Outs are for drawing hands. With a pair or better, the question is different: <strong>of the hands this opponent would play this way, how many do I beat?</strong></p>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li><strong>Very strong</strong> (two pair, a set, a straight or better): you beat almost everything that bets or calls. Bet and raise.</li>
+          <li><strong>Strong</strong> (top pair with a good kicker, an overpair): usually best against one opponent, but be careful against big raises.</li>
+          <li><strong>Medium</strong> (top pair weak kicker, middle pair): good enough to call a small bet or check; rarely good enough to call several big ones.</li>
+          <li><strong>Weak</strong> (bottom pair, Ace-high): wins at showdown sometimes, but fold to real pressure.</li>
+        </ul>
+        <p>Read their action. A raise is stronger than a bet; a check-raise is very strong; a big bet on the river from a passive player almost never is a bluff. Every time you see their cards, ask whether their actions matched.</p>
+        <p>Before the flop, these are the matchups to know. Each figure is the first hand’s chance to win if both players go all-in now:</p>
+        <div className="flex flex-col gap-2">
+          {!matchups && <p className="text-[13px] hl-faint">Simulating matchups…</p>}
+          {matchups && matchups.map((m) => (
+            <div key={m.label} className="hl-sub px-3 py-2 grid items-center gap-3" style={{ gridTemplateColumns: 'auto minmax(0,1fr) auto' }}>
+              <span className="flex items-center gap-1"><Cards cards={parseCards(m.a)} fourColor={settings.fourColor} /><span className="text-[11px] hl-faint px-1">vs</span><Cards cards={parseCards(m.b)} fourColor={settings.fourColor} /></span>
+              <span className="min-w-0"><span className="text-[14px] font-semibold" style={{ color: 'var(--text)' }}>{m.label}</span><span className="block text-[12px] hl-muted">{m.note}</span></span>
+              <span className="hl-mono text-[15px]" style={{ color: 'var(--text)' }}>{fmtPct(m.eq.E, 0)}</span>
+            </div>
+          ))}
+          {matchups && <p className="text-[12px] hl-faint">Computed with the app’s own evaluator ({fmtInt(40000)} simulated boards each, ties counted half).</p>}
         </div>
-        <div className="hl-panel p-4 sm:p-5 flex flex-col gap-2">
-          <h2 className="hl-display text-[18px] font-semibold flex items-center gap-2"><Scale size={18} className="hl-brass" />No-limit betting rules</h2>
-          <ul className="text-[13px] flex flex-col gap-1.5 list-disc pl-5">
-            <li>Minimum bet: one big blind. Maximum: everything you have.</li>
-            <li>Minimum raise: the previous raise size on top of the current bet (blinds 5/10, raise to 30, next raise at least to 50).</li>
-            <li>An all-in smaller than a full raise does not reopen the betting for players who already acted.</li>
-            <li>A round ends when everyone still in has acted and matched the bet, or is all-in.</li>
-            <li>All-in for less than a bet: you can still call; you play for a main pot, and the rest forms a side pot among the others (or is returned).</li>
-          </ul>
+      </Block>
+
+      <Block id="g-betting" title="When nobody has bet: value bets and bluffs" icon={Coins}>
+        <p>When you can check, ask <strong>why</strong> you would bet. There are only two good reasons:</p>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li><strong>Value</strong>: worse hands will call. With a strong hand, betting builds the pot you expect to win. Against calling stations, bet even medium-strong hands.</li>
+          <li><strong>Bluff</strong>: better hands will fold. A pure bluff of size B into a pot P must work B ÷ (P + B) of the time.</li>
+        </ul>
+        <div className="overflow-x-auto">
+          <table className="hl-table hl-num">
+            <thead><tr><th>Your bet</th><th>⅓ pot</th><th>½ pot</th><th>⅔ pot</th><th>¾ pot</th><th>Pot</th><th>2× pot</th></tr></thead>
+            <tbody><tr><td style={{ color: 'var(--text)' }}>A bluff must work</td>{[1 / 3, 0.5, 2 / 3, 0.75, 1, 2].map((f) => <td key={f} className="hl-mono" style={{ color: 'var(--text)' }}>{fmtPct(f / (1 + f), 0)}</td>)}</tr></tbody>
+          </table>
         </div>
-        <div className="hl-panel p-4 sm:p-5 flex flex-col gap-2">
-          <h2 className="hl-display text-[18px] font-semibold flex items-center gap-2"><Sigma size={18} className="hl-brass" />Key formulas</h2>
-          <Formula><Vr>E</Vr> = P(win) + 0.5·P(tie)</Formula>
-          <Formula>Pot odds = <Frac n={<Vr>C</Vr>} d={<><Vr>P</Vr> + <Vr>C</Vr></>} />, call is +EV ⇔ <Vr>E</Vr> &gt; <Frac n={<Vr>C</Vr>} d={<><Vr>P</Vr> + <Vr>C</Vr></>} /></Formula>
-          <Formula>EV(Call) = <Vr>E</Vr>·(<Vr>P</Vr> + <Vr>C</Vr>) − <Vr>C</Vr></Formula>
-          <Formula>EV(Bet) = <Vr>f</Vr>·<Vr>P</Vr> + (1 − <Vr>f</Vr>)·[<Vr>E</Vr><sub>called</sub>·(<Vr>P</Vr> + 2<Vr>B</Vr>) − <Vr>B</Vr>]</Formula>
-          <Formula>MDF = <Frac n={<Vr>P0</Vr>} d={<><Vr>P0</Vr> + <Vr>B</Vr></>} /></Formula>
-          <p className="text-[12px] hl-muted">P0 = pot before the bet, B = the bet, P = P0 + B, C = the amount to call, f = how often the opponent folds.</p>
+        <p><strong>Semi-bluff</strong>: betting a draw combines both: they may fold now, and if called you can still hit. It is usually better than a pure bluff.</p>
+        <p><strong>If neither reason applies, check.</strong> A medium hand that beats bluffs but loses to anything that calls should usually check: betting folds out the hands you beat and gets called by the hands that beat you.</p>
+        <p><strong>Sizing</strong>: bet bigger with strong hands on boards full of draws (make draws pay the wrong price); smaller on dry boards and with thin value.</p>
+      </Block>
+
+      <Block id="g-preflop" title="Before the flop" icon={Grid3x3}>
+        <p>There are 169 distinct starting hands. This chart groups them into five tiers by how they fare all-in against a random hand. Brighter means stronger.</p>
+        <HandGrid label="Starting-hand tiers"
+          shade={(cls) => ({ alpha: tierShade[startingHandTier(cls).key] })}
+          describe={(cls) => `${CLASS_NAMES[cls]}: ${startingHandTier(cls).label} (top ${fmtPct(CLASS_TOP[cls], 0)} of hands)`} />
+        <div className="flex flex-col gap-1.5">
+          {TIERS.map((t) => (
+            <div key={t.key} className="grid items-start gap-3 text-[13px]" style={{ gridTemplateColumns: '14px 6.5rem minmax(0,1fr)' }}>
+              <span className="mt-1 inline-block w-3.5 h-3.5 rounded-sm" style={{ background: `rgba(217,164,65,${tierShade[t.key]})`, border: '1px solid #34474f' }} />
+              <span className="font-semibold" style={{ color: 'var(--text)' }}>{t.label}</span>
+              <span className="hl-muted">top {Math.round(t.max * 100)}%. {t.note}</span>
+            </div>
+          ))}
         </div>
-      </div>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li><strong>Fewer players, more hands.</strong> Heads-up, even marginal hands are worth playing from the button. At four players, stick to playable and better.</li>
+          <li><strong>Position.</strong> Play more hands when you will act last after the flop, fewer when you act first.</li>
+          <li><strong>Raise, don’t limp.</strong> When nobody has raised, raising (2.5 to 3 big blinds) wins the blinds outright some of the time and gives you the lead.</li>
+          <li><strong>Respect re-raises.</strong> A re-raise from a tight player narrows them to the top few percent; marginal hands fold.</li>
+        </ul>
+      </Block>
+
+      <Block id="g-opponents" title="Reading the opponents in this app" icon={Bot}>
+        <p>Each opponent plays one fixed style. Learning the style is the cheapest edge in poker: it tells you how to read their bets.</p>
+        <div className="overflow-x-auto">
+          <table className="hl-table">
+            <thead><tr><th>Style</th><th>What they do</th><th>How to beat them</th></tr></thead>
+            <tbody>{ADJUSTMENTS.map(([k, what, how]) => <tr key={k}><td className="font-semibold whitespace-nowrap" style={{ color: 'var(--text)' }}>{ARCHETYPES[k].name}</td><td className="hl-muted">{what}</td><td className="hl-muted">{how}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </Block>
+
+      <Block id="g-ev" title="Expected value (EV): the scoreboard" icon={Sigma}>
+        <p><strong>EV is the average result of a decision</strong> if you could replay the exact spot many times. Cards are random, so a single result says little; the average says whether the decision was good. The pop-up ranks your options by EV and grades your move by how much average value you gave up.</p>
+        <Formula>EV(fold) = 0 <span className="hl-faint">(chips already in the pot are gone either way)</span></Formula>
+        <Formula>EV(call) = <Vr>E</Vr> × (<Vr>P</Vr> + <Vr>C</Vr>) − <Vr>C</Vr></Formula>
+        <Formula>EV(bet) = <Vr>f</Vr> × <Vr>P</Vr> + (1 − <Vr>f</Vr>) × [<Vr>E</Vr><sub>called</sub> × pot if called − your bet]</Formula>
+        <p><Vr>E</Vr> is your equity, <Vr>P</Vr> the pot including their bet, <Vr>C</Vr> your call, <Vr>f</Vr> how often they fold, and <Vr>E</Vr><sub>called</sub> your equity against only the hands that call.</p>
+        <Callout title="Same example as at the top">
+          Pot 100, they bet 50, you call 50 with 33%: EV = 0.33 × 200 − 50 = <strong>+16 chips</strong> per decision. With 20%: 0.20 × 200 − 50 = −10, a losing call. EV(call) is positive exactly when your equity beats the price, so the pot-odds comparison and EV always agree.
+        </Callout>
+        <p><strong>You don’t need to compute EV at the table.</strong> If you compare your chance with the price, and bet for a clear reason, you are already making the EV decision. In the app, EV counts the chips from that decision to showdown only, so it ignores later bets: position and implied odds are not priced in.</p>
+      </Block>
+
+      <Block id="g-glossary" title="Glossary" icon={BookOpen}>
+        <dl className="flex flex-col">
+          {GLOSSARY.map(([term, level, def]) => (
+            <div key={term} className="grid gap-x-4 gap-y-1 py-2.5 border-t hl-bl sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+              <dt className="flex flex-wrap items-center gap-2"><span className="font-semibold" style={{ color: 'var(--text)' }}>{term}</span><Tag level={level} /></dt>
+              <dd className="text-[14px] hl-muted">{def}</dd>
+            </div>
+          ))}
+        </dl>
+      </Block>
+    </Page>
+  );
+}
+
+/* ---------- Rules ---------- */
+
+const RULES_SECTIONS = [
+  { id: 'r-goal', label: 'How you win' },
+  { id: 'r-seats', label: 'Button and blinds' },
+  { id: 'r-flow', label: 'How a hand unfolds' },
+  { id: 'r-actions', label: 'Your options' },
+  { id: 'r-sizes', label: 'How much you can bet' },
+  { id: 'r-rankings', label: 'Hand rankings' },
+  { id: 'r-compare', label: 'Comparing hands' },
+  { id: 'r-examples', label: 'Showdown examples' },
+  { id: 'r-special', label: 'Special situations' },
+];
+
+const RANKING_EXAMPLES = [
+  ['Straight Flush', 'Ah Kh Qh Jh Th', 40, 41584, 'Five in a row, all one suit. Ace-high is the Royal Flush.'],
+  ['Four of a Kind', 'Qc Qd Qh Qs 7d', 624, 224848, 'Four cards of one rank, plus the best other card.'],
+  ['Full House', 'Kd Ks Kc 7h 7s', 3744, 3473184, 'Three of a kind plus a pair.'],
+  ['Flush', 'Ad Jd 9d 6d 3d', 5108, 4047644, 'Five cards of one suit, in any order.'],
+  ['Straight', '5c 4d 3s 2h Ac', 10200, 6180020, 'Five ranks in a row, mixed suits. The Ace can be high (10-J-Q-K-A) or low (A-2-3-4-5).'],
+  ['Three of a Kind', '7s 7h 7d Kc 2s', 54912, 6461620, 'Three cards of one rank. Called a set with a pocket pair, trips with one card plus a board pair.'],
+  ['Two Pair', 'As Ad Tc Th Ks', 123552, 31433400, 'Two different pairs plus a fifth card.'],
+  ['One Pair', 'Jc Jd As Kh 8c', 1098240, 58627800, 'Two cards of one rank plus three others.'],
+  ['High Card', 'Ah Kd 9s 7c 4h', 1302540, 23294460, 'None of the above: your five highest cards.'],
+];
+
+const TIEBREAKS = [
+  ['Straight Flush', 'The top card. (A-2-3-4-5 suited is the lowest.)'],
+  ['Four of a Kind', 'The rank of the four, then the fifth card.'],
+  ['Full House', 'The three of a kind first, then the pair.'],
+  ['Flush', 'Highest card, then the second, third, fourth and fifth.'],
+  ['Straight', 'The top card only. A-2-3-4-5 counts as Five-high, the lowest.'],
+  ['Three of a Kind', 'The three of a kind, then the two other cards.'],
+  ['Two Pair', 'The higher pair, then the lower pair, then the fifth card.'],
+  ['One Pair', 'The pair, then the three other cards, highest first.'],
+  ['High Card', 'All five cards, from the highest down.'],
+];
+
+function ShowdownExample({ ex, fourColor }) {
+  const board = parseCards(ex.board), a = parseCards(ex.a), b = parseCards(ex.b);
+  const ha = bestFive([...a, ...board], 2), hb = bestFive([...b, ...board], 2);
+  const cmp = compareHands(ha.score, hb.score);
+  const Row = ({ who, hole, h, win }) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-16 text-[13px] font-semibold" style={{ color: 'var(--text)' }}>{who}</span>
+      <Cards cards={hole} fourColor={fourColor} />
+      <span className="text-[11px] hl-faint">best five</span>
+      <Cards cards={h.five} fourColor={fourColor} state={win ? 'hl' : null} />
+      <span className={`text-[13px] ${win ? 'font-semibold' : 'hl-muted'}`} style={win ? { color: 'var(--text)' } : undefined}>{h.desc}{win && cmp.winner !== 0 ? ' · wins' : ''}</span>
     </div>
+  );
+  return (
+    <div className="hl-sub p-3 sm:p-4 flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-semibold text-[15px]" style={{ color: 'var(--text)' }}>{ex.title}</span>
+        <span className="flex items-center gap-1.5"><span className="text-[11px] hl-faint">board</span><Cards cards={board} fourColor={fourColor} /></span>
+      </div>
+      <Row who="Player 1" hole={a} h={ha} win={cmp.winner >= 0} />
+      <Row who="Player 2" hole={b} h={hb} win={cmp.winner <= 0} />
+      <p className="text-[13px]" style={{ color: 'var(--text)' }}>{cmp.winner === 0 ? 'Split pot. ' : `Player ${cmp.winner > 0 ? 1 : 2} wins. `}<span className="hl-muted">{cmp.reason}</span></p>
+      <p className="text-[13px] hl-muted">{ex.note}</p>
+    </div>
+  );
+}
+
+function RulesView({ settings }) {
+  const sidePlayers = [
+    { id: 0, folded: false, totalBet: 100 }, { id: 1, folded: false, totalBet: 300 }, { id: 2, folded: false, totalBet: 300 },
+  ];
+  const sidePots = buildPots(sidePlayers);
+  return (
+    <Page title="Rules of No-Limit Texas Hold'em" sections={RULES_SECTIONS}
+      intro="Everything the game in this app follows, from the blinds to the trickiest showdowns. Rules are explained the way you would explain them at a kitchen table, with examples worked out by the same code that runs the game.">
+      <Block id="r-goal" title="How you win" icon={Trophy}>
+        <p>You win the chips in the middle (the <strong>pot</strong>) in one of two ways:</p>
+        <ul className="list-disc pl-5 flex flex-col gap-1">
+          <li><strong>Everyone else folds.</strong> If you bet and nobody calls, you take the pot without showing your cards. This is why bluffing works.</li>
+          <li><strong>The best hand at the showdown.</strong> If two or more players are still in after the last betting round, they show their cards and the best five-card hand wins.</li>
+        </ul>
+        <p>Each player has two private cards (<strong>hole cards</strong>). Five shared cards (the <strong>board</strong>) are dealt face up in the middle. Your hand is the best five cards you can make from those seven.</p>
+      </Block>
+
+      <Block id="r-seats" title="The button, the blinds and the order of play" icon={Users}>
+        <p>The <strong>dealer button</strong> (the D disc) marks who is the dealer for this hand. It moves one seat to the left after every hand, so everyone takes turns in every seat.</p>
+        <p>The two players to the left of the button post forced bets before any cards are dealt: the <strong>small blind</strong> (5 here) and the <strong>big blind</strong> (10). They give everyone something to play for. Chip amounts are often described in big blinds (BB): a 1,000-chip stack is 100 BB.</p>
+        <p>Play always moves clockwise (to the left). With four players the seats are named, in order: button (BTN), small blind (SB), big blind (BB), and under the gun (UTG, first to act before the flop).</p>
+        <Callout title="Heads-up (two players) is different">The button posts the small blind and acts first before the flop, then acts last on the flop, turn and river. The other player posts the big blind.</Callout>
+        <p>Before the flop, the first player to act is the one left of the big blind. On every later street the first player still in to the left of the button acts first, so <strong>the button acts last</strong>, the best position.</p>
+      </Block>
+
+      <Block id="r-flow" title="How a hand unfolds" icon={Play}>
+        <ol className="flex flex-col gap-3">
+          {[
+            ['Blinds and cards', 'The blinds are posted and everyone gets two hole cards, face down.'],
+            ['Pre-flop betting', 'Starting left of the big blind, each player folds, calls the big blind or raises. The big blind acts last and may check if nobody raised.'],
+            ['The flop', 'Three board cards are dealt face up, then a betting round starting left of the button.'],
+            ['The turn', 'A fourth board card, then a betting round.'],
+            ['The river', 'The fifth and last board card, then the final betting round.'],
+            ['Showdown', 'Remaining players show their cards; the best five-card hand wins the pot.'],
+          ].map(([t, d], i) => <li key={t} className="grid gap-x-3" style={{ gridTemplateColumns: '26px minmax(0,1fr)' }}><span className="hl-step">{i + 1}</span><div><strong className="leading-[26px]">{t}</strong><p>{d}</p></div></li>)}
+        </ol>
+        <p>A betting round ends when every player still in has acted at least once and has put in the same amount (or is all-in). If everyone checks, the round ends with no bets and the next card comes. The hand ends early whenever only one player is left.</p>
+      </Block>
+
+      <Block id="r-actions" title="Your options when it is your turn" icon={HelpCircle}>
+        <div className="overflow-x-auto">
+          <table className="hl-table">
+            <thead><tr><th>Action</th><th>When you can</th><th>What it does</th></tr></thead>
+            <tbody>
+              {[
+                ['Check', 'Nobody has bet more than you this round', 'Pass without adding chips. You stay in.'],
+                ['Bet', 'Nobody has bet yet this round', 'Put chips in; others must match, raise or fold.'],
+                ['Call', 'Someone has bet more than you', 'Match the bet to stay in.'],
+                ['Raise', 'Someone has bet', 'Increase the bet; everyone else must respond again.'],
+                ['Fold', 'Facing a bet', 'Give up. You lose what you already put in, but nothing more.'],
+                ['All-in', 'Any time you can bet, raise or call', 'Put in all your chips. Nobody can force you out after that.'],
+              ].map(([a, w, d]) => <tr key={a}><td className="font-semibold" style={{ color: 'var(--text)' }}>{a}</td><td className="hl-muted">{w}</td><td className="hl-muted">{d}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        <p>You never have to fold when you can check: checking is free. The app only offers the actions that are legal at that moment.</p>
+      </Block>
+
+      <Block id="r-sizes" title="How much you can bet" icon={Coins}>
+        <p>In <strong>no-limit</strong> you can bet any amount from the minimum up to all your chips.</p>
+        <ul className="list-disc pl-5 flex flex-col gap-1.5">
+          <li><strong>Minimum bet:</strong> one big blind (10).</li>
+          <li><strong>Minimum raise:</strong> you must raise by at least as much as the previous bet or raise on this street. Example: blinds 5/10. A raises to 30 (a raise of 20). B must raise to at least 50 (30 + 20). If B raises to 100 (a raise of 70), the next raise must be to at least 170.</li>
+          <li><strong>Maximum:</strong> everything in front of you (all-in). You can never win more from a player than you put in yourself.</li>
+          <li><strong>A short all-in does not reopen the betting.</strong> If someone goes all-in for less than a full raise, players who already acted can only call or fold, not re-raise.</li>
+          <li><strong>The big blind’s option:</strong> if everyone just calls the big blind, the big blind may still raise.</li>
+        </ul>
+        <p>Sizes are usually described as a fraction of the pot: a half-pot bet into 100 is 50. A half-pot raise first calls, then adds half of the pot after the call.</p>
+      </Block>
+
+      <Block id="r-rankings" title="Hand rankings" icon={ListChecks}>
+        <p>Best first. Any hand in a higher row beats any hand in a lower row. The counts show how rare each one is: out of all 2,598,960 possible five-card hands, and how often it is the best hand you can make from seven cards.</p>
+        <div className="overflow-x-auto">
+          <table className="hl-table hl-num">
+            <thead><tr><th>Hand</th><th>Example</th><th className="text-right">5-card hands</th><th className="text-right">Best of 7</th></tr></thead>
+            <tbody>
+              {RANKING_EXAMPLES.map(([name, ex, c5, c7, note]) => {
+                const cards = parseCards(ex);
+                return (
+                  <tr key={name}>
+                    <td><div className="font-semibold" style={{ color: 'var(--text)' }}>{name}</div><div className="text-[12px] hl-muted max-w-[240px]">{note}</div></td>
+                    <td><Cards cards={cards} fourColor={settings.fourColor} /><div className="text-[11px] hl-faint mt-1 max-w-[220px]">{describeScore(score(cards))}</div></td>
+                    <td className="text-right hl-mono whitespace-nowrap">{fmtInt(c5)}</td>
+                    <td className="text-right hl-mono whitespace-nowrap">{fmtPct(c7 / 133784560, 2)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <p>Suits have no rank: a heart flush is no better than a club flush of the same cards.</p>
+      </Block>
+
+      <Block id="r-compare" title="Comparing hands at the showdown" icon={Scale}>
+        <ol className="flex flex-col gap-3">
+          {[
+            ['Build each best five', 'Each player makes the best five-card hand from their two cards plus the five on the board. You can use both of your cards, one, or none. Only five cards ever count; the other two are ignored.'],
+            ['Compare the hand types', 'A higher type always wins: any flush beats any straight, any two pair beats any one pair. Nothing else matters once the types differ.'],
+            ['Same type: compare inside it', 'Use the order in the table below: first the most important part (for two pair, the higher pair), then the next, then the leftover cards (kickers).'],
+            ['Still equal: split', 'If both best fives have the same ranks, the pot is split equally. Suits never break a tie.'],
+          ].map(([t, d], i) => <li key={t} className="grid gap-x-3" style={{ gridTemplateColumns: '26px minmax(0,1fr)' }}><span className="hl-step">{i + 1}</span><div><strong className="leading-[26px]">{t}</strong><p>{d}</p></div></li>)}
+        </ol>
+        <div className="overflow-x-auto">
+          <table className="hl-table">
+            <thead><tr><th>When both have</th><th>Compare, in this order</th></tr></thead>
+            <tbody>{TIEBREAKS.map(([a, b]) => <tr key={a}><td className="font-semibold whitespace-nowrap" style={{ color: 'var(--text)' }}>{a}</td><td className="hl-muted">{b}</td></tr>)}</tbody>
+          </table>
+        </div>
+        <Callout title="Kickers">A <strong>kicker</strong> is a card in your best five that is not part of your pair, trips, two pair or quads. It only counts if it is among the best five. If the board’s cards are higher than your kicker, your kicker does not play.</Callout>
+      </Block>
+
+      <Block id="r-examples" title="Showdown examples" icon={Eye}>
+        <p>Each winner below is decided live by the app’s hand evaluator, so these are exactly the rules the game uses. The highlighted cards are the winning five.</p>
+        <div className="flex flex-col gap-3">{SHOWDOWN_EXAMPLES.map((ex) => <ShowdownExample key={ex.title} ex={ex} fourColor={settings.fourColor} />)}</div>
+      </Block>
+
+      <Block id="r-special" title="Special situations" icon={AlertTriangle}>
+        <h3>All-in for less, and side pots</h3>
+        <p>You can always call with all your chips, even if the bet is bigger than your stack. You can then only win, from each opponent, as much as you put in. The extra chips form a <strong>side pot</strong> that only the players who covered it can win.</p>
+        <Callout title="Worked example">
+          Player A goes all-in for 100. B and C each put in 300. The pots are built level by level:
+          <ul className="list-disc pl-5 mt-1">
+            <li><strong>Main pot {fmtInt(sidePots[0].amount)}</strong> (100 from each of the three): A, B and C can win it.</li>
+            <li><strong>Side pot {fmtInt(sidePots[1].amount)}</strong> (the extra 200 from B and C): only B and C can win it.</li>
+          </ul>
+          If A has the best hand, A wins the main pot, and the better of B and C wins the side pot.
+        </Callout>
+        <h3>Uncalled bets come back</h3>
+        <p>If you bet 300 and your only opponent calls all-in for 120, the 180 nobody could match is returned to you before the showdown. When everyone folds to a bet, the bet is simply returned with the pot.</p>
+        <h3>Everyone folds: no showdown</h3>
+        <p>The last player left wins without showing their cards. Nobody ever has to show a hand that did not reach the showdown.</p>
+        <h3>Split pots and odd chips</h3>
+        <p>Tied hands split the pot equally. If the chips cannot be split evenly, the leftover chip goes to the tied player sitting closest to the left of the button.</p>
+        <h3>The board plays</h3>
+        <p>Sometimes the five board cards are the best hand available to everyone, such as a straight on the board that nobody can improve. Then every player still in splits the pot, whatever their own cards.</p>
+        <h3>The Ace is high or low, but never in the middle</h3>
+        <p>A-2-3-4-5 (the wheel) is a straight, and 10-J-Q-K-A (Broadway) is a straight, but Q-K-A-2-3 is not.</p>
+        <h3>Counterfeiting</h3>
+        <p>Your hand can get worse relative to others when the board pairs. With 7-7 on K-K-Q-Q, your best five is K-K-Q-Q-7: the board’s two pairs are higher than yours, so your Sevens are only a kicker, and any player with a card higher than a Seven beats you.</p>
+        <h3>Short blinds</h3>
+        <p>A player who cannot cover a blind posts what they have and is all-in. The others still need to call the full big blind to play.</p>
+        <h3>Who shows first</h3>
+        <p>In a casino the last player to bet or raise on the river shows first; if everyone checked, the first player left of the button shows first. Others may then give up without showing (muck). In this app every hand that reaches the showdown is shown automatically, so you can learn from them.</p>
+        <h3>Running out of chips</h3>
+        <p>In this app a player who loses all their chips is given a fresh 1,000 for the next hand, so practice never stops. Your session result counts rebuys.</p>
+      </Block>
+    </Page>
   );
 }
 
 /* ---------- App ---------- */
 
 export default function HoldemLab() {
-  const [settings, setSettings] = usePersistentState('holdem-lab:settings', DEFAULT_SETTINGS);
-  const [reviews, setReviews] = usePersistentState('holdem-lab:reviews', []);
+  const [settings, setSettings] = usePersistentState('holdem-lab:settings:v2', DEFAULT_SETTINGS);
+  const [reviews, setReviews] = usePersistentState('holdem-lab:moves:v2', []);
   const [view, setView] = useState('play');
-  const [hint, setHint] = useState(null);
-  const onHint = useCallback((topic) => setHint(topic), []);
+  const go = useCallback((v) => { setView(v); window.scrollTo({ top: 0 }); }, []);
   const views = [
     { key: 'play', label: 'Play', icon: Play },
+    { key: 'guide', label: 'Guide', icon: Brain },
+    { key: 'rules', label: 'Rules', icon: BookOpen },
     { key: 'drill', label: 'Hand drill', icon: Crosshair },
-    { key: 'learn', label: 'Rules & rankings', icon: BookOpen },
   ];
   return (
     <div className="hl-root">
       <style>{CSS}</style>
-      <div className="mx-auto w-full max-w-[1360px] flex flex-col gap-4">
+      <div className="mx-auto w-full max-w-[1100px] flex flex-col gap-4">
         <header className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-3">
             <div className="flex items-center justify-center w-10 h-10 rounded-xl" style={{ background: 'radial-gradient(circle at 35% 30%,#2b7d59,#13402f)', boxShadow: '0 0 0 2px #5a3a22' }}>
@@ -3514,21 +3852,22 @@ export default function HoldemLab() {
             </div>
             <div>
               <h1 className="hl-display text-[22px] sm:text-[26px] font-extrabold leading-none">Hold&apos;em Lab</h1>
-              <p className="text-[12px] hl-muted">No-Limit Texas Hold&apos;em from first principles: play, read hands, and see the exact maths behind every decision.</p>
+              <p className="text-[12px] hl-muted">Play, then check your thinking after every move.</p>
             </div>
           </div>
           <nav className="hl-seg" aria-label="Sections">
-            {views.map((v) => <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => setView(v.key)}><v.icon size={14} />{v.label}</button>)}
+            {views.map((v) => <button key={v.key} type="button" aria-pressed={view === v.key} onClick={() => go(v.key)}><v.icon size={14} />{v.label}</button>)}
           </nav>
         </header>
         <div hidden={view !== 'play'}>
-          <PlayView settings={settings} setSettings={setSettings} reviews={reviews} setReviews={setReviews} onHint={onHint} hint={hint} setHint={setHint} />
+          <PlayView settings={settings} setSettings={setSettings} reviews={reviews} setReviews={setReviews} onGoGuide={() => go('guide')} active={view === 'play'} />
         </div>
-        {view === 'drill' && <DrillView settings={settings} setSettings={setSettings} />}
-        {view === 'learn' && <LearnView settings={settings} />}
+        {view === 'guide' && <GuideView settings={settings} />}
+        {view === 'rules' && <RulesView settings={settings} />}
+        {view === 'drill' && <DrillView settings={settings} setSettings={setSettings} active />}
         <footer className="text-[11px] hl-faint flex flex-wrap gap-x-4 gap-y-1 pt-2">
-          <span className="flex items-center gap-1"><HelpCircle size={12} />Keys: F fold · C check/call · R bet/raise · A all-in · N next hand</span>
-          <span>Blinds 5/10, stacks 1,000 (100 BB). Busted players rebuy automatically.</span>
+          <span className="flex items-center gap-1"><HelpCircle size={12} />Keys: F fold · C check/call · R bet/raise · A all-in · N next hand · Enter continue</span>
+          <span>Blinds 5/10, stacks 1,000 (100 BB).</span>
         </footer>
       </div>
     </div>

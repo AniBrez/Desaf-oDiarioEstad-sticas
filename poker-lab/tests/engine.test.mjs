@@ -7,6 +7,7 @@ import {
   multiwayEquity, runSync, mulberry32, newGame, startHand, applyAction, applyActionModeled, legalActions,
   runoutStep, buildPots, aiDecide, buildSnapshot, analyzeDecision, evOfChoice, rangeStats,
   COMBO_ID, NUM_COMBOS, CLASS_NAMES, PREFLOP_EQ, CLASS_TOP, dealDrill, sizingOptions, nCr, cardCode,
+  compareHands, SHOWDOWN_EXAMPLES, mentalMath, keyLessons, headsUpPreflopEquity, PREFLOP_MATCHUPS, startingHandTier, gradeLabel,
 } from '../PokerLab.jsx';
 
 const S = (str) => score(parseCards(str));
@@ -473,4 +474,76 @@ test('hand drill deals: tricky mode hits its targets', () => {
     n++;
   }
   assert.equal(n, 60);
+});
+
+/* ---------------- plain-language analysis ---------------- */
+
+test('compareHands names the deciding factor', () => {
+  const c = (a, b) => compareHands(S(a), S(b));
+  assert.match(c('Ah Ad Tc Th Ks', 'Ac As Tc Td Qh').reason, /kicker\) decides: King beats Queen/);
+  assert.equal(c('Ah Ad Tc Th Ks', 'Ac As Tc Td Qh').winner, 1);
+  assert.match(c('7s 7h 7d 2c 3d', 'Ah Ad Kc Kh 9s').reason, /Three of a Kind beats Two Pair/);
+  assert.match(c('2c 3d 4s 5h 6c', 'Ah 2c 3d 4s 5h').reason, /Six-high beats Five-high \(A-2-3-4-5, the wheel/);
+  assert.match(c('Kd Ks Kc 7h 7s', 'Kd Ks Kc 9h 9s').reason, /Kings full, so the pair decides: Nines beat Sevens/);
+  assert.equal(c('Kd Ks Kc 7h 7s', 'Kd Ks Kc 9h 9s').winner, -1);
+  assert.match(c('Ah Jh 9h 6h 3h', 'Ad Jd 9d 5d 4d').reason, /fourth card decides: Six beats Five/);
+  assert.match(c('Jc Jd As Kh 8c', 'Jh Js Ad Kc 7h').reason, /third kicker is Eight against Seven/);
+  assert.equal(c('Ah Kh Qs Js Ts', 'Ad Kc Qh Jd Tc').winner, 0);
+});
+
+test('every showdown example on the rules page has the stated winner', () => {
+  for (const ex of SHOWDOWN_EXAMPLES) {
+    const board = parseCards(ex.board);
+    const all = [...parseCards(ex.a), ...parseCards(ex.b), ...board];
+    assert.equal(new Set(all).size, 9, `duplicate card in "${ex.title}"`);
+    const a = score([...parseCards(ex.a), ...board]);
+    const b = score([...parseCards(ex.b), ...board]);
+    assert.equal(compareHands(a, b).winner, ex.expect, ex.title);
+  }
+});
+
+test('mental maths: price, bet-size shortcut, outs and the Rule of 2 and 4', () => {
+  let g = newGame({ numPlayers: 2, archetypes: ['tag'] }, mulberry32(31));
+  g = rig(g, ['Ah 7h', 'Kc Kd'], 'Kh 9h 2c 3s 9d');
+  while (g.street === 'preflop') g = applyAction(g, g.toAct, legalActions(g, g.toAct).canCheck ? { type: 'check' } : { type: 'call' });
+  if (g.toAct === 0) g = applyAction(g, 0, { type: 'check' });
+  g = applyActionModeled(g, 1, { type: 'bet', to: 10 }); // half the 20-chip pot
+  const an = runSync(analyzeDecision(buildSnapshot(g, 0), mulberry32(3)));
+  const mm = mentalMath(an);
+  assert.equal(mm.price.C, 10);
+  assert.equal(mm.price.potAfter, 40);
+  assert.equal(mm.price.needed, 0.25);
+  assert.equal(mm.price.betWord, 'half-pot');
+  assert.equal(mm.price.shortcut, 0.25);
+  // nut flush draw (9) + the three remaining Aces for top pair = 12 outs
+  assert.equal(mm.outs.N, 12);
+  assert.deepEqual(mm.outs.draws.map((d) => [d.name, d.n]), [['Nut flush draw', 9], ['Overcard', 3]]);
+  assert.ok(Math.abs(mm.outs.next.rule - 0.24) < 1e-12);
+  assert.ok(Math.abs(mm.outs.next.exact - 12 / 47) < 1e-12);
+  assert.ok(Math.abs(mm.outs.river.rule - 0.48) < 1e-12);
+  assert.ok(Math.abs(mm.outs.river.exact - (1 - nCr(35, 2) / nCr(47, 2))) < 1e-12);
+  assert.equal(mm.verdict.profitable, an.range.E > 0.25);
+  assert.equal(mm.read.name, 'Ava');
+  const lessons = keyLessons(an, { type: 'fold' });
+  assert.ok(lessons.length >= 1 && lessons.length <= 3);
+  assert.ok(lessons.every((l) => typeof l === 'string' && l.length > 20));
+});
+
+test('pre-flop matchups shown in the guide match reference equities', () => {
+  const ref = { 'Ah As|Kc Kd': 0.82, 'Ah Kd|Qs Qc': 0.43, '2h 2d|Ac Kd': 0.52, 'Ah Kd|As Qc': 0.74, '9h 9d|As 8c': 0.70 };
+  for (const [a, b] of PREFLOP_MATCHUPS) {
+    const e = headsUpPreflopEquity(a, b, 40000, 7).E;
+    assert.ok(e > 0 && e < 1);
+    const r = ref[`${a}|${b}`];
+    if (r != null) assert.ok(Math.abs(e - r) < 0.015, `${a} vs ${b}: ${e}`);
+  }
+});
+
+test('starting-hand tiers and grade labels', () => {
+  assert.equal(startingHandTier(CLASS_NAMES.indexOf('AA')).key, 'premium');
+  assert.equal(startingHandTier(CLASS_NAMES.indexOf('72o')).key, 'weak');
+  assert.equal(gradeLabel(0.1).label, 'Best move');
+  assert.equal(gradeLabel(1).label, 'Slightly worse');
+  assert.equal(gradeLabel(3).label, 'Mistake');
+  assert.equal(gradeLabel(9).label, 'Big mistake');
 });
