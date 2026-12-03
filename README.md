@@ -14,7 +14,7 @@ It is a static web app. Your data stays in your browser; there is no server and 
 
 *(Screenshots show the built-in demo players.)*
 
-> This repository also holds [`money-tracker/`](money-tracker/), a separate Android app for tracking personal spending. It has its own README.
+> The Android spending tracker that used to be in `money-tracker/` has moved to a repository of its own.
 
 ## What it does
 
