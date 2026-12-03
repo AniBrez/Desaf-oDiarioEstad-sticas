@@ -1,0 +1,131 @@
+name: Money tracker release
+
+# Publishes a new version of the Android app in money-tracker/ as a GitHub release. The app on
+# your phone finds it (Settings > App updates, or by itself once a day) and installs it.
+#
+# Start it either way:
+#   - Actions tab > Money tracker release > Run workflow, and type the version, such as 1.2.0.
+#     (GitHub lists this button once the file is on the repository's default branch.)
+#   - or push a tag from any branch:
+#       git tag money-tracker-v1.2.0 && git push origin money-tracker-v1.2.0
+#
+# Before a release: add a "## 1.2.0" section to money-tracker/CHANGELOG.md (it becomes the
+# release notes the app shows as "What's new"), and use a version higher than the last one.
+#
+# It needs the signing key in the repository secrets (Settings > Secrets and variables > Actions:
+# WMEG_KEYSTORE_BASE64, WMEG_STORE_PASSWORD, WMEG_KEY_ALIAS, WMEG_KEY_PASSWORD). Android only
+# installs an update signed with the same key as the app on the phone, so without them this stops.
+on:
+  push:
+    tags: ['money-tracker-v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, such as 1.2.0 (higher than the last one)'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: money-tracker-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: money-tracker
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the tags, to check the version is new
+
+      - name: Version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = "push" ]; then VERSION="${REF_NAME#money-tracker-v}"; else VERSION="${INPUT_VERSION#v}"; fi
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]{1,2}\.[0-9]{1,2}\.[0-9]{1,2}$'; then
+            echo "::error::The version must look like 1.2.0 (each part 0-99), not '$VERSION'."; exit 1
+          fi
+          TAG="money-tracker-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$VERSION is already released. Use a higher version."; exit 1
+          fi
+          LAST=$(git tag -l 'money-tracker-v*' | sed 's/^money-tracker-v//' | grep -Ex '[0-9]+\.[0-9]+\.[0-9]+' | grep -vxF "$VERSION" | sort -V | tail -n1 || true)
+          if [ -n "$LAST" ] && [ "$(printf '%s\n%s\n' "$LAST" "$VERSION" | sort -V | tail -n1)" != "$VERSION" ]; then
+            echo "::error::$VERSION is not higher than the last release, $LAST: phones would not install it."; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WMEG_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.WMEG_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.WMEG_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.WMEG_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Add the signing key to the repository secrets first (see the top of this file): an update signed with any other key won't install over the app on your phone."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "WMEG_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test and build
+        env:
+          WMEG_STORE_PASSWORD: ${{ secrets.WMEG_STORE_PASSWORD }}
+          WMEG_KEY_ALIAS: ${{ secrets.WMEG_KEY_ALIAS }}
+          WMEG_KEY_PASSWORD: ${{ secrets.WMEG_KEY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./gradlew testDebugUnitTest assembleRelease -PappVersion="$VERSION" --no-daemon
+
+      - name: Release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # The CHANGELOG.md section whose heading starts with "## <version>".
+          awk -v v="$VERSION" '
+            /^## / {
+              if (found) exit
+              h = "## " v
+              if (index($0, h) == 1 && substr($0, length(h) + 1, 1) !~ /[0-9.]/) { found = 1; next }
+            }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "::warning::No '## $VERSION' section in money-tracker/CHANGELOG.md; the release has no notes."
+            echo "Version $VERSION of Where My Euros Go." > "$RUNNER_TEMP/notes.md"
+          fi
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Publish
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          APK="$RUNNER_TEMP/where-my-euros-go-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          # The certificate the phone will compare with the installed app's.
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -i 'SHA-256' || true
+          gh release create "$TAG" "$APK" \
+            --title "Where My Euros Go $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --target "$GITHUB_SHA"

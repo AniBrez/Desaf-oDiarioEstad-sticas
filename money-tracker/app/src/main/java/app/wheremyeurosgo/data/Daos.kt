@@ -116,3 +116,24 @@ interface CaptureLogDao {
     @Query("DELETE FROM captured_notifications")
     suspend fun deleteAll()
 }
+
+@Dao
+interface BudgetDao {
+    @Query("SELECT * FROM budgets")
+    fun observeAll(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budgets")
+    suspend fun all(): List<BudgetEntity>
+
+    @Query("SELECT * FROM budgets WHERE categoryId = :categoryId")
+    suspend fun forCategory(categoryId: Long): BudgetEntity?
+
+    @Upsert
+    suspend fun upsert(b: BudgetEntity)
+
+    @Query("DELETE FROM budgets WHERE categoryId = :categoryId")
+    suspend fun delete(categoryId: Long)
+
+    @Query("DELETE FROM budgets")
+    suspend fun deleteAll()
+}

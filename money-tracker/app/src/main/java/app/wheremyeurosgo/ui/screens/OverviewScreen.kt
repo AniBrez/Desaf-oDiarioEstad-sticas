@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,9 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wheremyeurosgo.data.CategoryEntity
 import app.wheremyeurosgo.data.TransactionEntity
+import app.wheremyeurosgo.domain.BudgetState
+import app.wheremyeurosgo.domain.Budgets
 import app.wheremyeurosgo.domain.Group
 import app.wheremyeurosgo.domain.Money
 import app.wheremyeurosgo.ui.AppCard
+import app.wheremyeurosgo.ui.BudgetRow
 import app.wheremyeurosgo.ui.Dot
 import app.wheremyeurosgo.ui.GroupShare
 import app.wheremyeurosgo.ui.MonthSwitcher
@@ -58,6 +62,8 @@ import app.wheremyeurosgo.ui.TransactionRow
 import app.wheremyeurosgo.ui.charts.MonthlyBarChart
 import app.wheremyeurosgo.ui.charts.SpendingDonut
 import app.wheremyeurosgo.ui.theme.LocalChartColors
+import app.wheremyeurosgo.update.AppRelease
+import app.wheremyeurosgo.update.UpdateState
 import java.time.YearMonth
 import kotlin.math.roundToInt
 
@@ -73,6 +79,11 @@ fun OverviewScreen(
     onAddCash: () -> Unit,
     onSetup: () -> Unit,
     contentPadding: PaddingValues,
+    weekBudgets: List<BudgetRow> = emptyList(),
+    onBudgets: () -> Unit = {},
+    update: UpdateState = UpdateState.Idle,
+    onUpdate: (AppRelease) -> Unit = {},
+    onUpdateDetails: () -> Unit = {},
 ) {
     var highlighted by rememberSaveable(state.month) { mutableStateOf<Group?>(null) }
     LazyColumn(
@@ -89,7 +100,9 @@ fun OverviewScreen(
                 MonthSwitcher(state.month, onShiftMonth, canGoForward = state.month < YearMonth.from(state.today), modifier = Modifier.padding(top = 2.dp))
             }
         }
+        if (update.release != null) item { UpdateBanner(update, onUpdate, onUpdateDetails) }
         item { HeroCard(state) }
+        if (state.isCurrentMonth && weekBudgets.isNotEmpty()) item { WeekBudgetsCard(weekBudgets, onBudgets) }
         if (state.reviewCount > 0) item { ReviewBanner(state.reviewCount, onReview) }
         if (!state.hasData) item { WelcomeCard(onSetup, onAddCash) }
         item {
@@ -174,6 +187,43 @@ private fun HeroCard(state: OverviewState) {
                     Spacer(Modifier.width(6.dp))
                     Text(c.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
+            }
+        }
+    }
+}
+
+/** What's left this week of each weekly budget; the whole story is a tap away. */
+@Composable
+private fun WeekBudgetsCard(rows: List<BudgetRow>, onOpen: () -> Unit) {
+    val chart = LocalChartColors.current
+    AppCard(Modifier.clickable(onClick = onOpen)) {
+        val s = rows.first().status
+        SectionTitle(if (s.nextPart != null) "Until the end of ${Budgets.monthName(s.month)} you can spend" else "This week you can spend") {
+            TextButton(onClick = onOpen) { Text("Budgets") }
+        }
+        rows.forEach { row ->
+            val st = row.status
+            val over = st.state != BudgetState.ON_TRACK
+            val overMonth = st.state == BudgetState.OVER
+            val left = if (overMonth) st.leftThisMonthCents else st.thisWeek.leftCents
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(chart.of(row.category.group))
+                Spacer(Modifier.width(10.dp))
+                Text(row.category.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                if (over) {
+                    Icon(Icons.Rounded.Warning, contentDescription = null, tint = chart.bad, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                }
+                Text(
+                    when {
+                        overMonth -> "${Money.format(-left)} over the month"
+                        left < 0 -> "${Money.format(-left)} over"
+                        else -> Money.format(left)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (over) chart.bad else MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
     }

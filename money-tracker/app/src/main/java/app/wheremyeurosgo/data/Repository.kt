@@ -3,6 +3,9 @@ package app.wheremyeurosgo.data
 import androidx.room.withTransaction
 import app.wheremyeurosgo.capture.NotificationParser
 import app.wheremyeurosgo.capture.NotificationSource
+import app.wheremyeurosgo.domain.BudgetPlan
+import app.wheremyeurosgo.domain.BudgetStatus
+import app.wheremyeurosgo.domain.Budgets
 import app.wheremyeurosgo.domain.CategoryRef
 import app.wheremyeurosgo.domain.Classifier
 import app.wheremyeurosgo.domain.DefaultCategories
@@ -11,13 +14,19 @@ import app.wheremyeurosgo.domain.Group
 import app.wheremyeurosgo.domain.Matching
 import app.wheremyeurosgo.domain.MerchantKey
 import app.wheremyeurosgo.domain.Rule
+import app.wheremyeurosgo.domain.Spend
 import app.wheremyeurosgo.domain.Suggestion
 import app.wheremyeurosgo.importer.BankLine
+import app.wheremyeurosgo.importer.FileImport
 import app.wheremyeurosgo.importer.HistoryCsv
 import app.wheremyeurosgo.importer.HistoryRow
+import app.wheremyeurosgo.importer.ImportException
+import app.wheremyeurosgo.importer.ImportedFile
+import app.wheremyeurosgo.importer.NamedFile
 import java.security.MessageDigest
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
@@ -34,6 +43,28 @@ data class ImportSummary(
     val to: LocalDate?,
 )
 
+/** What became of a payment notification, and the transaction it recorded or merged into. */
+data class CaptureResult(val outcome: CaptureOutcome, val transactionId: Long? = null)
+
+/** A transaction's category and how that category's budget stands now, for a note after a payment. */
+data class BudgetNote(val transaction: TransactionEntity, val category: CategoryEntity, val status: BudgetStatus)
+
+/** One file of an import: what it added, or why it couldn't be read. */
+data class FileResult(val name: String, val summary: ImportSummary?, val error: String?)
+
+/** An import of one or more files. */
+data class BatchSummary(val files: List<FileResult>) {
+    private val done get() = files.mapNotNull { it.summary }
+    val added: Int get() = done.sumOf { it.added }
+    val matched: Int get() = done.sumOf { it.matched }
+    val skipped: Int get() = done.sumOf { it.skipped }
+    val toReview: Int get() = done.sumOf { it.toReview }
+    val from: LocalDate? get() = done.mapNotNull { it.from }.minOrNull()
+    val to: LocalDate? get() = done.mapNotNull { it.to }.maxOrNull()
+    val failed: List<FileResult> get() = files.filter { it.error != null }
+    val succeeded: Int get() = done.size
+}
+
 /**
  * The one place that writes data. Everything that records a transaction (a notification, a bank
  * file, a cash purchase, a restored backup) comes through here, so categorising, learning and
@@ -49,6 +80,7 @@ class Repository(
     val categories: Flow<List<CategoryEntity>> = db.categories().observeAll()
     val captureLog: Flow<List<CapturedNotificationEntity>> = db.captureLog().observeRecent(300)
     val rules: Flow<List<MerchantRuleEntity>> = db.rules().observeAll()
+    val budgets: Flow<List<BudgetEntity>> = db.budgets().observeAll()
 
     private val lock = Mutex()
 
@@ -158,10 +190,10 @@ class Repository(
      * ignored, and the second app's notification about a payment already recorded from the first
      * (same amount within 15 minutes) is merged into it.
      */
-    suspend fun onPaymentNotification(source: NotificationSource, postedAt: Long, title: String, text: String): CaptureOutcome = lock.withLock {
+    suspend fun onPaymentNotification(source: NotificationSource, postedAt: Long, title: String, text: String): CaptureResult = lock.withLock {
         val log = db.captureLog()
         val recent = log.since(postedAt - 2 * 60 * 60 * 1000)
-        if (recent.any { it.packageName == source.packageName && it.title == title && it.text == text }) return@withLock CaptureOutcome.IGNORED
+        if (recent.any { it.packageName == source.packageName && it.title == title && it.text == text }) return@withLock CaptureResult(CaptureOutcome.IGNORED)
 
         fun entry(outcome: CaptureOutcome, txId: Long? = null) =
             CapturedNotificationEntity(packageName = source.packageName, postedAt = postedAt, title = title, text = text, outcome = outcome, transactionId = txId)
@@ -170,7 +202,7 @@ class Repository(
         if (parsed == null) {
             log.insert(entry(CaptureOutcome.NOT_UNDERSTOOD))
             log.prune(500)
-            return@withLock CaptureOutcome.NOT_UNDERSTOOD
+            return@withLock CaptureResult(CaptureOutcome.NOT_UNDERSTOOD)
         }
         val spent = if (parsed.isCredit) -parsed.amountCents else parsed.amountCents
         val window = Matching.SAME_PAYMENT_WINDOW_MS
@@ -183,7 +215,7 @@ class Repository(
             }
             log.insert(entry(CaptureOutcome.MERGED, same.id))
             log.prune(500)
-            return@withLock CaptureOutcome.MERGED
+            return@withLock CaptureResult(CaptureOutcome.MERGED, same.id)
         }
         val merchant = parsed.merchant ?: "${source.label} payment"
         val s = classifier().suggest(merchant, isCredit = parsed.isCredit)
@@ -204,7 +236,7 @@ class Repository(
         )
         log.insert(entry(CaptureOutcome.RECORDED, id))
         log.prune(500)
-        CaptureOutcome.RECORDED
+        CaptureResult(CaptureOutcome.RECORDED, id)
     }
 
     suspend fun clearCaptureLog() = lock.withLock { db.captureLog().deleteAll() }
@@ -327,6 +359,48 @@ class Repository(
         }
     }
 
+    /**
+     * Several files at once: bank downloads (also zipped), spending CSVs, or a mix. Spending CSVs go
+     * first, so bank lines can be matched to the purchases they hold, then bank files from the
+     * oldest period on. A file that can't be read is reported and the others still go in; files
+     * that overlap add nothing twice.
+     */
+    suspend fun importFiles(files: List<NamedFile>): BatchSummary {
+        val results = mutableListOf<FileResult>()
+        val parsed = mutableListOf<Pair<String, ImportedFile>>()
+        for (f in files) {
+            val parts = try {
+                FileImport.expand(f)
+            } catch (e: ImportException) {
+                results += FileResult(f.name, null, e.message)
+                continue
+            }
+            for (part in parts) {
+                try {
+                    parsed += part.name to FileImport.read(part.bytes)
+                } catch (e: ImportException) {
+                    results += FileResult(part.name, null, e.message)
+                }
+            }
+        }
+        val ordered = parsed.sortedWith(
+            compareBy<Pair<String, ImportedFile>>({ if (it.second is ImportedFile.History) 0 else 1 })
+                .thenBy { (it.second as? ImportedFile.Bank)?.lines?.minOfOrNull { l -> l.date } ?: LocalDate.MIN },
+        )
+        val done = ordered.map { (name, f) ->
+            try {
+                val s = when (f) {
+                    is ImportedFile.Bank -> importBank(f.format, f.lines)
+                    is ImportedFile.History -> importHistory(f.rows)
+                }
+                FileResult(name, s, null)
+            } catch (e: Exception) {
+                FileResult(name, null, "couldn't be imported (${e.javaClass.simpleName})")
+            }
+        }
+        return BatchSummary(done + results)
+    }
+
     /** Every transaction as a CSV that [importHistory] reads back: the backup. */
     suspend fun exportCsv(): String {
         val cats = db.categories().all().associateBy { it.id }
@@ -364,16 +438,43 @@ class Repository(
             if (uncategorized?.id == c.id) return@withTransaction
             db.transactions().moveCategory(c.id, uncategorized?.id, review = true)
             db.rules().deleteForCategory(c.id)
+            db.budgets().delete(c.id)
             db.categories().delete(c)
         }
     }
 
-    /** Deletes every transaction, rule and log entry, and restores the default categories. */
+    // ---- budgets ----
+
+    suspend fun setBudget(categoryId: Long, monthlyCents: Long, weekly: Boolean) = lock.withLock {
+        db.budgets().upsert(BudgetEntity(categoryId, monthlyCents, weekly, updatedAt = now()))
+    }
+
+    suspend fun removeBudget(categoryId: Long) = lock.withLock { db.budgets().delete(categoryId) }
+
+    /**
+     * How the budget of [transactionId]'s category stands today, if it has one: for the note after
+     * a payment or a cash purchase. Null when the purchase isn't this month or its category is a guess.
+     */
+    suspend fun budgetNote(transactionId: Long): BudgetNote? {
+        val t = db.transactions().byId(transactionId) ?: return null
+        val categoryId = t.categoryId ?: return null
+        if (t.needsReview) return null
+        val today = today()
+        if (YearMonth.from(t.date) != YearMonth.from(today)) return null
+        val budget = db.budgets().forCategory(categoryId) ?: return null
+        val category = db.categories().all().firstOrNull { it.id == categoryId } ?: return null
+        val month = YearMonth.from(today)
+        val spends = db.transactions().between(month.atDay(1), month.atEndOfMonth().plusDays(7)).map { Spend(it.date, it.amountCents, it.categoryId) }
+        return BudgetNote(t, category, Budgets.status(BudgetPlan(categoryId, budget.monthlyCents, budget.weekly), spends, today))
+    }
+
+    /** Deletes every transaction, rule, budget and log entry, and restores the default categories. */
     suspend fun eraseAll() = lock.withLock {
         db.withTransaction {
             db.transactions().deleteAll()
             db.rules().deleteAll()
             db.captureLog().deleteAll()
+            db.budgets().deleteAll()
             db.categories().deleteAll()
             db.categories().insertAll(DefaultCategories.all.mapIndexed { i, c -> CategoryEntity(name = c.name, group = c.group, sortOrder = i) })
         }

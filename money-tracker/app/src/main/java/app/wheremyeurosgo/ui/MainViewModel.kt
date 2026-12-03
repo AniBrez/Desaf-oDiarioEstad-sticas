@@ -2,18 +2,21 @@ package app.wheremyeurosgo.ui
 
 import android.app.Application
 import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.wheremyeurosgo.WhereMyEurosGoApp
 import app.wheremyeurosgo.capture.NotificationSource
 import app.wheremyeurosgo.data.CategoryEntity
-import app.wheremyeurosgo.data.ImportSummary
+import app.wheremyeurosgo.data.BatchSummary
 import app.wheremyeurosgo.data.TransactionEntity
+import app.wheremyeurosgo.domain.Budgets
 import app.wheremyeurosgo.domain.Group
+import app.wheremyeurosgo.domain.Money
 import app.wheremyeurosgo.domain.Suggestion
-import app.wheremyeurosgo.importer.FileImport
-import app.wheremyeurosgo.importer.ImportException
-import app.wheremyeurosgo.importer.ImportedFile
+import app.wheremyeurosgo.importer.NamedFile
+import app.wheremyeurosgo.update.AppRelease
+import app.wheremyeurosgo.update.UpdateState
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
@@ -29,12 +32,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface ImportOutcome {
-    data class Done(val summary: ImportSummary) : ImportOutcome
+    data class Done(val batch: BatchSummary) : ImportOutcome
     data class Failed(val message: String) : ImportOutcome
 }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = (app as WhereMyEurosGoApp).container.repository
+    private val updater = (app as WhereMyEurosGoApp).container.updater
 
     private val today = MutableStateFlow(LocalDate.now())
     private val _month = MutableStateFlow(YearMonth.now())
@@ -49,6 +53,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         OverviewState.build(t, c, m, d)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, OverviewState.empty(LocalDate.now()))
 
+    val budgets: StateFlow<BudgetsState> = combine(transactions, categories, repo.budgets, today) { t, c, b, d ->
+        BudgetsState.build(t, c, b, d)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, BudgetsState.empty(LocalDate.now()))
+
+    private val _budgetNotes = MutableStateFlow(repo.settings.budgetNotes)
+    val budgetNotes: StateFlow<Boolean> = _budgetNotes
+
+    /** Set when a budget notification is tapped: the app opens on the budgets. */
+    val openBudgets = MutableStateFlow(false)
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages = _messages.asSharedFlow()
 
@@ -58,8 +72,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _capture = MutableStateFlow(NotificationSource.entries.associateWith { repo.settings.isEnabled(it) })
     val captureEnabled: StateFlow<Map<NotificationSource, Boolean>> = _capture
 
+    val update: StateFlow<UpdateState> = updater.state
+    val installedVersion: String get() = updater.installedVersion
+    private val _autoUpdate = MutableStateFlow(repo.settings.checkForUpdates)
+    val autoUpdate: StateFlow<Boolean> = _autoUpdate
+
     fun onResume() {
         today.value = LocalDate.now()
+        viewModelScope.launch { updater.checkIfDue() }
+    }
+
+    fun checkForUpdates() = viewModelScope.launch { updater.check() }
+
+    fun canInstallUpdates(): Boolean = updater.canInstall()
+
+    fun installUpdate(release: AppRelease) = viewModelScope.launch { updater.install(release) }
+
+    fun setAutoUpdate(on: Boolean) {
+        repo.settings.checkForUpdates = on
+        _autoUpdate.value = on
+        if (on) viewModelScope.launch { updater.checkIfDue() }
     }
 
     fun setMonth(m: YearMonth) {
@@ -100,33 +132,53 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addManual(date: LocalDate, amountCents: Long, merchant: String, categoryId: Long?, cash: Boolean, note: String) =
         viewModelScope.launch(Dispatchers.IO) {
-            repo.addManual(date, amountCents, merchant, categoryId, cash, note)
-            _messages.tryEmit("Added ${app.wheremyeurosgo.domain.Money.format(amountCents)}${if (merchant.isNotBlank()) " · ${merchant.trim()}" else ""}")
+            val id = repo.addManual(date, amountCents, merchant, categoryId, cash, note)
+            val added = "Added ${Money.format(amountCents)}${if (merchant.isNotBlank()) " · ${merchant.trim()}" else ""}"
+            // With a budget for its category: what's left of it now.
+            val budget = repo.budgetNote(id)?.let { "${it.category.name}: ${Budgets.headline(it.status)}" }
+            _messages.tryEmit(if (budget != null) "$added. $budget" else added)
         }
 
-    fun importFrom(uri: Uri) = runImport {
-        getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw ImportException("The file couldn't be opened.")
+    fun setBudget(categoryId: Long, monthlyCents: Long, weekly: Boolean) = viewModelScope.launch(Dispatchers.IO) {
+        repo.setBudget(categoryId, monthlyCents, weekly)
+    }
+
+    fun removeBudget(categoryId: Long) = viewModelScope.launch(Dispatchers.IO) {
+        repo.removeBudget(categoryId)
+        val name = categories.value.firstOrNull { it.id == categoryId }?.name
+        _messages.tryEmit("Removed the budget${if (name != null) " for $name" else ""}")
+    }
+
+    fun setBudgetNotes(on: Boolean) {
+        repo.settings.budgetNotes = on
+        _budgetNotes.value = on
+    }
+
+    /** One or more files picked or shared into the app. */
+    fun importFrom(uris: List<Uri>) = runImport {
+        val resolver = getApplication<Application>().contentResolver
+        uris.map { uri ->
+            val name = runCatching {
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+            val bytes = runCatching { resolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+            NamedFile(name, bytes ?: ByteArray(0))
+        }
     }
 
     /** For text shared straight into the app rather than as a file. */
-    fun importText(text: String) = runImport { text.toByteArray() }
+    fun importText(text: String) = runImport { listOf(NamedFile("Shared text", text.toByteArray())) }
 
-    private fun runImport(read: suspend () -> ByteArray) = viewModelScope.launch {
+    private fun runImport(read: suspend () -> List<NamedFile>) = viewModelScope.launch {
         importing.value = true
         importOutcome.value = try {
-            val summary = withContext(Dispatchers.IO) {
-                when (val f = FileImport.read(read())) {
-                    is ImportedFile.Bank -> repo.importBank(f.format, f.lines)
-                    is ImportedFile.History -> repo.importHistory(f.rows)
-                }
-            }
-            summary.to?.let { _month.value = YearMonth.from(it) }
-            ImportOutcome.Done(summary)
-        } catch (e: ImportException) {
-            ImportOutcome.Failed(e.message ?: "The file couldn't be imported.")
+            val batch = withContext(Dispatchers.IO) { repo.importFiles(read()) }
+            batch.to?.let { _month.value = YearMonth.from(it) }
+            ImportOutcome.Done(batch)
         } catch (e: Exception) {
-            ImportOutcome.Failed("The file couldn't be imported (${e.javaClass.simpleName}).")
+            ImportOutcome.Failed("The files couldn't be imported (${e.javaClass.simpleName}).")
         } finally {
             importing.value = false
         }

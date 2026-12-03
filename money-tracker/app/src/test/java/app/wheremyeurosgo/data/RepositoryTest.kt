@@ -5,6 +5,7 @@ import app.wheremyeurosgo.capture.NotificationSource
 import app.wheremyeurosgo.domain.DefaultCategories
 import app.wheremyeurosgo.importer.AbnAmroTxt
 import app.wheremyeurosgo.importer.HistoryCsv
+import app.wheremyeurosgo.importer.NamedFile
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -46,7 +47,7 @@ class RepositoryTest {
 
     @Test fun `a Google Wallet payment is recorded and categorised`() = runBlocking {
         val out = repo.onPaymentNotification(NotificationSource.GOOGLE_WALLET, nov6, "Albert Heijn", "€12.34 with Visa ••1234")
-        assertEquals(CaptureOutcome.RECORDED, out)
+        assertEquals(CaptureOutcome.RECORDED, out.outcome)
         val t = all().single()
         assertEquals(1234L, t.amountCents)
         assertEquals("Albert Heijn", t.merchant)
@@ -58,17 +59,17 @@ class RepositoryTest {
 
     @Test fun `the same payment from both apps is recorded once`() = runBlocking {
         repo.onPaymentNotification(NotificationSource.GOOGLE_WALLET, nov6, "Albert Heijn", "€12.34 with Visa ••1234")
-        assertEquals(CaptureOutcome.IGNORED, repo.onPaymentNotification(NotificationSource.GOOGLE_WALLET, nov6 + 1_000, "Albert Heijn", "€12.34 with Visa ••1234"))
-        assertEquals(CaptureOutcome.MERGED, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6 + 60_000, "Betaling", "Er is € 12,34 afgeschreven bij Albert Heijn 1234"))
+        assertEquals(CaptureOutcome.IGNORED, repo.onPaymentNotification(NotificationSource.GOOGLE_WALLET, nov6 + 1_000, "Albert Heijn", "€12.34 with Visa ••1234").outcome)
+        assertEquals(CaptureOutcome.MERGED, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6 + 60_000, "Betaling", "Er is € 12,34 afgeschreven bij Albert Heijn 1234").outcome)
         assertEquals(1, all().size)
         // A different amount a minute later is a different payment.
-        assertEquals(CaptureOutcome.RECORDED, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6 + 120_000, "Betaling", "Er is € 3,00 afgeschreven bij NS Groep"))
+        assertEquals(CaptureOutcome.RECORDED, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6 + 120_000, "Betaling", "Er is € 3,00 afgeschreven bij NS Groep").outcome)
         assertEquals(2, all().size)
         assertEquals(3, db.captureLog().since(0).size) // exact reposts are not logged
     }
 
     @Test fun `notifications that are not understood are logged, not recorded`() = runBlocking {
-        assertEquals(CaptureOutcome.NOT_UNDERSTOOD, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6, "ABN AMRO", "Je saldo is € 1.234,56"))
+        assertEquals(CaptureOutcome.NOT_UNDERSTOOD, repo.onPaymentNotification(NotificationSource.ABN_AMRO, nov6, "ABN AMRO", "Je saldo is € 1.234,56").outcome)
         assertTrue(all().isEmpty())
         assertEquals(CaptureOutcome.NOT_UNDERSTOOD, repo.captureLog.first().single().outcome)
     }
@@ -95,6 +96,38 @@ class RepositoryTest {
         assertEquals(0, again.added)
         assertEquals(4, again.skipped)
         assertEquals(4, all().size)
+    }
+
+    @Test fun `several files at once, overlapping, in any order, with one that isn't a statement`() = runBlocking {
+        val later = listOf(
+            // 8 November is in both downloads.
+            "123456789\tEUR\t20261108\t3487,66\t3387,66\t20261108\t-100,00\tGEA, Betaalpas  ABN AMRO Bank,PAS123  NR:CD34EF, 08.11.26/18:00  AMSTERDAM",
+            "123456789\tEUR\t20261108\t3387,66\t3370,66\t20261108\t-17,00\tBEA, Betaalpas  XYZ HOLDING 42,PAS123  NR:CD34EG, 08.11.26/19:00  AMSTERDAM",
+            "123456789\tEUR\t20261110\t3370,66\t3360,66\t20261110\t-10,00\tBEA, Betaalpas  JUMBO 123,PAS123  NR:CD34EH, 10.11.26/19:00  AMSTERDAM",
+        ).joinToString("\n")
+        // A purchase from the dashboard's CSV that the bank file also holds: it goes in first, and the bank line confirms it.
+        val history = "date,merchant,category,subcategory,amount\n2026-11-07,Albert Heijn,Food,Groceries,12.34\n"
+        val batch = repo.importFiles(
+            listOf(
+                NamedFile("november.txt", later.toByteArray()),
+                NamedFile("photo.jpg", byteArrayOf(-1, -40, -1, -32, 0, 16)),
+                NamedFile("october.txt", statement.toByteArray()),
+                NamedFile("dashboard.csv", history.toByteArray()),
+            ),
+        )
+        assertEquals(listOf("dashboard.csv", "october.txt", "november.txt", "photo.jpg"), batch.files.map { it.name })
+        assertEquals("photo.jpg", batch.failed.single().name)
+        assertEquals(3, batch.succeeded)
+        assertEquals(1, batch.matched) // the Albert Heijn line
+        assertEquals(2, batch.skipped) // 8 November, the second time
+        assertEquals(5, all().size) // 1 from the CSV, 3 more from October, 1 more from November
+        assertEquals(5, batch.added)
+        assertEquals(LocalDate.of(2026, 11, 7), batch.from)
+        assertEquals(LocalDate.of(2026, 11, 10), batch.to)
+        // And all of it again adds nothing.
+        val again = repo.importFiles(listOf(NamedFile("november.txt", later.toByteArray()), NamedFile("october.txt", statement.toByteArray())))
+        assertEquals(0, again.added)
+        assertEquals(5, all().size)
     }
 
     @Test fun `relabelling teaches the app`() = runBlocking {
@@ -177,6 +210,26 @@ class RepositoryTest {
         clock += 86_400_000 // the next day: a purchase added for yesterday has no time
         repo.addManual(LocalDate.of(2026, 11, 6), 990, "Bakery", null, cash = true)
         assertEquals(4, HistoryCsv.parse(repo.exportCsv()).size)
+    }
+
+    @Test fun `after a payment, what's left of its budget`() = runBlocking {
+        val groceries = category("Groceries")
+        repo.setBudget(groceries, 300_00, weekly = true)
+        // Friday 6 November; the week is 2 to 8 November, 7 of the 29 days left in November on the 2nd.
+        repo.addManual(LocalDate.of(2026, 11, 2), 30_00, "Jumbo", groceries, cash = true)
+        val paid = repo.onPaymentNotification(NotificationSource.GOOGLE_WALLET, nov6, "Albert Heijn", "€12.34 with Visa ••1234")
+        val note = repo.budgetNote(paid.transactionId!!)!!
+        assertEquals("Groceries", note.category.name)
+        assertEquals(300_00L * 7 / 29, note.status.thisWeek.allowanceCents) // €72.41
+        assertEquals(72_41L - 30_00 - 12_34, note.status.thisWeek.leftCents)
+        // No budget, no note; and none for a purchase from another month.
+        val bus = repo.addManual(LocalDate.of(2026, 11, 6), 3_00, "NS", category("Public Transit"), cash = false)
+        assertNull(repo.budgetNote(bus))
+        val old = repo.addManual(LocalDate.of(2026, 10, 6), 3_00, "Jumbo", groceries, cash = false)
+        assertNull(repo.budgetNote(old))
+        // A category's budget goes with it.
+        repo.deleteCategory(db.categories().all().single { it.id == groceries })
+        assertTrue(db.budgets().all().isEmpty())
     }
 
     @Test fun `deleting a category sends its purchases back for review`() = runBlocking {

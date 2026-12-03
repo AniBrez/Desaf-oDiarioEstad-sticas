@@ -43,6 +43,8 @@ import app.wheremyeurosgo.capture.NotificationSource
 import app.wheremyeurosgo.ui.AppCard
 import app.wheremyeurosgo.ui.SectionTitle
 import app.wheremyeurosgo.ui.theme.LocalChartColors
+import app.wheremyeurosgo.update.AppRelease
+import app.wheremyeurosgo.update.UpdateState
 
 @Composable
 fun SettingsScreen(
@@ -59,6 +61,12 @@ fun SettingsScreen(
     onCategories: () -> Unit,
     onErase: () -> Unit,
     contentPadding: PaddingValues,
+    update: UpdateState = UpdateState.Idle,
+    installedVersion: String = "",
+    autoUpdate: Boolean = true,
+    onAutoUpdate: (Boolean) -> Unit = {},
+    onCheckUpdate: () -> Unit = {},
+    onUpdate: (AppRelease) -> Unit = {},
 ) {
     var askErase by remember { mutableStateOf(false) }
     val chart = LocalChartColors.current
@@ -146,17 +154,17 @@ fun SettingsScreen(
                 Steps(
                     "In the ABN AMRO app or Internet Banking, find “Download transactions” (Mutaties downloaden).",
                     "Pick the account and period, choose TXT or CAMT.053, and download.",
-                    "Share the file to Where My Euros Go, or pick it below.",
+                    "Share the files to Where My Euros Go, or pick them below. Several at once is fine, from several accounts or months, and so is a zip.",
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Payments already recorded from notifications or by hand are matched, not added twice, and importing the same period again adds nothing.",
+                    "Payments already recorded from notifications or by hand are matched, not added twice, and files that overlap, or a period imported again, add nothing.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(onClick = onImport, enabled = !importing) { Text("Choose a file") }
+                    Button(onClick = onImport, enabled = !importing) { Text("Choose files") }
                     if (importing) {
                         Spacer(Modifier.width(12.dp))
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
@@ -173,12 +181,13 @@ fun SettingsScreen(
                 OutlinedButton(onClick = onExport, modifier = Modifier.fillMaxWidth()) { Text("Save everything as a CSV file") }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "The same “Choose a file” button reads such a CSV back, and also the spending CSV from your Where My Euros Go dashboard (its categories come along and teach the app).",
+                    "The same “Choose files” button reads such a CSV back, and also the spending CSV from your Where My Euros Go dashboard (its categories come along and teach the app).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+        item { UpdatesCard(update, installedVersion, autoUpdate, onAutoUpdate, onCheckUpdate, onUpdate) }
         item {
             AppCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -188,9 +197,10 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "The app has no internet permission and never asks for your bank login. It reads notifications only from the apps " +
-                        "switched on above and ignores all others unread. Your data stays in its own storage on this phone; if the phone " +
-                        "backs up apps to your Google account, Android includes it there, so it comes back on a new phone.",
+                    "The app never asks for your bank login, and nothing about your money leaves the phone: it uses the internet only to check " +
+                        "for and download its own updates. It reads notifications only from the apps switched on above and ignores all others " +
+                        "unread. Your data stays in its own storage on this phone; if the phone backs up apps to your Google account, Android " +
+                        "includes it there, so it comes back on a new phone.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -204,7 +214,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { askErase = false },
             title = { Text("Erase everything?") },
-            text = { Text("All transactions, learned rules and the capture log are deleted from this phone. Save a CSV first if you may want them back.") },
+            text = { Text("All transactions, learned rules, budgets and the capture log are deleted from this phone. Save a CSV first if you may want them back.") },
             confirmButton = { TextButton(onClick = { askErase = false; onErase() }) { Text("Erase", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { askErase = false }) { Text("Cancel") } },
         )

@@ -10,16 +10,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import app.wheremyeurosgo.capture.NotificationSource
+import app.wheremyeurosgo.data.BudgetEntity
 import app.wheremyeurosgo.data.CaptureOutcome
 import app.wheremyeurosgo.data.CapturedNotificationEntity
 import app.wheremyeurosgo.domain.Suggestion
 import app.wheremyeurosgo.ui.screens.AddPurchaseSheet
+import app.wheremyeurosgo.ui.screens.BudgetsScreen
 import app.wheremyeurosgo.ui.screens.CaptureLogScreen
 import app.wheremyeurosgo.ui.screens.EditTransactionSheet
 import app.wheremyeurosgo.ui.screens.OverviewScreen
 import app.wheremyeurosgo.ui.screens.SettingsScreen
 import app.wheremyeurosgo.ui.screens.TransactionsScreen
 import app.wheremyeurosgo.ui.theme.AppTheme
+import app.wheremyeurosgo.ui.screens.UpdatesCard
+import app.wheremyeurosgo.update.AppRelease
+import app.wheremyeurosgo.update.UpdateState
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
 import org.junit.Test
@@ -54,11 +61,40 @@ class ScreenshotTest {
 
     private val pad = PaddingValues()
 
-    @Composable private fun Overview() = OverviewScreen(overview, categoryMap, {}, {}, {}, {}, {}, {}, {}, pad)
+    private fun cat(name: String) = DemoData.categories.first { it.name == name }.id
+    private val budgets = BudgetsState.build(
+        DemoData.transactions,
+        DemoData.categories,
+        listOf(
+            BudgetEntity(cat("Groceries"), 340_00, weekly = true),
+            BudgetEntity(cat("Dining Out & Cafes"), 120_00, weekly = true),
+            BudgetEntity(cat("Rent & Mortgage"), 950_00, weekly = false),
+            BudgetEntity(cat("Public Transit"), 45_00, weekly = false),
+        ),
+        DemoData.today,
+    )
+
+    @Composable private fun Overview() = OverviewScreen(overview, categoryMap, {}, {}, {}, {}, {}, {}, {}, pad, weekBudgets = budgets.weekly)
 
     @Test fun overview() = shot("overview") { Overview() }
 
     @Test fun overviewDark() = shot("overview_dark", dark = true) { Overview() }
+
+    private val newVersion = AppRelease(
+        "1.2.0", 10200,
+        "- **A home-screen widget** for adding cash.\n- Read **MT940** downloads too, and\n  convert foreign payments.",
+        "https://github.com/x/y/releases/download/v/a.apk", 2_000_000, null, "",
+    )
+
+    @Test fun updateAvailable() = shot("update_available") {
+        OverviewScreen(overview, categoryMap, {}, {}, {}, {}, {}, {}, {}, pad, update = UpdateState.Downloading(newVersion, 0.42f))
+    }
+
+    @Test fun settingsUpdate() = shot("settings_update") {
+        androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) {
+            UpdatesCard(UpdateState.Available(newVersion), "1.1.0", autoCheck = true, onAutoCheck = {}, onCheck = {}, onUpdate = {})
+        }
+    }
 
     @Test fun overviewTuitionMonth() = shot("overview_tuition") {
         val month = YearMonth.from(DemoData.today).minusMonths(3)
@@ -98,6 +134,15 @@ class ScreenshotTest {
             importing = false, onImport = {}, onExport = {}, onCategories = {}, onErase = {}, contentPadding = pad,
         )
     }
+
+    @Composable private fun Budgets(state: BudgetsState) =
+        BudgetsScreen(state, categoryMap, notesOn = true, notesAllowed = true, onNotes = {}, onAllowNotes = {}, onSave = { _, _, _ -> }, onRemove = {}, contentPadding = pad)
+
+    @Test fun budgets() = shot("budgets") { Budgets(budgets) }
+
+    @Test fun budgetsDark() = shot("budgets_dark", dark = true) { Budgets(budgets) }
+
+    @Test fun budgetsEmpty() = shot("budgets_empty") { Budgets(BudgetsState.build(DemoData.transactions, DemoData.categories, emptyList(), DemoData.today)) }
 
     @Test fun captureLog() = shot("capture_log") {
         val t = DemoData.today.atTime(9, 12).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()

@@ -2,7 +2,8 @@ name: Money tracker (Android)
 
 # Tests the Android app in money-tracker/ and builds an installable APK, attached to the run as
 # an artifact. Runs when something in money-tracker/ changes, or when started by hand (Actions tab >
-# Money tracker (Android) > Run workflow).
+# Money tracker (Android) > Run workflow). Publishing a version for the app's own updater is
+# money-tracker-release.yml.
 #
 # Signing: so every APK installs as an update over the last one, add these repository secrets
 # (Settings > Secrets and variables > Actions):
@@ -11,6 +12,7 @@ name: Money tracker (Android)
 # Without them the APK is signed with a throwaway key: it installs, but not over an earlier version.
 on:
   push:
+    branches: ['**'] # not release tags: money-tracker-release.yml builds those
     paths: ['money-tracker/**', '.github/workflows/money-tracker-android.yml']
   pull_request:
     paths: ['money-tracker/**', '.github/workflows/money-tracker-android.yml']

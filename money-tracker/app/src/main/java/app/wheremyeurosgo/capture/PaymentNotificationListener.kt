@@ -7,6 +7,8 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
 import app.wheremyeurosgo.WhereMyEurosGoApp
+import app.wheremyeurosgo.data.CaptureOutcome
+import app.wheremyeurosgo.notify.Notifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,8 +18,7 @@ import kotlinx.coroutines.launch
 /**
  * Android hands every notification on the phone to a listener the user has allowed. This one looks
  * only at the package name, and drops anything that isn't Google Wallet or ABN AMRO (and those you
- * switched off) before reading a word of it. Nothing leaves the phone: the app has no internet
- * permission.
+ * switched off) before reading a word of it. Nothing it reads leaves the phone.
  */
 class PaymentNotificationListener : NotificationListenerService() {
 
@@ -34,7 +35,12 @@ class PaymentNotificationListener : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
-        scope.launch { repo.onPaymentNotification(source, sbn.postTime, title, text) }
+        scope.launch {
+            val result = repo.onPaymentNotification(source, sbn.postTime, title, text)
+            if (result.outcome == CaptureOutcome.RECORDED && repo.settings.budgetNotes) {
+                result.transactionId?.let { repo.budgetNote(it) }?.let { Notifier.showBudget(app, it) }
+            }
+        }
     }
 
     override fun onDestroy() {

@@ -76,5 +76,14 @@ data class CapturedNotificationEntity(
     val transactionId: Long? = null,
 )
 
+/** A monthly budget for one category; [weekly] plans it week by week (see domain/Budgets.kt). */
+@Entity(tableName = "budgets")
+data class BudgetEntity(
+    @PrimaryKey val categoryId: Long,
+    val monthlyCents: Long,
+    val weekly: Boolean,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
 /** A labelled merchant, read for learning. */
 data class LabelledMerchant(val merchant: String, val categoryId: Long)

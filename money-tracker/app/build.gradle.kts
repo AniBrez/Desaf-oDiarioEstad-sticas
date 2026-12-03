@@ -18,6 +18,15 @@ val keystoreProps = Properties().apply {
 fun signingValue(key: String, env: String): String? = keystoreProps.getProperty(key) ?: System.getenv(env)
 val releaseStore = signingValue("storeFile", "WMEG_STORE_FILE")
 
+// The version: set by the release workflow (-PappVersion=1.2.0), else this default. The version code
+// Android compares is worked out from it (1.2.3 → 10203), so a higher version always installs over
+// a lower one. Raise the default when you change the app, and add a line to CHANGELOG.md.
+val appVersion = (findProperty("appVersion") as String?)?.removePrefix("v") ?: "1.1.0"
+val appVersionCode = appVersion.split('.').let { p ->
+    require(p.size == 3 && p.all { it.toIntOrNull() in 0..99 }) { "appVersion must look like 1.2.3, each part 0-99: $appVersion" }
+    p[0].toInt() * 10000 + p[1].toInt() * 100 + p[2].toInt()
+}
+
 android {
     namespace = "app.wheremyeurosgo"
     compileSdk {
@@ -28,8 +37,11 @@ android {
         applicationId = "app.wheremyeurosgo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersion
+        // Where the app looks for new versions: the GitHub releases of this repository.
+        buildConfigField("String", "UPDATE_REPO", "\"AniBrez/Desaf-oDiarioEstad-sticas\"")
+        buildConfigField("String", "UPDATE_TAG_PREFIX", "\"money-tracker-v\"")
     }
 
     signingConfigs {
@@ -59,6 +71,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     testOptions {
