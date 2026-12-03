@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">My Euros</string>
+    <string name="import_into_app">Import into Where My Euros Go</string>
+    <string name="listener_label">Where My Euros Go: record Google Wallet and ABN AMRO payments</string>
+</resources>

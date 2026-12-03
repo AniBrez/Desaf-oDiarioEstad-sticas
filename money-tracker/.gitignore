@@ -1,0 +1,16 @@
+# Build output and local machine settings
+build/
+.gradle/
+.kotlin/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Signing: never commit the key or its passwords (this repository is public)
+keystore.properties
+*.jks
+*.keystore
+
+# Keep your own bank files and exports in private/ if you work with them here: never commit them
+private/
