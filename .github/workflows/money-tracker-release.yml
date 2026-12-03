@@ -86,7 +86,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
-      - run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
+        with:
+          # Only what the build needs; the action's default adds the retired "tools" package, which fails.
+          packages: platform-tools platforms;android-37.2 build-tools;36.0.0
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Test and build
