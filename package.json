@@ -13,7 +13,8 @@
     "test:watch": "vitest",
     "build:collector": "node scripts/build-collector.mjs",
     "build:geodata": "node --max-old-space-size=8192 scripts/run-ts.mjs scripts/build-geodata.ts",
-    "mock:geoguessr": "node scripts/run-ts.mjs scripts/mock-geoguessr.ts"
+    "mock:geoguessr": "node scripts/run-ts.mjs scripts/mock-geoguessr.ts",
+    "fetch:map": "node scripts/run-ts.mjs scripts/fetch-map.ts"
   },
   "dependencies": {
     "d3-scale": "^4.0.2",

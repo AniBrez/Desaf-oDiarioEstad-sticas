@@ -4,7 +4,9 @@
  *   public/data/regions.topo.json   admin-1 regions of the world (simplified TopoJSON)
  *   public/data/coverage.json       Street View coverage statistics per country and region
  *   public/data/coverage-grid.bin   0.25 degree bitmap of where Street View exists
- *   public/data/hedges.json         best hedge pins per country for solo and team duels
+ *   public/data/hedges.json         best hedge pins per country for solo and team duels (World)
+ *   public/data/hedges-<map>.json   the same for each map in data/maps (see scripts/fetch-map.ts)
+ *   public/data/hedge-maps.json     the list of maps with hedges
  *
  * Sources (both public):
  *   - Natural Earth 1:10m admin-1 states/provinces (public domain)
@@ -29,7 +31,8 @@ import path from 'node:path';
 import { topology } from 'topojson-server';
 import { presimplify, simplify } from 'topojson-simplify';
 import { feature } from 'topojson-client';
-import { bestSoloHedge, bestTeamHedge, type WeightedPoint } from '../src/stats/hedge';
+import { bestSoloHedge, bestTeamHedge, type Pin, type WeightedPoint } from '../src/stats/hedge';
+import { subdivisionCodesFor } from './subdivisions';
 
 const ROOT = process.cwd();
 const args = process.argv.slice(2);
@@ -43,6 +46,7 @@ const CACHE = path.resolve(opt('--cache', path.join(ROOT, '.cache', 'geodata')))
 const OUT = path.resolve(opt('--out', path.join(ROOT, 'public', 'data')));
 const NE_DIR = path.resolve(opt('--ne', path.join(CACHE, 'ne')));
 const COVERAGE_DIR = path.resolve(opt('--coverage', path.join(CACHE, 'coverage')));
+const MAPS_DIR = path.resolve(opt('--maps', path.join(ROOT, 'data', 'maps')));
 
 const NE_FILE = 'ne_10m_admin_1_states_provinces.geojson';
 const NE_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/${NE_FILE}`;
@@ -258,6 +262,8 @@ function quantiles(sorted, probs) {
   });
 }
 
+const HEDGE_FIELDS = 'n: locations behind the estimate; one: solo hedge {p: [lat, lng], e: expected round score, m: miss distance km [median, 90th percentile, max], r: region the pin is in (or nearest, near = 1)}; two: team hedge {p: [[lat, lng], [lat, lng]] (western or northern pin first), e, s: share of locations the first pin is closer to, m, d: each pin\'s side of the other (W/E, N/S, ...; A/B when both are on the same spot), r, near}; cells: 0.25 degree cells with locations, delta-encoded; w: weight of each cell, exp(-w / 20) relative to the heaviest';
+
 // ---------------------------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------------------------
@@ -280,6 +286,10 @@ async function main() {
     name: regionName(f.properties),
     cc: countryCode(f.properties),
     countryName: f.properties.admin,
+    props: {
+      iso_3166_2: f.properties.iso_3166_2, iso_a2: f.properties.iso_a2,
+      region_cod: f.properties.region_cod, geonunit: f.properties.geonunit,
+    },
     areaKm2: geometryAreaKm2(f.geometry),
     geometry: f.geometry,
     fi: new FeatureIndex(f.geometry),
@@ -335,21 +345,21 @@ async function main() {
   let grid = new Uint8Array((GRID_COLS * GRID_ROWS) / 8);
   let totalPoints = 0, unassigned = 0, nearAssigned = 0, territories = 0;
   let newest = '';
-  // Locations per country on a fine grid (count and mean position per cell): the weights for the
-  // duel hedges. Within a country the source samples evenly over the ground near coverage, so
-  // these counts follow how much Street View there is.
+  // Locations per region on a fine grid (count and mean position per cell): the weights for the
+  // duel hedges. The source samples Street View evenly along the roads, so these counts follow
+  // how much Street View there is (dense in cities and road networks).
   const FINE_DEG = 0.05, FINE_COLS = Math.round(360 / FINE_DEG), FINE_ROWS = Math.round(180 / FINE_DEG);
-  const fine = new Map(); // cc -> Map(fineCell -> [count, sumLat, sumLng])
+  const fineByRegion = new Map(); // region index -> Map(fineCell -> [count, sumLat, sumLng])
   if (flag('--reuse-assignment') && fs.existsSync(assignmentFile)) {
     const saved = JSON.parse(fs.readFileSync(assignmentFile, 'utf8'));
     ({ totalPoints, unassigned, nearAssigned, territories, newest } = saved);
     grid = Uint8Array.from(Buffer.from(saved.grid, 'base64'));
     saved.regions.forEach(([points, cells], i) => { regions[i].points = points; regions[i].cells = new Set(cells); });
-    if (!saved.fine) throw new Error('The cached assignment predates per-location weights; run once without --reuse-assignment.');
-    for (const [cc, flat] of Object.entries(saved.fine)) {
+    if (!saved.fineRegions) throw new Error('The cached assignment predates per-region weights; run once without --reuse-assignment.');
+    for (const [idx, flat] of Object.entries(saved.fineRegions)) {
       const m = new Map();
       for (let i = 0; i < flat.length; i += 4) m.set(flat[i], [flat[i + 1], flat[i + 2] * flat[i + 1], flat[i + 3] * flat[i + 1]]);
-      fine.set(cc, m);
+      fineByRegion.set(Number(idx), m);
     }
     console.log(`  reused cached assignment (${totalPoints.toLocaleString()} points)`);
   } else {
@@ -379,10 +389,10 @@ async function main() {
         r.points++;
         r.cells.add(cell);
         const fineCell = Math.min(FINE_ROWS - 1, Math.floor((lat + 90) / FINE_DEG)) * FINE_COLS + Math.min(FINE_COLS - 1, Math.floor((lng + 180) / FINE_DEG));
-        let perCountry = fine.get(r.cc);
-        if (!perCountry) fine.set(r.cc, perCountry = new Map());
-        const acc = perCountry.get(fineCell);
-        if (acc) { acc[0]++; acc[1] += lat; acc[2] += lng; } else perCountry.set(fineCell, [1, lat, lng]);
+        let perRegion = fineByRegion.get(idx);
+        if (!perRegion) fineByRegion.set(idx, perRegion = new Map());
+        const acc = perRegion.get(fineCell);
+        if (acc) { acc[0]++; acc[1] += lat; acc[2] += lng; } else perRegion.set(fineCell, [1, lat, lng]);
         if (sample && totalPoints % SAMPLE_EVERY === 0) sample.push([+lat.toFixed(5), +lng.toFixed(5), r.id]);
       }
       if (process.stdout.isTTY) process.stdout.write(`\r  coverage: ${file.padEnd(48)} ${totalPoints.toLocaleString()} points`);
@@ -394,8 +404,8 @@ async function main() {
       totalPoints, unassigned, nearAssigned, territories, newest,
       grid: Buffer.from(grid).toString('base64'),
       regions: regions.map((r) => [r.points, [...r.cells]]),
-      // Per country: flat [fineCell, count, meanLat, meanLng, ...]
-      fine: Object.fromEntries([...fine.entries()].map(([cc, m]) => [cc, [...m.entries()].flatMap(([k, [n, sLat, sLng]]) => [k, n, +(sLat / n).toFixed(5), +(sLng / n).toFixed(5)])])),
+      // Per region index: flat [fineCell, count, meanLat, meanLng, ...]
+      fineRegions: Object.fromEntries([...fineByRegion.entries()].map(([idx, m]) => [idx, [...m.entries()].flatMap(([k, [n, sLat, sLng]]) => [k, n, +(sLat / n).toFixed(5), +(sLng / n).toFixed(5)])])),
     }));
   }
   console.log(`  ${territories} territories, ${totalPoints.toLocaleString()} points, ${unassigned.toLocaleString()} outside every region`);
@@ -426,6 +436,24 @@ async function main() {
   const countriesOut = {};
   const regionsOut = {};
   const hedgesOut = {};
+  const names = {};
+  const QUANT = [0, 0.25, 0.5, 0.75, 1];
+  const generated = new Date().toISOString().slice(0, 10);
+
+  /** A country's fine cells, merged from its regions: fineCell -> [weight, weight * lat, weight * lng]. */
+  const countryFine = (c) => {
+    const out = new Map();
+    for (const r of c.regions) {
+      const m = fineByRegion.get(r.index);
+      if (!m) continue;
+      for (const [k, v] of m) {
+        const acc = out.get(k);
+        if (acc) { acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; } else out.set(k, [v[0], v[1], v[2]]);
+      }
+    }
+    return out;
+  };
+
   /** The country's locations as weighted points, coarsened until there are few enough to optimise over. */
   const hedgePoints = (cellsMap): WeightedPoint[] => {
     if (!cellsMap) return [];
@@ -442,11 +470,99 @@ async function main() {
     }
     return entries.map((e) => ({ lat: e.sLat / e.n, lng: e.sLng / e.n, w: e.n }));
   };
-  const names = {};
-  const QUANT = [0, 0.25, 0.5, 0.75, 1];
+
+  /** The region a pin is in or next to; for a pin offshore or across a border, the country's nearest region. */
+  const pinRegion = (c, pin: Pin): { name: string; inside: boolean } => {
+    const idx = locate(pin.lng, pin.lat);
+    if (idx >= 0 && regions[idx].cc === c.cc) return { name: regions[idx].name, inside: regions[idx].fi.contains(pin.lng, pin.lat) };
+    let best = -1, bestD = Infinity;
+    for (const r of c.regions) {
+      const m = fineByRegion.get(r.index);
+      if (!m) continue;
+      for (const [n, sLat, sLng] of m.values()) {
+        const d = haversineKm(pin.lat, pin.lng, sLat / n, sLng / n);
+        if (d < bestD) { bestD = d; best = r.index; }
+      }
+    }
+    return { name: best >= 0 ? regions[best].name : names[c.cc], inside: false };
+  };
+
+  const COMPASS8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  /**
+   * Puts a team's pins in a fixed order, the western pin first (the northern one when the country
+   * splits north-south), and names each by its side of the other: "W" and "E", "N" and "S", "NW" and "SE".
+   * With the country code that gives every pin a name of its own, such as US-W and US-E. When all
+   * of a country's locations are in one spot both pins land on it, and they are named A and B.
+   */
+  const orderTeam = (pins: Pin[], shares: number[]) => {
+    const [a, b] = pins;
+    let dLng = b.lng - a.lng;
+    if (dLng > 180) dLng -= 360; else if (dLng < -180) dLng += 360;
+    const dx = dLng * Math.cos(((a.lat + b.lat) / 2) * RAD), dy = b.lat - a.lat;
+    if (Math.hypot(dx, dy) < 1e-3) return { pins: [a, b], share: shares[0], dirs: ['A', 'B'] };
+    const swap = Math.abs(dx) >= Math.abs(dy) ? dx < 0 : dy > 0;
+    const east = swap ? -dx : dx, north = swap ? -dy : dy;
+    const sector = Math.round(((Math.atan2(east, north) / RAD + 360) % 360) / 45) % 8;
+    return { pins: swap ? [b, a] : [a, b], share: swap ? shares[1] : shares[0], dirs: [COMPASS8[(sector + 4) % 8], COMPASS8[sector]] };
+  };
+
+  /**
+   * The 0.25 degree cells with locations, delta-encoded, and each cell's weight, log-quantised:
+   * weight = exp(-q / 20) relative to the heaviest cell (steps of 5%).
+   */
+  const encodeCells = (fineMap) => {
+    const byCell = new Map();
+    for (const [k, [w]] of fineMap) {
+      if (!(w > 0)) continue;
+      const cell = Math.floor(Math.floor(k / FINE_COLS) / 5) * GRID_COLS + Math.floor((k % FINE_COLS) / 5);
+      byCell.set(cell, (byCell.get(cell) || 0) + w);
+    }
+    const cells = [...byCell.keys()].sort((a, b) => a - b);
+    let max = 0;
+    for (const w of byCell.values()) if (w > max) max = w;
+    return {
+      cells: cells.map((cell, i) => (i === 0 ? cell : cell - cells[i - 1])),
+      w: cells.map((cell) => Math.round(-20 * Math.log(byCell.get(cell) / max))),
+    };
+  };
+
+  const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
+  /** Solo and team hedges for one country, as written to the hedge files. */
+  const hedgeRecord = (c, fineMap, scaleKm: number, n: number) => {
+    const points = hedgePoints(fineMap);
+    const solo = bestSoloHedge(points, { scaleKm });
+    const team = bestTeamHedge(points, { scaleKm });
+    const ordered = orderTeam(team.pins, team.shares);
+    const soloAt = pinRegion(c, solo.pins[0]);
+    const teamAt = ordered.pins.map((pin) => pinRegion(c, pin));
+    process.stdout.write(`\r  hedges: ${c.cc} (${points.length} weighted points)      `);
+    return {
+      solo,
+      record: {
+        n,
+        one: {
+          p: [round4(solo.pins[0].lat), round4(solo.pins[0].lng)], e: Math.round(solo.expected), m: solo.miss.map(Math.round),
+          r: soloAt.name, near: soloAt.inside ? 0 : 1,
+        },
+        two: {
+          p: ordered.pins.map((pin) => [round4(pin.lat), round4(pin.lng)]),
+          e: Math.round(team.expected),
+          s: +ordered.share.toFixed(3),
+          m: team.miss.map(Math.round),
+          d: ordered.dirs,
+          r: teamAt.map((t) => t.name),
+          near: teamAt.map((t) => (t.inside ? 0 : 1)),
+        },
+        ...encodeCells(fineMap),
+      },
+    };
+  };
+
   for (const c of [...byCountry.values()].sort((a, b) => a.cc.localeCompare(b.cc))) {
     // A code can gather several Natural Earth units (Cyprus and Northern Cyprus, say): the largest names it.
     names[c.cc] = NAME_OVERRIDES[c.cc] || [...c.nameArea.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  }
+  for (const c of [...byCountry.values()].sort((a, b) => a.cc.localeCompare(b.cc))) {
     if (c.cells.size === 0) continue;
     const cells = [...c.cells].sort((a, b) => a - b);
     const centers = cells.map(cellCenter);
@@ -456,24 +572,11 @@ async function main() {
     // Best single guess (the solo duel hedge): the spot that maximises the expected score over
     // where the country's locations fall. This is what "knowing the country and nothing else" is
     // worth. The team hedge is the best pair of spots when the better of two guesses counts.
-    const points = hedgePoints(fine.get(c.cc));
-    const solo = bestSoloHedge(points, { scaleKm: SCORE_SCALE_KM });
-    const team = bestTeamHedge(points, { scaleKm: SCORE_SCALE_KM });
+    const { solo, record } = hedgeRecord(c, countryFine(c), SCORE_SCALE_KM, c.points);
+    hedgesOut[c.cc] = record;
     const guess = [solo.pins[0].lat, solo.pins[0].lng];
     const distanceOf = new Map();
     for (let j = 0; j < cells.length; j++) distanceOf.set(cells[j], haversineKm(guess[0], guess[1], centers[j][0], centers[j][1]));
-    hedgesOut[c.cc] = {
-      n: c.points,
-      one: { p: [solo.pins[0].lat, solo.pins[0].lng], e: Math.round(solo.expected), m: solo.miss.map(Math.round) },
-      two: {
-        p: team.pins.map((pin) => [pin.lat, pin.lng]),
-        e: Math.round(team.expected),
-        s: +team.shares[0].toFixed(3),
-        m: team.miss.map(Math.round),
-      },
-      cells: cells.map((cell, i) => (i === 0 ? cell : cell - cells[i - 1])),
-    };
-    process.stdout.write(`\r  hedges: ${c.cc} (${points.length} weighted points)      `);
     const sortedAll = [...distanceOf.values()].sort((a, b) => a - b);
 
     countriesOut[c.cc] = {
@@ -496,8 +599,180 @@ async function main() {
       ];
     }
   }
-
   process.stdout.write('\n');
+
+  // ---- Hedges for maps whose distribution is published (data/maps/*.json) -------------------
+  // A map maker publishes how many of the map's locations fall in each country and subdivision,
+  // not the locations. Each subdivision's count is spread over its Street View, with a cell of
+  // the fine grid weighted by (coverage count)^alpha: alpha = 1 follows the density of coverage,
+  // alpha = 0 spreads evenly over the covered ground. Alpha is fitted, per map, as the value under
+  // which the subdivisions' coverage best predicts their published counts (multinomial likelihood).
+  const mapIndex = [];
+  const mapFiles = fs.existsSync(MAPS_DIR) ? fs.readdirSync(MAPS_DIR).filter((f) => f.endsWith('.json')).sort() : [];
+  if (mapFiles.length) {
+    const defs = mapFiles.map((file) => JSON.parse(fs.readFileSync(path.join(MAPS_DIR, file), 'utf8')));
+    // A country on a map that the coverage source lacks (Georgia and Kosovo, at the time of
+    // writing) gets its locations spread evenly over its land: the published subdivision counts
+    // still place them, only the roads inside each subdivision are unknown.
+    const noCoverage = new Set();
+    for (const def of defs) {
+      for (const cc of Object.keys(def.countries)) {
+        const c = byCountry.get(cc);
+        if (c && !c.regions.some((r) => fineByRegion.has(r.index))) noCoverage.add(cc);
+      }
+    }
+    for (const cc of noCoverage) {
+      for (const r of byCountry.get(cc).regions) {
+        const m = new Map();
+        const row0 = Math.max(0, Math.floor((r.fi.minY + 90) / FINE_DEG)), row1 = Math.min(FINE_ROWS - 1, Math.floor((r.fi.maxY + 90) / FINE_DEG));
+        const col0 = Math.max(0, Math.floor((r.fi.minX + 180) / FINE_DEG)), col1 = Math.min(FINE_COLS - 1, Math.floor((r.fi.maxX + 180) / FINE_DEG));
+        for (let row = row0; row <= row1; row++) {
+          const lat = -90 + (row + 0.5) * FINE_DEG;
+          for (let col = col0; col <= col1; col++) {
+            const lng = -180 + (col + 0.5) * FINE_DEG;
+            if (r.fi.contains(lng, lat)) m.set(row * FINE_COLS + col, [1, lat, lng]);
+          }
+        }
+        if (m.size === 0) {
+          const lat = (r.fi.minY + r.fi.maxY) / 2, lng = (r.fi.minX + r.fi.maxX) / 2;
+          m.set(Math.floor((lat + 90) / FINE_DEG) * FINE_COLS + Math.floor((lng + 180) / FINE_DEG), [1, lat, lng]);
+        }
+        fineByRegion.set(r.index, m);
+      }
+    }
+
+    const ALPHAS = Array.from({ length: 21 }, (_, i) => i / 20);
+    const regionPow = new Map(); // region index -> sum over its fine cells of count^alpha, per alpha
+    for (const [idx, m] of fineByRegion) {
+      const acc = new Float64Array(ALPHAS.length);
+      for (const [n] of m.values()) {
+        const ln = Math.log(n);
+        for (let a = 0; a < ALPHAS.length; a++) acc[a] += Math.exp(ALPHAS[a] * ln);
+      }
+      regionPow.set(idx, acc);
+    }
+
+    for (const def of defs) {
+      const scaleKm = def.maxErrorDistanceM / 10000;
+      const subs = new Map(Object.entries(def.subdivisions || {}).map(([k, v]) => [k, Number(v)]));
+      const available = new Set(subs.keys());
+      const counted = Object.values(def.countries).reduce((a: number, b) => a + Number(b), 0) as number;
+      console.log(`Map ${def.name}: ${counted.toLocaleString()} locations in ${Object.keys(def.countries).length} countries, scale ${scaleKm.toFixed(1)} km`);
+
+      // Regions and codes that match join into groups: a region can hold several codes and a code
+      // can span several regions.
+      const parent = new Map();
+      const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+      const join = (a, b) => {
+        if (!parent.has(a)) parent.set(a, a);
+        if (!parent.has(b)) parent.set(b, b);
+        const ra = find(a), rb = find(b);
+        if (ra !== rb) parent.set(ra, rb);
+      };
+      for (const r of regions) {
+        if (!regionPow.has(r.index) || !(Number(def.countries[r.cc]) > 0)) continue;
+        for (const code of subdivisionCodesFor(r.props, available)) join(`r${r.index}`, `s${code}`);
+      }
+      const groups = new Map();
+      for (const key of parent.keys()) {
+        const root = find(key);
+        let g = groups.get(root);
+        if (!g) groups.set(root, g = { regions: [], mass: 0 });
+        if (key[0] === 'r') g.regions.push(Number(key.slice(1))); else g.mass += subs.get(key.slice(1));
+      }
+
+      // Fit alpha on countries with two or more groups.
+      const perCountry = new Map();
+      for (const g of groups.values()) {
+        const ccs = new Set(g.regions.map((i) => regions[i].cc));
+        if (ccs.size !== 1) continue;
+        const cc = [...ccs][0];
+        if (!perCountry.has(cc)) perCountry.set(cc, []);
+        perCountry.get(cc).push(g);
+      }
+      const loglik = ALPHAS.map((_, a) => {
+        let ll = 0, n = 0;
+        for (const list of perCountry.values()) {
+          if (list.length < 2) continue;
+          const w = list.map((g) => g.regions.reduce((s, i) => s + regionPow.get(i)[a], 0));
+          const total = w.reduce((s, x) => s + x, 0);
+          list.forEach((g, j) => { ll += g.mass * Math.log(w[j] / total); n += g.mass; });
+        }
+        return ll / Math.max(1, n);
+      });
+      const ai = loglik.indexOf(Math.max(...loglik));
+      const alpha = ALPHAS[ai];
+      console.log(`  fitted alpha = ${alpha} (log-likelihood per location: ${[0, 4, 10, 20].map((a) => `alpha ${ALPHAS[a]}: ${loglik[a].toFixed(4)}`).join(', ')})`);
+
+      const mass = new Map();
+      for (const g of groups.values()) {
+        const total = g.regions.reduce((s, i) => s + regionPow.get(i)[ai], 0);
+        for (const i of g.regions) mass.set(i, (mass.get(i) || 0) + (g.mass * regionPow.get(i)[ai]) / total);
+      }
+
+      const out = {};
+      const missing = {};
+      let matched = 0;
+      for (const [cc, raw] of Object.entries(def.countries).sort((a, b) => a[0].localeCompare(b[0]))) {
+        const count = Number(raw);
+        const c = byCountry.get(cc);
+        const rs = c ? c.regions.filter((r) => regionPow.has(r.index)) : [];
+        if (!rs.length) { missing[cc] = count; continue; }
+        // Scale to the published country count; counts no region matched go to the regions no code matched.
+        const local = new Map(rs.map((r) => [r.index, mass.get(r.index) || 0]));
+        const assigned = [...local.values()].reduce((a, b) => a + b, 0);
+        const free = rs.filter((r) => !mass.has(r.index));
+        matched += Math.min(assigned, count);
+        if (count > assigned && free.length) {
+          const w = free.reduce((s, r) => s + regionPow.get(r.index)[ai], 0);
+          for (const r of free) local.set(r.index, ((count - assigned) * regionPow.get(r.index)[ai]) / w);
+        } else {
+          for (const [i, m] of local) local.set(i, (m * count) / assigned);
+        }
+        const fineMap = new Map();
+        for (const r of rs) {
+          const m = local.get(r.index);
+          if (!(m > 0)) continue;
+          const k = m / regionPow.get(r.index)[ai];
+          for (const [cell, [n, sLat, sLng]] of fineByRegion.get(r.index)) {
+            const w = k * Math.pow(n, alpha), lat = sLat / n, lng = sLng / n;
+            const acc = fineMap.get(cell);
+            if (acc) { acc[0] += w; acc[1] += w * lat; acc[2] += w * lng; } else fineMap.set(cell, [w, w * lat, w * lng]);
+          }
+        }
+        out[cc] = { ...hedgeRecord(c, fineMap, scaleKm, count).record, sh: +(count / counted).toFixed(5), ...(noCoverage.has(cc) ? { area: 1 } : {}) };
+      }
+      process.stdout.write('\n');
+
+      const fileName = `hedges-${def.slug}.json`;
+      fs.writeFileSync(path.join(OUT, fileName), JSON.stringify({
+        meta: {
+          generated,
+          scoreScaleKm: scaleKm,
+          cellDeg: CELL_DEG,
+          gridCols: GRID_COLS,
+          map: {
+            slug: def.slug, id: def.id, name: def.name, creator: def.creator, url: def.url, locations: def.locations,
+            counted, updated: def.updated, retrieved: def.retrieved, sources: def.sources,
+          },
+          alpha,
+          matchedShare: +(matched / counted).toFixed(4),
+          missing,
+          spreadOverLand: [...noCoverage].filter((cc) => cc in out).sort(),
+          fields: HEDGE_FIELDS + '; sh: share of the map\'s locations in the country; area: 1 when the coverage source has no data for the country and its locations are spread evenly over its land',
+          method: `Each country gets its published location count, split between its subdivisions by their published counts (${(100 * matched / counted).toFixed(1)}% of locations matched to a subdivision) and spread over each subdivision's Street View with cell weight (coverage count)^${alpha}. Pins maximise the expected round score 5000 * exp(-d / ${scaleKm.toFixed(1)} km), the map's scoring (team: the better of the two guesses counts).`,
+        },
+        countries: out,
+      }));
+      mapIndex.push({
+        slug: def.slug, name: def.name, file: fileName, creator: def.creator, url: def.url, locations: def.locations,
+        scoreScaleKm: +scaleKm.toFixed(1), countries: Object.keys(out).length,
+      });
+      console.log(`  ${(100 * matched / counted).toFixed(1)}% of locations matched to subdivisions; spread over land (no coverage data): ${[...noCoverage].join(', ') || 'none'}; not placed: ${Object.keys(missing).join(', ') || 'none'}; wrote ${fileName}`);
+      const us = out['US'];
+      if (us) console.log(`  US: solo ${us.one.p} (${us.one.r}, ${us.one.e}); team ${us.two.d[0]} ${us.two.p[0]} (${us.two.r[0]}), ${us.two.d[1]} ${us.two.p[1]} (${us.two.r[1]}), ${us.two.e}`);
+    }
+  }
 
   // ---- Simplified topology for the app ----------------------------------------------------
   console.log('Building topology ...');
@@ -602,7 +877,7 @@ async function main() {
 
   const coverage = {
     meta: {
-      generated: new Date().toISOString().slice(0, 10),
+      generated,
       newestCapture: newest,
       points: totalPoints,
       territories,
@@ -626,16 +901,22 @@ async function main() {
 
   const hedges = {
     meta: {
-      generated: coverage.meta.generated,
+      generated,
       scoreScaleKm: SCORE_SCALE_KM,
       cellDeg: CELL_DEG,
       gridCols: GRID_COLS,
-      fields: 'n: Street View locations in the source; one: solo hedge {p: [lat, lng], e: expected round score, m: miss distance km [median, 90th percentile, max]}; two: team hedge {p: [[lat, lng], [lat, lng]], e, s: share of locations the first pin is closer to, m}; cells: covered grid cells, delta-encoded',
-      method: 'Pins maximise the expected round score 5000 * exp(-d / scoreScaleKm) over the country\'s Street View locations (team: the better of the two guesses counts).',
+      map: { slug: 'world', name: 'World', locations: totalPoints },
+      fields: HEDGE_FIELDS,
+      method: 'Pins maximise the expected round score 5000 * exp(-d / scoreScaleKm) over the country\'s Street View locations, weighted by how much coverage each spot has (team: the better of the two guesses counts).',
     },
     countries: hedgesOut,
   };
   fs.writeFileSync(path.join(OUT, 'hedges.json'), JSON.stringify(hedges));
+  mapIndex.push({
+    slug: 'world', name: 'World', file: 'hedges.json', creator: null, url: 'https://www.geoguessr.com/maps/world',
+    locations: totalPoints, scoreScaleKm: +SCORE_SCALE_KM.toFixed(1), countries: Object.keys(hedgesOut).length,
+  });
+  fs.writeFileSync(path.join(OUT, 'hedge-maps.json'), JSON.stringify({ generated, maps: mapIndex }, null, 1));
 
   // ---- Report ----------------------------------------------------------------------------
   const covered = Object.entries(countriesOut).sort((a, b) => b[1].cells - a[1].cells);

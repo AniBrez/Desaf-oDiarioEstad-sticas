@@ -5,21 +5,26 @@ import { useApp } from '../data/store';
 import { ExportButtons, ExportMenu, Tiles } from '../export/ExportKit';
 import type { PdfLegendItem } from '../export/pdf';
 import { countryName } from '../geo/geo';
-import { decimalLatLng, formatLatLng, loadHedges, mapsLink, type CountryHedge, type Hedges } from '../geo/hedges';
+import {
+  cellCentre, coverNote, decimalLatLng, formatLatLng, loadHedgeMaps, loadHedges, mapsLink, regionLabel, sideName,
+  type CountryHedge, type HedgeMapInfo, type HedgePin, type Hedges, type TeamPin,
+} from '../geo/hedges';
 import { mercatorX, mercatorY } from '../geo/mercator';
 import { WorldMap, type MapMarker, type MapTarget, type WorldMapHandle } from '../map/WorldMap';
-import { compass, roundScore } from '../stats/hedge';
-import { fmtInt, fmtKm, fmtPct, fmtSigned } from '../util/format';
-import { navigate, useRoute } from '../util/hooks';
+import { roundScore } from '../stats/hedge';
+import { distanceKm } from '../stats/practice';
+import { fmtInt, fmtKm, fmtOne, fmtPct, fmtSigned } from '../util/format';
+import { href, navigate, useRoute } from '../util/hooks';
 
 type Mode = 'solo' | 'team';
 type Shade = 'coverage' | 'score' | 'gain';
 
-const PIN_A = '--series-1';
-const PIN_B = '--series-2';
+/** Team pins keep their colour across countries: blue is the western (or northern) pin, orange the other. */
+export const PIN_1 = '--series-1';
+export const PIN_2 = '--series-2';
 const SEQ_VARS = ['--seq-1', '--seq-2', '--seq-3', '--seq-4', '--seq-5', '--seq-6', '--seq-7'];
-/** Score bands around a solo pin, for the selected country. */
-const BANDS = [
+/** Score bands around a pin, for the selected country. */
+export const BANDS = [
   { min: 4500, label: '4,500+', colorVar: '--seq-7' },
   { min: 4000, label: '4,000–4,500', colorVar: '--seq-5' },
   { min: 3000, label: '3,000–4,000', colorVar: '--seq-4' },
@@ -27,19 +32,8 @@ const BANDS = [
   { min: 0, label: 'under 2,000', colorVar: '--seq-2' },
 ];
 
-function cellCentre(hedges: Hedges, cell: number): { lat: number; lng: number } {
-  const row = Math.floor(cell / hedges.gridCols), col = cell % hedges.gridCols;
-  return { lat: -90 + (row + 0.5) * hedges.cellDeg, lng: -180 + (col + 0.5) * hedges.cellDeg };
-}
-
-function haversine(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const r = Math.PI / 180;
-  const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2;
-  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)));
-}
-
-/** Where the map should look for a country: the middle 96% of its coverage. */
-function focusBox(hedges: Hedges, h: CountryHedge): [number, number, number, number] {
+/** Where the map should look for a country: the middle 96% of its locations. */
+export function focusBox(hedges: Hedges, h: CountryHedge): [number, number, number, number] {
   const xs = h.cells.map((c) => mercatorX(cellCentre(hedges, c).lng)).sort((a, b) => a - b);
   const ys = h.cells.map((c) => mercatorY(cellCentre(hedges, c).lat)).sort((a, b) => a - b);
   const q = (arr: number[], p: number) => arr[Math.min(arr.length - 1, Math.floor(p * arr.length))];
@@ -47,7 +41,18 @@ function focusBox(hedges: Hedges, h: CountryHedge): [number, number, number, num
   return [q(xs, 0.02) - pad, q(ys, 0.02) - pad, q(xs, 0.98) + pad, q(ys, 0.98) + pad];
 }
 
-function PinLine({ label, colorVar, pin, note }: { label: string; colorVar: string; pin: { lat: number; lng: number }; note?: string }) {
+/** "1,850 km" */
+const scaleText = (km: number) => `${fmtInt(km)} km`;
+
+/** The score formula of a map, as HTML. */
+export function ScoreFormula({ scaleKm }: { scaleKm: number }) {
+  return <span className="formula">5000 × e<sup>−d / {scaleText(scaleKm)}</sup></span>;
+}
+
+/** "Supersonic (slashP)" / "World" */
+export const mapTitle = (m: HedgeMapInfo) => (m.creator ? `${m.name} (by ${m.creator})` : m.name);
+
+export function PinLine({ label, colorVar, pin, title, note }: { label: string; colorVar: string; pin: HedgePin; title?: string; note?: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -60,7 +65,8 @@ function PinLine({ label, colorVar, pin, note }: { label: string; colorVar: stri
     <div className="pin-line">
       <span className="pin-badge" style={{ background: `var(${colorVar})` }} aria-hidden="true">{label}</span>
       <div style={{ minWidth: 0 }}>
-        <div className="num" style={{ fontWeight: 650 }}>{formatLatLng(pin)}</div>
+        {title && <div className="pin-title">{title}</div>}
+        <div className="num" style={{ fontWeight: title ? 500 : 650 }}>{formatLatLng(pin)}</div>
         {note && <div className="muted" style={{ fontSize: 13 }}>{note}</div>}
       </div>
       <span className="row" style={{ gap: 4, marginLeft: 'auto' }}>
@@ -71,25 +77,76 @@ function PinLine({ label, colorVar, pin, note }: { label: string; colorVar: stri
   );
 }
 
+/** "US-W · Utah" */
+export const pinName = (p: TeamPin) => `${p.id}${p.region ? ` · ${regionLabel(p.region, p.near)}` : ''}`;
+
+/** The maps with hedges, and the one the page shows (from the address, else the first). */
+export function useHedgeMap(param: string | null): { maps: HedgeMapInfo[] | null; map: HedgeMapInfo | null; hedges: Hedges | null; error: string | null } {
+  const [maps, setMaps] = useState<HedgeMapInfo[] | null>(null);
+  const [loaded, setLoaded] = useState<Hedges | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    loadHedgeMaps().then((m) => { if (!cancelled) setMaps(m); }).catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : 'The list of maps could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, []);
+  const map = maps ? maps.find((m) => m.slug === param) ?? maps[0] : null;
+  useEffect(() => {
+    if (!map) return;
+    let cancelled = false;
+    loadHedges(map).then((h) => { if (!cancelled) setLoaded(h); }).catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : 'The hedge data could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, [map]);
+  return { maps, map, hedges: loaded && map && loaded.map.slug === map.slug ? loaded : null, error };
+}
+
+export function MapPicker({ maps, map, onChange }: { maps: HedgeMapInfo[]; map: HedgeMapInfo; onChange: (slug: string) => void }) {
+  return (
+    <div className="filter">
+      <span className="filter-label">Map</span>
+      <Segmented<string> label="Map" value={map.slug} onChange={onChange} options={maps.map((m) => ({ value: m.slug, label: m.name }))} />
+    </div>
+  );
+}
+
+/** One line on where a map's pins come from. */
+export function MapSource({ hedges }: { hedges: Hedges }) {
+  const m = hedges.map;
+  if (m.slug === 'world') {
+    return (
+      <>Every Street View location ({fmtCompactMillions(m.locations)} from the public coverage dataset), scored like GeoGuessr's World map: <ScoreFormula scaleKm={hedges.scoreScaleKm} />.</>
+    );
+  }
+  return (
+    <>
+      <a href={m.url ?? undefined} target="_blank" rel="noreferrer">{m.name}</a>{m.creator ? ` by ${m.creator}` : ''}: {fmtInt(m.locations)} locations in {fmtInt(hedges.countries.size)} countries,
+      scored <ScoreFormula scaleKm={hedges.scoreScaleKm} /> (the map's own scale). Pins follow the map's published location counts by country and region.
+    </>
+  );
+}
+
+const fmtCompactMillions = (n: number) => (n >= 1e6 ? `${fmtOne(n / 1e6)} million` : fmtInt(n));
+
 export function DuelsView() {
   const { geo, geoError } = useApp();
   const route = useRoute();
-  const [hedges, setHedges] = useState<Hedges | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { maps, map, hedges, error } = useHedgeMap(route.params.get('map'));
   const [mode, setMode] = useState<Mode>('team');
   const [shade, setShade] = useState<Shade>('coverage');
   const mapHandle = useRef<WorldMapHandle | null>(null);
   const selectedCc = route.params.get('country');
 
-  useEffect(() => {
-    let cancelled = false;
-    loadHedges().then((h) => { if (!cancelled) setHedges(h); }).catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : 'The hedge data could not be loaded.'); });
-    return () => { cancelled = true; };
-  }, []);
   useEffect(() => { if (mode === 'solo' && shade === 'gain') setShade('score'); }, [mode, shade]);
 
-  const select = useCallback((cc: string | null) => navigate('duels', cc ? { country: cc } : {}), []);
+  const go = useCallback((slug: string | null, cc: string | null) => {
+    const params: Record<string, string> = {};
+    if (slug) params.map = slug;
+    if (cc) params.country = cc;
+    navigate('duels', params);
+  }, []);
+  const select = useCallback((cc: string | null) => go(map?.slug ?? null, cc), [go, map]);
   const selected = selectedCc && hedges ? hedges.countries.get(selectedCc) ?? null : null;
+  const hasShares = !!hedges && hedges.map.slug !== 'world';
 
   // ---- Map layers ---------------------------------------------------------------------------
   const valueOf = useCallback((h: CountryHedge): number => (
@@ -100,7 +157,7 @@ export function DuelsView() {
     if (!geo || !hedges) return null;
     const classes = new Int8Array(geo.regions.length).fill(-1);
     if (shade === 'coverage') {
-      for (const r of geo.regions) if (r.cells > 0) classes[r.idx] = 0;
+      for (const r of geo.regions) if (r.cells > 0 && hedges.countries.has(r.cc)) classes[r.idx] = 0;
       return { classes, colorVars: ['--duel-coverage'], scale: null };
     }
     const values = [...hedges.countries.values()].map(valueOf).sort((a, b) => a - b);
@@ -119,10 +176,11 @@ export function DuelsView() {
     if (!hedges) return [];
     const out: MapMarker[] = [];
     for (const h of hedges.countries.values()) {
-      if (mode === 'solo') out.push({ key: `${h.cc}:solo`, cc: h.cc, ...h.solo.pin, colorVar: PIN_A });
+      if (mode === 'solo') out.push({ key: `${h.cc}:solo`, cc: h.cc, ...h.solo.pin, colorVar: PIN_1 });
       else {
-        out.push({ key: `${h.cc}:A`, cc: h.cc, ...h.team.pins[0], colorVar: PIN_A, label: 'A' });
-        out.push({ key: `${h.cc}:B`, cc: h.cc, ...h.team.pins[1], colorVar: PIN_B, label: 'B' });
+        const [p1, p2] = h.team.pins;
+        out.push({ key: `${h.cc}:1`, cc: h.cc, ...p1.pin, colorVar: PIN_1, label: p1.dir });
+        out.push({ key: `${h.cc}:2`, cc: h.cc, ...p2.pin, colorVar: PIN_2, label: p2.dir });
       }
     }
     return out;
@@ -134,21 +192,21 @@ export function DuelsView() {
       const [a, b] = selected.team.pins;
       return {
         cells: selected.cells,
-        classes: selected.cells.map((c) => { const p = cellCentre(hedges, c); return haversine(p, a) <= haversine(p, b) ? 0 : 1; }),
+        classes: selected.cells.map((c) => { const p = cellCentre(hedges, c); return distanceKm(p, a.pin) <= distanceKm(p, b.pin) ? 0 : 1; }),
         colorVars: ['--pin-a-area', '--pin-b-area'],
       };
     }
     return {
       cells: selected.cells,
       classes: selected.cells.map((c) => {
-        const s = roundScore(haversine(cellCentre(hedges, c), selected.solo.pin), hedges.scoreScaleKm);
+        const s = roundScore(distanceKm(cellCentre(hedges, c), selected.solo.pin), hedges.scoreScaleKm);
         return BANDS.findIndex((band) => s >= band.min);
       }),
       colorVars: BANDS.map((b) => b.colorVar),
     };
   }, [hedges, selected, mode]);
 
-  const focus = useMemo(() => (hedges && selected ? { key: `${selected.cc}`, bbox: focusBox(hedges, selected) } : { key: 'world', bbox: [0, mercatorY(81.5), 1, mercatorY(-57.5)] as [number, number, number, number] }), [hedges, selected]);
+  const focus = useMemo(() => (hedges && selected ? { key: `${hedges.map.slug}:${selected.cc}`, bbox: focusBox(hedges, selected) } : { key: 'world', bbox: [0, mercatorY(81.5), 1, mercatorY(-57.5)] as [number, number, number, number] }), [hedges, selected]);
 
   // ---- Tooltip ------------------------------------------------------------------------------
   const tooltip = useCallback((target: MapTarget) => {
@@ -156,32 +214,39 @@ export function DuelsView() {
     const h = hedges.countries.get(target.cc);
     const name = countryName(target.cc, geo?.countries.get(target.cc)?.name);
     if (!h) {
-      return <><div className="tooltip-title"><Place cc={target.cc} name={name} /></div><div className="secondary">No Street View here, so it never comes up.</div></>;
+      return <><div className="tooltip-title"><Place cc={target.cc} name={name} /></div><div className="secondary">{hedges.map.slug === 'world' ? 'No Street View here, so it never comes up.' : `Not on ${hedges.map.name}.`}</div></>;
     }
-    const which = target.marker?.endsWith(':A') ? 'A' : target.marker?.endsWith(':B') ? 'B' : null;
+    const share = h.share !== null ? <TooltipRow label={`Share of ${hedges.map.name} rounds`} value={fmtPct(h.share, h.share < 0.01 ? 2 : 1)} /> : null;
     if (mode === 'solo') {
       return (
         <>
           <div className="tooltip-title"><Place cc={target.cc} name={name} /></div>
-          <div className="tooltip-sub">Solo hedge {formatLatLng(h.solo.pin)}</div>
+          <div className="tooltip-sub">Solo hedge {formatLatLng(h.solo.pin)}{h.solo.region ? ` (${regionLabel(h.solo.region, h.solo.near)})` : ''}</div>
           <div className="tooltip-big">{fmtInt(h.solo.expected)}</div>
           <div className="tooltip-sub">expected round score when guessing there</div>
           <TooltipRow label="Typical miss" value={fmtKm(h.solo.miss[0])} />
           <TooltipRow label="9 rounds in 10 within" value={fmtKm(h.solo.miss[1])} />
+          {share}
           <div className="tooltip-sub" style={{ margin: '6px 0 0' }}>Click for the details and to see how the score drops across the country.</div>
         </>
       );
     }
-    const [a, b] = h.team.pins;
+    const [p1, p2] = h.team.pins;
+    const which = target.marker?.endsWith(':1') ? p1 : target.marker?.endsWith(':2') ? p2 : null;
     return (
       <>
         <div className="tooltip-title"><Place cc={target.cc} name={name} /></div>
-        {which && <div className="tooltip-sub">Pin {which}: {formatLatLng(which === 'A' ? a : b)}</div>}
+        {which && <div className="tooltip-sub">{pinName(which)}: {formatLatLng(which.pin)}</div>}
         <div className="tooltip-big">{fmtInt(h.team.expected)}</div>
         <div className="tooltip-sub">expected team score with both pins · {fmtSigned(h.team.expected - h.solo.expected)} vs one pin</div>
-        <TooltipRow color={`var(${PIN_A})`} label={`A covers (${compass(b, a)})`} value={fmtPct(h.team.shareA)} />
-        <TooltipRow color={`var(${PIN_B})`} label={`B covers (${compass(a, b)})`} value={fmtPct(1 - h.team.shareA)} />
+        {h.team.together ? <TooltipRow label={`${p1.id} and ${p2.id}`} value="same spot" /> : (
+          <>
+            <TooltipRow color={`var(${PIN_1})`} label={`${p1.id} covers (${sideName(p1.dir)})`} value={fmtPct(p1.share)} />
+            <TooltipRow color={`var(${PIN_2})`} label={`${p2.id} covers (${sideName(p2.dir)})`} value={fmtPct(p2.share)} />
+          </>
+        )}
         <TooltipRow label="Typical miss" value={`${fmtKm(h.team.miss[0])} (solo ${fmtKm(h.solo.miss[0])})`} />
+        {share}
       </>
     );
   }, [hedges, mode, geo]);
@@ -191,51 +256,66 @@ export function DuelsView() {
   const columns: Column<CountryHedge>[] = [
     { key: 'name', header: 'Country', sort: (h) => countryName(h.cc), csv: (h) => countryName(h.cc), render: (h) => <Place cc={h.cc} /> },
     { key: 'code', header: 'Code', csv: (h) => h.cc, render: (h) => <span className="muted">{h.cc}</span> },
-    { key: 'solo', header: 'Solo pin', csv: false, render: (h) => <span className="num">{formatLatLng(h.solo.pin)}</span> },
+    ...(hasShares ? [{ key: 'share', header: 'Share of rounds', csvHeader: 'Share of the map\'s rounds (%)', align: 'right' as const, sort: (h: CountryHedge) => h.share ?? 0, csv: (h: CountryHedge) => +(100 * (h.share ?? 0)).toFixed(3), render: (h: CountryHedge) => fmtPct(h.share ?? 0, (h.share ?? 0) < 0.01 ? 2 : 1) }] : []),
+    { key: 'solo', header: 'Solo pin', csv: false, render: (h) => <span><span className="num">{formatLatLng(h.solo.pin)}</span>{h.solo.region && <span className="muted"> · {regionLabel(h.solo.region, h.solo.near)}</span>}</span> },
     { key: 'soloLat', header: 'Solo lat', csv: (h) => h.solo.pin.lat, render: () => null },
     { key: 'soloLng', header: 'Solo lng', csv: (h) => h.solo.pin.lng, render: () => null },
+    { key: 'soloRegion', header: 'Solo pin region', csv: (h) => regionLabel(h.solo.region, h.solo.near), render: () => null },
     { key: 'soloE', header: 'Solo expected', align: 'right', sort: (h) => h.solo.expected, render: (h) => fmtInt(h.solo.expected) },
     { key: 'soloMiss', header: 'Solo typical miss', csvHeader: 'Solo median miss (km)', align: 'right', sort: (h) => h.solo.miss[0], render: (h) => fmtKm(h.solo.miss[0]) },
     { key: 'soloMiss90', header: 'Solo 90% miss (km)', csv: (h) => h.solo.miss[1], render: () => null },
-    { key: 'a', header: 'Team pin A', csv: false, render: (h) => <span className="place"><Dot color={`var(${PIN_A})`} /><span className="num">{formatLatLng(h.team.pins[0])}</span></span> },
-    { key: 'b', header: 'Team pin B', csv: false, render: (h) => <span className="place"><Dot color={`var(${PIN_B})`} /><span className="num">{formatLatLng(h.team.pins[1])}</span></span> },
-    { key: 'aLat', header: 'Pin A lat', csv: (h) => h.team.pins[0].lat, render: () => null },
-    { key: 'aLng', header: 'Pin A lng', csv: (h) => h.team.pins[0].lng, render: () => null },
-    { key: 'bLat', header: 'Pin B lat', csv: (h) => h.team.pins[1].lat, render: () => null },
-    { key: 'bLng', header: 'Pin B lng', csv: (h) => h.team.pins[1].lng, render: () => null },
-    { key: 'share', header: 'A covers', csvHeader: 'Pin A share of locations (%)', align: 'right', sort: (h) => h.team.shareA, csv: (h) => +(100 * h.team.shareA).toFixed(1), render: (h) => fmtPct(h.team.shareA) },
+    { key: 'p1', header: 'Team pin 1 (west/north)', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[0]} colorVar={PIN_1} /> },
+    { key: 'p2', header: 'Team pin 2', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[1]} colorVar={PIN_2} /> },
+    { key: 'p1Id', header: 'Pin 1 name', csv: (h) => h.team.pins[0].id, render: () => null },
+    { key: 'p1Region', header: 'Pin 1 region', csv: (h) => regionLabel(h.team.pins[0].region, h.team.pins[0].near), render: () => null },
+    { key: 'p1Lat', header: 'Pin 1 lat', csv: (h) => h.team.pins[0].pin.lat, render: () => null },
+    { key: 'p1Lng', header: 'Pin 1 lng', csv: (h) => h.team.pins[0].pin.lng, render: () => null },
+    { key: 'p2Id', header: 'Pin 2 name', csv: (h) => h.team.pins[1].id, render: () => null },
+    { key: 'p2Region', header: 'Pin 2 region', csv: (h) => regionLabel(h.team.pins[1].region, h.team.pins[1].near), render: () => null },
+    { key: 'p2Lat', header: 'Pin 2 lat', csv: (h) => h.team.pins[1].pin.lat, render: () => null },
+    { key: 'p2Lng', header: 'Pin 2 lng', csv: (h) => h.team.pins[1].pin.lng, render: () => null },
+    { key: 'p1Share', header: 'Pin 1 covers', csvHeader: 'Pin 1 share of locations (%)', align: 'right', sort: (h) => h.team.pins[0].share, csv: (h) => +(100 * h.team.pins[0].share).toFixed(1), render: (h) => fmtPct(h.team.pins[0].share) },
     { key: 'teamE', header: 'Team expected', align: 'right', sort: (h) => h.team.expected, render: (h) => fmtInt(h.team.expected) },
     { key: 'gain', header: 'Gain from 2nd pin', align: 'right', sort: (h) => h.team.expected - h.solo.expected, render: (h) => fmtSigned(h.team.expected - h.solo.expected) },
     { key: 'teamMiss', header: 'Team median miss (km)', csv: (h) => h.team.miss[0], render: () => null },
-    { key: 'locations', header: 'Street View locations', csv: (h) => h.locations, render: () => null },
+    { key: 'locations', header: hasShares ? 'Locations on the map' : 'Street View locations', csv: (h) => h.locations, render: () => null },
+    { key: 'spread', header: 'Spread over land (no coverage data)', csv: (h) => (h.spreadOverLand ? 'yes' : ''), render: () => null },
   ];
+  const csvOnly = new Set(['soloLat', 'soloLng', 'soloRegion', 'soloMiss90', 'p1Id', 'p1Region', 'p1Lat', 'p1Lng', 'p2Id', 'p2Region', 'p2Lat', 'p2Lng', 'teamMiss', 'locations', 'spread']);
   // Columns with no cells on screen exist only for the CSV.
-  const shownColumns = columns.filter((c) => !['soloLat', 'soloLng', 'soloMiss90', 'aLat', 'aLng', 'bLat', 'bLng', 'teamMiss', 'locations'].includes(c.key));
-  const csvColumns = columns;
+  const shownColumns = columns.filter((c) => !csvOnly.has(c.key));
 
   // ---- Summary -----------------------------------------------------------------------------------
   const summary = useMemo(() => {
     if (!hedges) return null;
     const list = [...hedges.countries.values()];
     const total = list.reduce((s, h) => s + h.locations, 0);
-    const mean = (f: (h: CountryHedge) => number) => list.reduce((s, h) => s + f(h), 0) / list.length;
-    const biggestGain = [...list].filter((h) => h.locations >= 1000).sort((a, b) => (b.team.expected - b.solo.expected) - (a.team.expected - a.solo.expected))[0];
-    const hardest = [...list].filter((h) => h.locations >= 1000).sort((a, b) => a.solo.expected - b.solo.expected)[0];
+    // On a map with a published distribution, averages are over its rounds (common countries count more).
+    const weightOf = (h: CountryHedge) => (h.share ?? 1);
+    const weightSum = list.reduce((s, h) => s + weightOf(h), 0);
+    const mean = (f: (h: CountryHedge) => number) => list.reduce((s, h) => s + weightOf(h) * f(h), 0) / weightSum;
+    const big = list.filter((h) => (h.share !== null ? h.share >= 0.005 : h.locations >= 1000));
+    const biggestGain = [...big].sort((a, b) => (b.team.expected - b.solo.expected) - (a.team.expected - a.solo.expected))[0];
+    const hardest = [...big].sort((a, b) => a.solo.expected - b.solo.expected)[0];
     return { count: list.length, total, soloMean: mean((h) => h.solo.expected), teamMean: mean((h) => h.team.expected), biggestGain, hardest };
   }, [hedges]);
 
   if (error || geoError) return <Card><Empty title="The duel data could not be loaded">{error ?? geoError}</Empty></Card>;
-  if (!geo || !hedges || !painted || !summary) return <Card><Empty title="Loading map data…" /></Card>;
+  if (!geo || !maps || !map || !hedges || !painted || !summary) return <Card><Empty title="Loading map data…" /></Card>;
 
   const legendItems: PdfLegendItem[] = mode === 'team'
-    ? [{ label: 'Pin A (first teammate)', color: `var(${PIN_A})`, kind: 'dot' }, { label: 'Pin B (second teammate)', color: `var(${PIN_B})`, kind: 'dot' }]
-    : [{ label: 'Solo hedge pin', color: `var(${PIN_A})`, kind: 'dot' }];
-  if (selected && mode === 'team') legendItems.push({ label: 'Locations closer to A', color: 'var(--pin-a-area)', kind: 'box' }, { label: 'Locations closer to B', color: 'var(--pin-b-area)', kind: 'box' });
+    ? [{ label: 'Pin 1: the western (or northern) teammate', color: `var(${PIN_1})`, kind: 'dot' }, { label: 'Pin 2: the other teammate', color: `var(${PIN_2})`, kind: 'dot' }]
+    : [{ label: 'Solo hedge pin', color: `var(${PIN_1})`, kind: 'dot' }];
+  if (selected && mode === 'team') legendItems.push({ label: `Locations closer to ${selected.team.pins[0].id}`, color: 'var(--pin-a-area)', kind: 'box' }, { label: `Locations closer to ${selected.team.pins[1].id}`, color: 'var(--pin-b-area)', kind: 'box' });
   if (selected && mode === 'solo') for (const b of BANDS) legendItems.push({ label: `Score from the pin: ${b.label}`, color: `var(${b.colorVar})`, kind: 'box' });
-  if (shade === 'coverage') legendItems.push({ label: 'Street View coverage', color: 'var(--duel-coverage)', kind: 'box' });
+  if (shade === 'coverage') legendItems.push({ label: hasShares ? `Countries on ${hedges.map.name}` : 'Street View coverage', color: 'var(--duel-coverage)', kind: 'box' });
   const shadeTitle = shade === 'gain' ? 'Points gained by a second pin' : mode === 'team' ? 'Expected team score' : 'Expected score at the pin';
   const name = selected ? countryName(selected.cc, geo.countries.get(selected.cc)?.name) : null;
   const options = [...hedges.countries.values()].map((h) => ({ cc: h.cc, name: countryName(h.cc, geo.countries.get(h.cc)?.name) })).sort((a, b) => a.name.localeCompare(b.name));
+  const mapLabel = hedges.map.name;
+  const contextLine = `Duels · ${mapLabel} · scoring: 5000 × e^(−distance / ${scaleText(hedges.scoreScaleKm)})`;
+  const [p1, p2] = selected ? selected.team.pins : [null, null];
+  const spreadNames = [...hedges.countries.values()].filter((h) => h.spreadOverLand).map((h) => countryName(h.cc, geo.countries.get(h.cc)?.name));
 
   return (
     <>
@@ -244,51 +324,55 @@ export function DuelsView() {
           <h2 className="page-title">Duels: where to hedge</h2>
           <p className="page-lede" style={{ marginBottom: 0 }}>
             You know the country but not the region: where do you click? Each pin is the spot with the highest expected score over
-            all of the country's Street View locations. In team duels the team keeps its better guess, so two teammates should split the country.
+            where the map's locations fall in that country. In team duels the team keeps its better guess, so two teammates should split the country.
           </p>
         </div>
-        <ExportMenu />
+        <div className="row" style={{ gap: 10, alignItems: 'flex-end' }}>
+          <MapPicker maps={maps} map={map} onChange={(slug) => go(slug, selected?.cc ?? null)} />
+          <ExportMenu />
+        </div>
       </div>
+      <p className="note map-source"><MapSource hedges={hedges} /> <a href={href('practice', { map: map.slug })}>Practise hedging on {mapLabel} →</a></p>
 
       <Tiles title="Summary">
-        <StatTile label="Countries and territories" value={fmtInt(summary.count)} note={`${fmtInt(summary.total)} Street View locations`} />
-        <StatTile label="Average solo hedge" value={fmtInt(summary.soloMean)} note="expected points per round, per country" />
+        <StatTile label={hasShares ? `Countries on ${mapLabel}` : 'Countries and territories'} value={fmtInt(summary.count)} note={hasShares ? `${fmtInt(hedges.map.locations)} locations` : `${fmtInt(summary.total)} Street View locations`} />
+        <StatTile label="Average solo hedge" value={fmtInt(summary.soloMean)} note={hasShares ? 'expected points per round, over the map\'s rounds' : 'expected points per round, per country'} />
         <StatTile label="Average team hedge" value={fmtInt(summary.teamMean)} note={`${fmtSigned(summary.teamMean - summary.soloMean)} from the second pin`} />
-        <StatTile label="Most to gain from splitting" value={countryName(summary.biggestGain.cc)} note={`${fmtSigned(summary.biggestGain.team.expected - summary.biggestGain.solo.expected)} points per round`} />
-        <StatTile label="Hardest to hedge" value={countryName(summary.hardest.cc)} note={`${fmtInt(summary.hardest.solo.expected)} expected with one pin`} />
+        {summary.biggestGain && <StatTile label="Most to gain from splitting" value={countryName(summary.biggestGain.cc)} note={`${fmtSigned(summary.biggestGain.team.expected - summary.biggestGain.solo.expected)} points per round`} />}
+        {summary.hardest && <StatTile label="Hardest to hedge" value={countryName(summary.hardest.cc)} note={`${fmtInt(summary.hardest.solo.expected)} expected with one pin`} />}
       </Tiles>
 
       <Card
-        title={name ? `${name}: ${mode === 'team' ? 'team hedge' : 'solo hedge'}` : mode === 'team' ? 'Team duel hedges (two pins)' : 'Solo duel hedges (one pin)'}
+        title={name ? `${name}: ${mode === 'team' ? 'team hedge' : 'solo hedge'}` : mode === 'team' ? `Team duel hedges on ${mapLabel} (two pins)` : `Solo duel hedges on ${mapLabel} (one pin)`}
         subtitle={selected
           ? (mode === 'team'
-            ? 'Coloured by which teammate is closer for each part of the coverage.'
+            ? 'Coloured by which teammate is closer for each part of the country.'
             : 'Coloured by the score you would get from the pin if the location were there.')
           : 'Hover a pin or a country for the numbers; click one to zoom in.'}
         actions={(
           <ExportButtons
             item={{
-              title: name ? `${name} ${mode} hedge map` : `${mode === 'team' ? 'Team' : 'Solo'} duel hedge map`,
+              title: name ? `${name} ${mode} hedge map (${mapLabel})` : `${mode === 'team' ? 'Team' : 'Solo'} duel hedge map (${mapLabel})`,
               pdf: () => {
                 const canvas = mapHandle.current?.toCanvas({ scale: 2 });
                 if (!canvas) return null;
                 return {
-                  title: name ? `${name}: where to hedge (${mode === 'team' ? 'team duels, two pins' : 'solo duels, one pin'})` : mode === 'team' ? 'Team duels: where two teammates should hedge' : 'Duels: where to hedge in each country',
-                  subtitle: selected
+                  title: name ? `${name}: where to hedge on ${mapLabel} (${mode === 'team' ? 'team duels, two pins' : 'solo duels, one pin'})` : mode === 'team' ? `Team duels on ${mapLabel}: where two teammates should hedge` : `Duels on ${mapLabel}: where to hedge in each country`,
+                  subtitle: selected && p1 && p2
                     ? (mode === 'team'
-                      ? `Pin A ${formatLatLng(selected.team.pins[0])} covers ${fmtPct(selected.team.shareA)} of locations, pin B ${formatLatLng(selected.team.pins[1])} the rest. Expected team score ${fmtInt(selected.team.expected)} (one pin: ${fmtInt(selected.solo.expected)}).`
-                      : `Pin ${formatLatLng(selected.solo.pin)}. Expected score ${fmtInt(selected.solo.expected)}; typical miss ${fmtKm(selected.solo.miss[0])}.`)
-                    : 'Each pin maximises the expected round score over the country\'s Street View locations (World map scoring).',
-                  context: 'Duels · scoring: 5000 × e^(−distance / 1,492 km)',
+                      ? `${pinName(p1)} ${formatLatLng(p1.pin)} covers ${fmtPct(p1.share)} of locations; ${pinName(p2)} ${formatLatLng(p2.pin)} the rest. Expected team score ${fmtInt(selected.team.expected)} (one pin: ${fmtInt(selected.solo.expected)}).`
+                      : `Pin ${formatLatLng(selected.solo.pin)}${selected.solo.region ? ` (${regionLabel(selected.solo.region, selected.solo.near)})` : ''}. Expected score ${fmtInt(selected.solo.expected)}; typical miss ${fmtKm(selected.solo.miss[0])}.`)
+                    : `Each pin maximises the expected round score over where ${mapLabel}'s locations fall in the country.`,
+                  context: contextLine,
                   legend: legendItems,
                   scale: painted.scale ? pdfScale(painted.scale, shade === 'gain' ? (v) => fmtSigned(v) : fmtInt, shadeTitle) : undefined,
                   graphic: { kind: 'canvas', canvas },
                 };
               },
               csv: () => [{
-                name: 'hedges',
-                columns: ['Country', 'Code', 'Solo lat', 'Solo lng', 'Solo expected', 'Pin A lat', 'Pin A lng', 'Pin B lat', 'Pin B lng', 'Pin A share (%)', 'Team expected'],
-                rows: [...hedges.countries.values()].filter((h) => !selected || h.cc === selected.cc).map((h) => [countryName(h.cc), h.cc, h.solo.pin.lat, h.solo.pin.lng, h.solo.expected, h.team.pins[0].lat, h.team.pins[0].lng, h.team.pins[1].lat, h.team.pins[1].lng, +(100 * h.team.shareA).toFixed(1), h.team.expected]),
+                name: `hedges ${map.slug}`,
+                columns: ['Country', 'Code', 'Solo lat', 'Solo lng', 'Solo expected', 'Pin 1 name', 'Pin 1 lat', 'Pin 1 lng', 'Pin 2 name', 'Pin 2 lat', 'Pin 2 lng', 'Pin 1 share (%)', 'Team expected'],
+                rows: [...hedges.countries.values()].filter((h) => !selected || h.cc === selected.cc).map((h) => [countryName(h.cc), h.cc, h.solo.pin.lat, h.solo.pin.lng, h.solo.expected, h.team.pins[0].id, h.team.pins[0].pin.lat, h.team.pins[0].pin.lng, h.team.pins[1].id, h.team.pins[1].pin.lat, h.team.pins[1].pin.lng, +(100 * h.team.pins[0].share).toFixed(1), h.team.expected]),
               }],
             }}
           />
@@ -303,7 +387,7 @@ export function DuelsView() {
               value={shade}
               onChange={setShade}
               options={[
-                { value: 'coverage', label: 'Coverage only' },
+                { value: 'coverage', label: hasShares ? 'On the map' : 'Coverage only' },
                 { value: 'score', label: 'Expected score' },
                 ...(mode === 'team' ? [{ value: 'gain' as const, label: 'Gain from 2nd pin' }] : []),
               ]}
@@ -330,93 +414,136 @@ export function DuelsView() {
           smallCountryMarkers={false}
           tooltip={tooltip}
           onPick={(t) => { if (hedges.countries.has(t.cc)) select(t.cc); }}
-          ariaLabel={mode === 'team' ? 'Map of the best pair of hedge pins in every country' : 'Map of the best hedge pin in every country'}
+          ariaLabel={mode === 'team' ? `Map of the best pair of hedge pins in every country on ${mapLabel}` : `Map of the best hedge pin in every country on ${mapLabel}`}
         />
         <div className="scale-legend">
           {mode === 'team'
-            ? <><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_A})` }}>A</span>Pin A</span><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_B})` }}>B</span>Pin B</span></>
-            : <span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_A})` }} />Hedge pin</span>}
-          {selected && mode === 'team' && <><span className="swatch"><i style={{ background: 'var(--pin-a-area)' }} />closer to A</span><span className="swatch"><i style={{ background: 'var(--pin-b-area)' }} />closer to B</span></>}
+            ? <><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_1})` }}>W</span>Pin 1: the western (or northern) one</span><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_2})` }}>E</span>Pin 2: the other</span></>
+            : <span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_1})` }} />Hedge pin</span>}
+          {selected && mode === 'team' && p1 && p2 && <><span className="swatch"><i style={{ background: 'var(--pin-a-area)' }} />closer to {p1.id}</span><span className="swatch"><i style={{ background: 'var(--pin-b-area)' }} />closer to {p2.id}</span></>}
           {selected && mode === 'solo' && <><span>Score from the pin:</span>{BANDS.map((b) => <span className="swatch" key={b.label}><i style={{ background: `var(${b.colorVar})` }} />{b.label}</span>)}</>}
-          {shade === 'coverage' && <span className="swatch"><i style={{ background: 'var(--duel-coverage)' }} />Street View coverage</span>}
+          {shade === 'coverage' && <span className="swatch"><i style={{ background: 'var(--duel-coverage)' }} />{hasShares ? `Countries on ${mapLabel}` : 'Street View coverage'}</span>}
         </div>
         {painted.scale && <ScaleLegend scale={painted.scale} format={shade === 'gain' ? (v) => fmtSigned(v) : fmtInt} title={shadeTitle} />}
-        {selected && (
+        {selected && p1 && p2 && (
           <div className="duel-detail">
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <h3 className="card-title" style={{ fontSize: 15 }}><Place cc={selected.cc} name={name ?? selected.cc} /></h3>
-              <button type="button" className="btn small" onClick={() => select(null)}>Back to the world</button>
+              <span className="row" style={{ gap: 6 }}>
+                <a className="btn small" href={href('practice', { map: map.slug, countries: selected.cc })}>Practise {name}</a>
+                <button type="button" className="btn small" onClick={() => select(null)}>Back to the world</button>
+              </span>
             </div>
             <div className="grid two" style={{ marginTop: 10 }}>
               <div className="stack" style={{ gap: 8 }}>
                 <h4 className="detail-head">Solo duels: one pin</h4>
-                <PinLine label="" colorVar={PIN_A} pin={selected.solo.pin} />
+                <PinLine label="" colorVar={PIN_1} pin={selected.solo.pin} title={selected.solo.region ? regionLabel(selected.solo.region, selected.solo.near) : undefined} />
                 <dl className="kv">
                   <dt>Expected score</dt><dd>{fmtInt(selected.solo.expected)}</dd>
                   <dt>Typical miss</dt><dd>{fmtKm(selected.solo.miss[0])}</dd>
                   <dt>9 rounds in 10 within</dt><dd>{fmtKm(selected.solo.miss[1])}</dd>
                   <dt>Farthest location</dt><dd>{fmtKm(selected.solo.miss[2])}</dd>
+                  {selected.share !== null && <><dt>Share of {mapLabel} rounds</dt><dd>{fmtPct(selected.share, selected.share < 0.01 ? 2 : 1)}</dd></>}
                 </dl>
               </div>
               <div className="stack" style={{ gap: 8 }}>
                 <h4 className="detail-head">Team duels: two pins</h4>
-                <PinLine label="A" colorVar={PIN_A} pin={selected.team.pins[0]} note={`Covers ${fmtPct(selected.team.shareA)} of locations, to the ${compass(selected.team.pins[1], selected.team.pins[0])}`} />
-                <PinLine label="B" colorVar={PIN_B} pin={selected.team.pins[1]} note={`Covers ${fmtPct(1 - selected.team.shareA)} of locations, to the ${compass(selected.team.pins[0], selected.team.pins[1])}`} />
+                {[p1, p2].map((p, i) => (
+                  <PinLine
+                    key={p.id}
+                    label={p.dir}
+                    colorVar={i === 0 ? PIN_1 : PIN_2}
+                    pin={p.pin}
+                    title={pinName(p)}
+                    note={coverNote(selected.team, i as 0 | 1)}
+                  />
+                ))}
                 <dl className="kv">
                   <dt>Expected team score</dt><dd>{fmtInt(selected.team.expected)} <span className="muted">({fmtSigned(selected.team.expected - selected.solo.expected)} vs one pin)</span></dd>
                   <dt>Typical miss</dt><dd>{fmtKm(selected.team.miss[0])}</dd>
                   <dt>9 rounds in 10 within</dt><dd>{fmtKm(selected.team.miss[1])}</dd>
                 </dl>
+                {selected.team.together ? (
+                  <p className="callout"><strong>Call it:</strong> both of you guess the same spot. All of {name}'s {mapLabel} locations are in one place.</p>
+                ) : (
+                  <p className="callout">
+                    <strong>Call it:</strong> “I’m {p1.id}, you’re {p2.id}.” Agree once that one of you always takes the blue pin (the western one, or the northern one
+                    when a country splits north–south) and the other the orange one, and you never need to discuss it mid-round.
+                  </p>
+                )}
               </div>
             </div>
             <p className="note" style={{ marginTop: 10 }}>
-              Pins can land in the sea or across a border: that is fine, GeoGuessr scores any click by its distance. Based on {fmtInt(selected.locations)} Street View locations.
+              Pins can land in the sea or across a border: that is fine, GeoGuessr scores any click by its distance.{' '}
+              {selected.spreadOverLand
+                ? `The coverage dataset has no data for ${name}, so its ${fmtInt(selected.locations)} ${mapLabel} locations are spread evenly over the land of each region, by the map's own counts per region.`
+                : hasShares ? `Based on ${mapLabel}'s ${fmtInt(selected.locations)} locations in ${name}, placed by its published counts per region.` : `Based on ${fmtInt(selected.locations)} Street View locations.`}
             </p>
           </div>
         )}
         <details className="explain">
           <summary>How the pins are worked out</summary>
           <p>
-            A duel round on a world map scores 5000 × e<sup>−d / 1,492 km</sup> for a guess <em>d</em> away, and damage follows the difference in score.
-            For every country, the pin is the spot that maximises the average of that score over the country's Street View locations
-            ({fmtInt(summary.total)} locations from the public coverage dataset, weighted by how much coverage each area has). That is a "centre" of the
-            coverage that leans towards where coverage is dense and is barely pulled by far-off outliers: a 3,000 km miss and a 6,000 km miss both score
-            close to nothing, so it is not worth sacrificing the bulk of the country to hedge towards Alaska or the Canary Islands.
+            A duel round scores <ScoreFormula scaleKm={hedges.scoreScaleKm} /> for a guess <em>d</em> away, where the scale is a tenth of the map's size
+            ({hasShares ? `${mapLabel}'s, from its GeoGuessr page` : 'the World map\'s'}); damage follows the difference in score. For every country, the pin is the
+            spot that maximises the average of that score over where the map's locations fall in the country. That is a "centre" of the locations that is barely
+            pulled by far-off outliers: a 3,000 km miss and a 6,000 km miss both score little, so it is not worth sacrificing the bulk of the country to hedge towards them.
           </p>
           <p>
             In team duels a team's round score is its best guess, so the two pins maximise the average of the <em>better</em> of the two scores. The result splits
-            the country into two halves, each teammate covering one. The optimiser starts from many candidate spots, refines each pair, and keeps the best; pins
-            are free to sit in the sea when that scores better.
+            the country in two, one teammate covering each part. The optimiser starts from many candidate spots, refines each pair, and keeps the best; pins are
+            free to sit in the sea when that scores better. Each pin is named by the country and its side of the other (US-W and US-E, BR-NE and BR-SW), and
+            pin 1 is always the western one (northern when the split runs north–south), so a team can agree once who takes which.
           </p>
-          <p>
-            Assumptions: within a country, locations follow Street View coverage; you know the country for certain; the scoring is the World map's. On smaller
-            maps scores fall off faster, which pulls pins towards the densest coverage.
-          </p>
+          {hasShares ? (
+            <p>
+              Where the locations fall: GeoGuessr does not publish a community map's locations, but {hedges.map.creator ?? 'the map maker'} publishes how many
+              of {mapLabel}'s locations are in each country and each region ({fmtPct(hedges.matchedShare ?? 0, 1)} of them matched to the regions used here).
+              Within a region they are spread evenly over the ground that Street View covers: tested against the published counts, that predicts them better
+              than following the density of roads, which would favour cities{hedges.alpha !== null && hedges.alpha > 0 ? ` (fitted weight: coverage density to the power ${hedges.alpha})` : ''}.
+              Street View comes from the public coverage dataset{spreadNames.length ? `; it has no data for ${spreadNames.join(' or ')}, where the locations are spread over each region's land` : ''}.
+            </p>
+          ) : (
+            <p>
+              Assumptions: within a country, locations follow Street View coverage, weighted by how much of it each spot has (the public coverage dataset, {fmtInt(summary.total)} locations);
+              you know the country for certain; the scoring is the World map's.
+            </p>
+          )}
         </details>
       </Card>
 
-      <Card title="Every country" subtitle="Click a row to show it on the map. Sort by any column.">
+      <Card title={`Every country on ${mapLabel}`} subtitle="Click a row to show it on the map. Sort by any column.">
         <DataTable
+          key={map.slug}
           rows={rows}
           columns={shownColumns}
           rowKey={(h) => h.cc}
-          initialSort={{ key: 'name', dir: 'asc' }}
+          initialSort={hasShares ? { key: 'share', dir: 'desc' } : { key: 'name', dir: 'asc' }}
           onRowClick={(h) => { select(h.cc); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           selectedKey={selected?.cc ?? null}
           capped
-          caption="Hedge pins for every country"
+          caption={`Hedge pins for every country on ${mapLabel}`}
         />
         <div className="table-toolbar" style={{ marginTop: 8 }}>
           <ExportButtons item={{
-            title: 'Hedge pins by country',
+            title: `Hedge pins by country (${mapLabel})`,
             csv: () => [{
-              name: 'hedge pins by country',
-              columns: csvColumns.filter((c) => c.csv !== false).map((c) => c.csvHeader ?? (typeof c.header === 'string' ? c.header : c.key)),
-              rows: rows.map((h) => csvColumns.filter((c) => c.csv !== false).map((c) => (c.csv ? c.csv(h) : c.sort ? c.sort(h) : null))),
+              name: `hedge pins by country ${map.slug}`,
+              columns: columns.filter((c) => c.csv !== false).map((c) => c.csvHeader ?? (typeof c.header === 'string' ? c.header : c.key)),
+              rows: rows.map((h) => columns.filter((c) => c.csv !== false).map((c) => (c.csv ? c.csv(h) : c.sort ? c.sort(h) : null))),
             }],
           }} />
         </div>
       </Card>
     </>
+  );
+}
+
+function TeamPinCell({ pin, colorVar }: { pin: TeamPin; colorVar: string }) {
+  return (
+    <span className="place">
+      <Dot color={`var(${colorVar})`} />
+      <span><strong>{pin.id}</strong><span className="muted"> · {regionLabel(pin.region, pin.near)}</span></span>
+    </span>
   );
 }

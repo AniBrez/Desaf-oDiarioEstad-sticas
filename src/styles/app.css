@@ -435,7 +435,7 @@ details.explain ul { padding-left: 20px; }
 .player-row .who { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 180px; flex: 1; }
 .player-row .meta { color: var(--ink-2); font-size: 13.5px; flex: 2; min-width: 200px; }
 code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
-.stack { display: grid; gap: 12px; }
+.stack { display: grid; gap: 12px; align-content: start; }
 .stack > .card { margin-top: 0; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
@@ -483,3 +483,34 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .pin-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .duel-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
 .detail-head { margin: 0; font-size: 13px; font-weight: 650; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.pin-title { font-weight: 650; }
+.formula { white-space: nowrap; }
+.map-source { margin: 0 0 14px; max-width: 90ch; }
+.callout { margin: 2px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13.5px; color: var(--ink-2); }
+.callout strong { color: var(--ink); }
+
+/* ------------------------------------------------------------------------------------------
+   Hedge practice
+------------------------------------------------------------------------------------------- */
+.map.placing canvas { cursor: crosshair; }
+.map.placing.dragging canvas { cursor: grabbing; }
+/* Keyboard placement: Enter drops a pin at the middle of the view, marked while the map has focus. */
+.map.placing:focus-visible::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border: 2px solid var(--ink); border-radius: 50%; pointer-events: none;
+}
+.input {
+  padding: 6px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; min-width: 0; width: 220px; max-width: 100%;
+}
+.country-picker { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
+.country-picker legend { font-weight: 650; font-size: 14px; margin-bottom: 8px; padding: 0; }
+.country-chips { max-height: 300px; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-top: 10px; }
+.chip-note { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.country-chips .chip[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.country-chips .chip[aria-pressed="true"]::before { content: '✓'; color: var(--accent-ink); font-weight: 700; margin-right: -2px; }
+.country-chips .chip[aria-pressed="false"] .flag { opacity: 0.6; }
+.practice-bar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.practice-score { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 14px; }
+.practice-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.ring { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; flex: none; display: inline-block; box-sizing: border-box; }

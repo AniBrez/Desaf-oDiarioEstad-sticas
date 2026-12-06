@@ -28,6 +28,8 @@ export interface MapMarker {
   colorVar: string;
   /** One or two characters drawn inside the pin when zoomed in. */
   label?: string;
+  /** Drawn as a ring with a dot in the middle (a location rather than a guess). */
+  hollow?: boolean;
 }
 
 /** Grid cells (indices into the coverage grid) coloured by class, drawn over the regions. */
@@ -69,6 +71,11 @@ export interface WorldMapProps {
   /** Draw a dot for countries too small to see. Default true. */
   smallCountryMarkers?: boolean;
   handle?: Ref<WorldMapHandle>;
+  /**
+   * Called with the spot under a click or tap (not a drag). With it set the map is for placing
+   * pins: the cursor is a crosshair, and Enter places a pin at the middle of the view.
+   */
+  onTapPoint?: (p: { lat: number; lng: number }) => void;
 }
 
 type Props = { n: string; c: string };
@@ -195,7 +202,7 @@ const markerRadius = (k: number): number => (k >= 2.5 ? 9 : 6);
 
 export function WorldMap({
   geo, level, classes, colorVars, points, paint = 'coverage', tooltip, onPick, ariaLabel,
-  markers, overlay, highlight, focus, smallCountryMarkers = true, handle,
+  markers, overlay, highlight, focus, smallCountryMarkers = true, handle, onTapPoint,
 }: WorldMapProps) {
   const [containerRef, width] = useWidth<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -374,6 +381,21 @@ export function WorldMap({
         const faded = !!highlight && m.cc !== highlight && m.key !== active?.marker;
         const rr = big ? r + 2 : faded ? Math.min(r, 5) : r;
         ctx.globalAlpha = faded ? 0.4 : 1;
+        if (m.hollow) {
+          ctx.beginPath();
+          ctx.arc(px, py, rr, 0, 2 * Math.PI);
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = palette['--surface'] || '#fff';
+          ctx.stroke();
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = palette[m.colorVar] || chrome['--ink'];
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(px, py, 2.5, 0, 2 * Math.PI);
+          ctx.fillStyle = palette[m.colorVar] || chrome['--ink'];
+          ctx.fill();
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(px, py, rr, 0, 2 * Math.PI);
         ctx.fillStyle = palette[m.colorVar] || chrome['--ink'];
@@ -466,6 +488,15 @@ export function WorldMap({
     const idx = geo.regionAt((px - ox) / s, (py - oy) / s);
     return idx >= 0 ? { kind: level, regionIdx: idx, cc: geo.regions[idx].cc } : null;
   }, [geo, geometry, level, scale, width, height, markers, smallCountryMarkers]);
+
+  /** The spot under a point of the canvas. */
+  const pointAt = useCallback((px: number, py: number) => {
+    const v = view.current;
+    const s = scale();
+    const x = v.cx + (px - width / 2) / s, y = v.cy + (py - height / 2) / s;
+    const lng = ((((inverseMercatorX(x) + 180) % 360) + 360) % 360) - 180;
+    return { lat: inverseMercatorY(y), lng };
+  }, [scale, width, height]);
 
   const zoomAt = useCallback((factor: number, px = width / 2, py = height / 2) => {
     const v = view.current;
@@ -568,6 +599,10 @@ export function WorldMap({
     pointers.current.delete(event.pointerId);
     if (pointers.current.size < 2) gesture.current.pinch = null;
     if (pointers.current.size === 0) setDragging(false);
+    if (wasTap && onTapPoint) {
+      onTapPoint(pointAt(p.x, p.y));
+      return;
+    }
     if (wasTap) {
       const target = targetAt(p.x, p.y);
       setHover(target ? { target, x: p.x, y: p.y } : null);
@@ -586,6 +621,10 @@ export function WorldMap({
       case 'ArrowRight': v.cx += step; clampView(); schedule(); break;
       case 'ArrowUp': v.cy -= step; clampView(); schedule(); break;
       case 'ArrowDown': v.cy += step; clampView(); schedule(); break;
+      case 'Enter': case ' ':
+        if (!onTapPoint) return;
+        onTapPoint(pointAt(width / 2, height / 2));
+        break;
       default: return;
     }
     event.preventDefault();
@@ -598,11 +637,13 @@ export function WorldMap({
   return (
     <div
       ref={containerRef}
-      className={`map${dragging ? ' dragging' : ''}`}
+      className={`map${dragging ? ' dragging' : ''}${onTapPoint ? ' placing' : ''}`}
       style={{ height: width ? height : 320 }}
       tabIndex={0}
       role="application"
-      aria-label={`${ariaLabel}. Drag to pan, use plus and minus to zoom, arrow keys to move. The same data is available as a table.`}
+      aria-label={onTapPoint
+        ? `${ariaLabel}. Click or tap to place a pin. With the keyboard: arrow keys move the map, plus and minus zoom, Enter places a pin at the centre.`
+        : `${ariaLabel}. Drag to pan, use plus and minus to zoom, arrow keys to move. The same data is available as a table.`}
       onKeyDown={onKeyDown}
       onPointerLeave={() => { if (!dragging) setHover(null); }}
     >

@@ -11,6 +11,7 @@ import { ExploredView } from './views/ExploredView';
 import { LeaderboardView } from './views/LeaderboardView';
 import { OddsMapView } from './views/OddsMapView';
 import { OverviewView } from './views/OverviewView';
+import { PracticeView } from './views/PracticeView';
 import { TrendsView } from './views/TrendsView';
 
 const TABS: { path: string; label: string }[] = [
@@ -21,11 +22,12 @@ const TABS: { path: string; label: string }[] = [
   { path: 'explored', label: 'Explored' },
   { path: 'leaderboard', label: 'Leaderboard' },
   { path: 'duels', label: 'Duels: hedging' },
+  { path: 'practice', label: 'Hedge practice' },
   { path: 'data', label: 'Data & friends' },
 ];
 
 /** Sections that do not depend on imported Daily Challenge data. */
-const STANDALONE = new Set(['data', 'duels']);
+const STANDALONE = new Set(['data', 'duels', 'practice']);
 
 function ThemeToggle() {
   const [theme, setTheme] = useTheme();
@@ -89,6 +91,7 @@ function Welcome() {
         <div className="row" style={{ justifyContent: 'center' }}>
           <a className="btn primary" href={href('data')}>Get my data</a>
           <a className="btn" href={href('duels')}>Duel hedges (no data needed)</a>
+          <a className="btn" href={href('practice')}>Hedge practice game</a>
           <button type="button" className="btn" disabled={!app.geo} onClick={() => { app.loadDemo(); navigate('overview'); }}>
             {app.geo ? 'Explore with demo data' : 'Loading map data…'}
           </button>
@@ -117,6 +120,7 @@ export function App() {
   let view;
   if (tab === 'data') view = <DataView />;
   else if (tab === 'duels') view = <DuelsView />;
+  else if (tab === 'practice') view = <PracticeView />;
   else if (!app.ready) view = <div className="empty">Loading…</div>;
   else if (!hasData || !app.focus) view = <Welcome />;
   else if (tab === 'trends') view = <TrendsView />;

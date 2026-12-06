@@ -1,0 +1,8 @@
+# Build settings for Netlify, read when the repository is imported (Add new site > Import an
+# existing project). The app uses hash routes (#/duels), so it needs no redirect rules.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"

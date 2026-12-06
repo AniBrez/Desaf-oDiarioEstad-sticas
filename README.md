@@ -2,6 +2,8 @@
 
 Statistics for the GeoGuessr **Daily Challenge**: your whole history with the five rounds of every game, how you are improving, where in the world you are most likely to score well, how much of the world you have been dropped in, and how you compare with friends.
 
+It also helps with duels: the best spot to click in each country when you know the country but not the region, for one player and for two teammates, on **Supersonic** (the current competitive duels map) and World, and a short game to practise those pins.
+
 It is a static web app. Your data stays in your browser; there is no server and no account.
 
 ![Overview: score over time, round-by-round breakdown and friends](docs/overview.png)
@@ -10,7 +12,9 @@ It is a static web app. Your data stays in your browser; there is no server and 
 
 ![Explored map: every location you have been dropped in](docs/explored.png)
 
-![Duels: where two teammates should hedge in the United States](docs/duels.png)
+![Duels on Supersonic: where two teammates should hedge in the United States (pins US-W and US-E)](docs/duels.png)
+
+![Hedge practice: a team round in the United States, scored against the best pins](docs/practice.png)
 
 *(Screenshots show the built-in demo players.)*
 
@@ -26,7 +30,9 @@ It is a static web app. Your data stays in your browser; there is no server and 
 | Scores over time for specific countries | **Countries** → pick a country (round scores, trend, region breakdown) |
 | Regression for the learning curve, overall and by country | **Learning curve** |
 | Map of how much of the world you have explored | **Explored** |
-| Best hedge spot per country for duels, and where two teammates should hedge | **Duels: hedging** |
+| Best hedge spot per country for duels, and where two teammates should hedge | **Duels: hedging** (map: *Supersonic* or *World*) |
+| A name for each of the two team pins in a country | **Duels: hedging**: pins are named by country and side, such as US-W and US-E |
+| A short game to practise hedging, solo or team, for the countries you choose | **Hedge practice** |
 | Every graph as a PDF, every table and statistic as a CSV | **⤓ PDF / ⤓ CSV** on each chart, map and table, and **⤓ Export** at the top of each page |
 
 ## Try it
@@ -126,19 +132,39 @@ Distinct countries, regions and 1° squares (about 100 km) you have been dropped
 
 ### Duels: where to hedge
 
-In a duel you often know the country but not the region. The pin for a country is the spot $h$ that maximises the expected round score over where that country's locations fall:
+In a duel you often know the country but not the region. For every country the page gives the spot to click, the **hedge**, for one player (solo duels) and for two teammates (team duels), on two maps: **Supersonic**, the current competitive duels map (the default), and **World**.
 
-$$h^\star = \arg\max_h \sum_i w_i \, s\big(d(h, x_i)\big), \qquad s(d) = 5000\,e^{-d / 1491.7\ \text{km}}$$
+The pin for a country is the spot $h$ that maximises the expected round score over where that country's locations fall:
 
-The $x_i$ are the country's Street View locations from the coverage dataset (grouped into cells of $0.05^\circ$ to $0.25^\circ$ for speed, each weighted $w_i$ by how many locations it holds), so dense coverage pulls harder than a lone road. It behaves like a robust centre of the coverage: because a 3,000 km miss and a 6,000 km miss both score next to nothing, far-off outliers (Alaska, the Canary Islands, the Azores) barely move it. The pin may sit in the sea or across a border; GeoGuessr scores any click by its distance.
+$$h^\star = \arg\max_h \sum_i w_i \, s\big(d(h, x_i)\big), \qquad s(d) = 5000\,e^{-d / \sigma}$$
+
+Here $\sigma$ is the map's own scoring scale, a tenth of its size (GeoGuessr's `maxErrorDistance`): $\sigma = 1849.9$ km on Supersonic and $\sigma = 1491.7$ km on World. The $x_i$ are spots in the country, weighted $w_i$ by how many of the map's locations are there (below). The hedge behaves like a robust centre: because a 3,000 km miss and a 6,000 km miss both score next to nothing, far-off outliers (Alaska, the Canary Islands, the Azores) barely move it. The pin may sit in the sea or across a border; GeoGuessr scores any click by its distance.
 
 In **team duels** a team scores its best guess each round, so two teammates should split the country. The pair of pins maximises the expected value of the *better* of the two scores:
 
 $$(a^\star, b^\star) = \arg\max_{a,\,b} \sum_i w_i \, \max\big(s(d(a, x_i)),\ s(d(b, x_i))\big)$$
 
-Each teammate then covers the locations closer to their pin (the map colours the two halves when you pick a country). Neither problem has a single peak, so the optimiser screens a few hundred candidate spots, polishes the best with a pattern search (and, for pairs, alternates between the two pins from several starts), and keeps the best result. In the United States the solo pin expects 2,665 points; two pins (in Kansas and in eastern Kentucky) expect 3,079.
+Each teammate then covers the locations closer to their pin (the map colours the two halves when you pick a country). Neither problem has a single peak, so the optimiser screens a few hundred candidate spots, polishes the best with a pattern search (and, for pairs, alternates between the two pins from several starts), and keeps the best result. On Supersonic the United States' solo pin is in Kansas and expects 2,725 points; the team pins, in Utah and Illinois, expect 3,241.
 
-Assumptions: within a country, locations follow Street View coverage; the country is known for certain; scoring is the World map's (smaller maps fall off faster, which pulls pins towards the densest coverage). The section works without any imported data.
+**Pin names.** Each team pin is named by its country and its side of the other pin: US-W and US-E, IN-N and IN-S, MX-NW and MX-SE, BR-NE and BR-SW. Pin 1 (blue) is always the western one, or the northern one when the two are further apart north–south than east–west, so the names never swap: agree once who takes pin 1 ("I'm US-W, you're US-E") and you never need to discuss it mid-round. Each pin also shows the region it is in. When all of a country's locations are in one spot (Belarus has a single Supersonic location) both pins sit on it and are named A and B.
+
+**Where Supersonic's locations are.** GeoGuessr does not publish a map's locations, but Supersonic's author, slashP, publishes how many fall in each country and in each region (ISO 3166-2 subdivision): 109,769 locations in 121 countries. Every country gets its published count, split between its regions by their published counts (99.5% of locations match a region in the boundary data); each region's count is then spread over its Street View coverage. How to spread it is fitted rather than assumed. A $0.05^\circ$ cell holding $n_j$ coverage points gets weight $n_j^{\alpha}$: $\alpha = 1$ follows the density of coverage (cities and dense road networks pull harder), $\alpha = 0$ spreads evenly over the covered ground. $\alpha$ is chosen as the value under which each country's coverage best predicts its own published regional counts:
+
+$$\hat\alpha = \arg\max_{0 \le \alpha \le 1} \sum_{c} \sum_{g \in c} N_g \log \frac{\sum_{j \in g} n_j^{\alpha}}{\sum_{j \in c} n_j^{\alpha}}$$
+
+where $N_g$ is the published count of region $g$ of country $c$. The fit gives $\hat\alpha = 0$ (log-likelihood per location $-3.041$, against $-3.062$ at $\alpha = 1$): Supersonic's locations are spread evenly over the covered ground, as map-making tools that keep locations apart produce, not packed where Street View is densest. That is why its US team pins sit further west than World's. Georgia and Kosovo are on Supersonic but missing from the coverage dataset, so their locations are spread evenly over each region's land.
+
+On **World** the $x_i$ are the coverage dataset's Street View locations, weighted by how many each spot holds; GeoGuessr does not publish that map's distribution either. The section works without any imported data.
+
+### Hedge practice
+
+A short game for learning the pins. Choose the map, **solo** (one pin) or **team of two** (two pins, one per teammate), 5, 10 or 20 rounds, and the **countries to practise**: search by name, take the 10 or 25 that come up most on the map, or all of them. The choice is remembered for each map, and countries come up as often as they do on the map or evenly. Each round names a country: click where you would hedge (in team mode, two clicks; "Next click moves" picks which pin a click moves), lock in, and the round shows the best pins with their names, how far off you were, and a map shaded by what your pins would score anywhere in the country. **Practise United States** on the Duels page starts a game on that one country.
+
+A round is scored by your pins' **hedge score**, their expected round score over the country's locations, compared with the best pins:
+
+$$E(p_1, \dots, p_k) = \sum_j w_j \max_{i \le k}\, s\big(d(p_i, c_j)\big)$$
+
+over the $0.25^\circ$ cells $c_j$ where the country's locations are, with weights $w_j$ summing to 1 ($k = 1$ solo, $k = 2$ team). That takes the luck out: a good hedge scores well even when a round lands in a corner. Each round also draws one location (a cell by its weight, then a spot inside it) to show what a single round could have scored. The summary lists every round, can be exported as CSV, and names the country with the most to learn.
 
 ### Exports
 
@@ -158,6 +184,17 @@ npm run build      # output in dist/
 
 A workflow is included ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)): it runs the tests, builds, and publishes to GitHub Pages, when started by hand or on a push to `main`. To use it, enable Pages once in the repository settings (**Settings → Pages → Source: GitHub Actions**), then start it from the **Actions** tab (**Build and deploy → Run workflow**).
 
+On **Netlify** (free): **Add new site → Import an existing project → GitHub**, pick this repository and the branch to publish; the build settings come from [`netlify.toml`](netlify.toml). The site appears at `<name>.netlify.app`.
+
+**Your own domain** (for example one registered at CheckDomain): add it at the host first (Netlify: **Domain management → Add a domain**), then at the registrar point the bare domain at the host and `www` at the site, and remove the registrar's parking records:
+
+| Host | Bare domain (`example.com`) | `www` |
+|---|---|---|
+| Netlify | A record `75.2.60.5` | CNAME `<name>.netlify.app` |
+| GitHub Pages | A records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` | CNAME `<user>.github.io` |
+
+The host turns on HTTPS once the records resolve, usually within a few hours.
+
 The bookmarklet and the "Open in Desafío Diario" button point at wherever the app is being served from, so friends can use your deployment with their own data; nothing is shared between visitors.
 
 ## Development
@@ -167,7 +204,10 @@ npm test                  # unit tests (numerics, region lookup, dataset handlin
 npm run typecheck
 npm run mock:geoguessr    # a local stand-in for geoguessr.com, to try the collector end to end
 npm run build:geodata -- --download   # rebuild public/data from the sources (downloads about 700 MB)
+npm run fetch:map -- <mapId> <slug>   # a map's scoring and published location counts, into data/maps/<slug>.json
 ```
+
+Every map in `data/maps/` gets its own hedge file (`public/data/hedges-<slug>.json`) on the next `build:geodata`, and appears in the Duels and practice map pickers. Supersonic's came from `npm run fetch:map -- 67101e71077612dd6ac8de79 supersonic`; when the competitive rotation moves to another of slashP's maps, add it the same way.
 
 To try the full collection flow locally: run `npm run dev` and `npm run mock:geoguessr`, open the mock page it prints, and run the collector there as you would on GeoGuessr.
 
@@ -181,7 +221,8 @@ src/charts/      SVG charts with crosshair tooltips and table views
 src/map/         the canvas world map
 src/views/       one file per tab
 scripts/         geodata pipeline, collector bundling, mock GeoGuessr
-public/data/     generated geodata (regions, coverage statistics, coverage bitmap, duel hedges)
+public/data/     generated geodata (regions, coverage statistics, coverage bitmap, duel hedges per map)
+data/maps/       published map distributions (npm run fetch:map), input to the geodata build
 public/fonts/    DejaVu Sans (subset) for PDF text, with its licence
 ```
 
@@ -212,11 +253,12 @@ Plain JSON, so other tools can produce or consume it:
 - When GeoGuessr does not report a challenge's date, the app uses the earliest time any player in your data started it (Daily Challenges run on UTC days).
 - Region statistics rely on simplified boundaries: about 0.3% of locations near a border are credited to a neighbouring region.
 - Coverage is a snapshot; rebuild the geodata to refresh it.
-- Duel hedges assume locations follow Street View coverage within a country; GeoGuessr's own map distributions are not public.
+- GeoGuessr does not publish map locations. Supersonic's hedges use the map's published counts per country and region, spread evenly over Street View coverage within each region (the fitted model above); Georgia and Kosovo are spread over land. World's hedges assume locations follow Street View coverage.
+- The competitive map rotates: add the new one with `npm run fetch:map` and rebuild the geodata.
 - Everything is stored in the browser you use. Use **Backup → Download everything** before clearing site data or switching browsers.
 
 ## Credits
 
-Street View coverage from [emily's coverage date maps](https://geo.emily.bz/coverage-dates). Boundaries from [Natural Earth](https://www.naturalearthdata.com/). PDF text in [DejaVu Sans](https://dejavu-fonts.github.io/) (licence in `public/fonts`). Response-shape notes from the community's [py-geoguessr](https://github.com/miss-inputs/py-geoguessr).
+Street View coverage from [emily's coverage date maps](https://geo.emily.bz/coverage-dates). Supersonic's location counts by country and region from [slashP's map directory](https://slashp.github.io/geoguessr-maps.html); its scoring from [GeoGuessr's map page](https://www.geoguessr.com/maps/67101e71077612dd6ac8de79). Boundaries from [Natural Earth](https://www.naturalearthdata.com/). PDF text in [DejaVu Sans](https://dejavu-fonts.github.io/) (licence in `public/fonts`). Response-shape notes from the community's [py-geoguessr](https://github.com/miss-inputs/py-geoguessr).
 
 This is an unofficial fan project. It is not affiliated with or endorsed by GeoGuessr, and "GeoGuessr" and "Street View" are trademarks of their respective owners.

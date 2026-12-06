@@ -1,0 +1,25 @@
+{
+ "generated": "2026-12-06",
+ "maps": [
+  {
+   "slug": "supersonic",
+   "name": "Supersonic",
+   "file": "hedges-supersonic.json",
+   "creator": "slashP",
+   "url": "https://www.geoguessr.com/maps/67101e71077612dd6ac8de79",
+   "locations": 109769,
+   "scoreScaleKm": 1849.9,
+   "countries": 121
+  },
+  {
+   "slug": "world",
+   "name": "World",
+   "file": "hedges.json",
+   "creator": null,
+   "url": "https://www.geoguessr.com/maps/world",
+   "locations": 7318822,
+   "scoreScaleKm": 1491.7,
+   "countries": 138
+  }
+ ]
+}
