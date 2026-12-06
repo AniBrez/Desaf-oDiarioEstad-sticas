@@ -12,6 +12,16 @@
    "countries": 121
   },
   {
+   "slug": "an-informed-world",
+   "name": "An Informed World",
+   "file": "hedges-an-informed-world.json",
+   "creator": "slashP",
+   "url": "https://www.geoguessr.com/maps/676340ae2f718dbabdf30331",
+   "locations": 109408,
+   "scoreScaleKm": 1849.9,
+   "countries": 115
+  },
+  {
    "slug": "world",
    "name": "World",
    "file": "hedges.json",

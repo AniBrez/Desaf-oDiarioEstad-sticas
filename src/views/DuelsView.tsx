@@ -6,11 +6,12 @@ import { ExportButtons, ExportMenu, Tiles } from '../export/ExportKit';
 import type { PdfLegendItem } from '../export/pdf';
 import { countryName } from '../geo/geo';
 import {
-  cellCentre, coverNote, decimalLatLng, formatLatLng, loadHedgeMaps, loadHedges, mapsLink, regionLabel, sideName,
-  type CountryHedge, type HedgeMapInfo, type HedgePin, type Hedges, type TeamPin,
+  cellCentre, citiesLine, coverNote, decimalLatLng, formatLatLng, landmarks, loadHedgeMaps, loadHedges, mapsLink, regionLabel, sideName, townLine,
+  type CountryHedge, type HedgeMapInfo, type HedgePin, type Hedges, type PinPlaces, type TeamPin,
 } from '../geo/hedges';
 import { mercatorX, mercatorY } from '../geo/mercator';
-import { WorldMap, type MapMarker, type MapTarget, type WorldMapHandle } from '../map/WorldMap';
+import { usePlaces } from '../geo/places';
+import { WorldMap, type MapLabel, type MapLabels, type MapMarker, type MapTarget, type WorldMapHandle } from '../map/WorldMap';
 import { roundScore } from '../stats/hedge';
 import { distanceKm } from '../stats/practice';
 import { fmtInt, fmtKm, fmtOne, fmtPct, fmtSigned } from '../util/format';
@@ -52,7 +53,33 @@ export function ScoreFormula({ scaleKm }: { scaleKm: number }) {
 /** "Supersonic (slashP)" / "World" */
 export const mapTitle = (m: HedgeMapInfo) => (m.creator ? `${m.name} (by ${m.creator})` : m.name);
 
-export function PinLine({ label, colorVar, pin, title, note }: { label: string; colorVar: string; pin: HedgePin; title?: string; note?: string }) {
+/** Where a pin is, in words: its town on one line and the major cities around it on the next. */
+export function PinPlacesText({ places, cc }: { places: PinPlaces; cc: string }) {
+  const town = townLine(places, cc), cities = citiesLine(places, cc);
+  return (
+    <>
+      {town && <div className="pin-town">{town}</div>}
+      {cities && <div className="pin-cities">{cities}</div>}
+    </>
+  );
+}
+
+/** Map labels in bold for the places pins are remembered by. */
+export function emphasisLabels(list: PinPlaces[]): MapLabel[] {
+  const seen = new Set<string>();
+  const out: MapLabel[] = [];
+  for (const places of list) {
+    for (const p of landmarks(places)) {
+      const key = `${p.name}|${p.lat}|${p.lng}`;
+      if (!seen.has(key)) { seen.add(key); out.push({ name: p.name, lat: p.lat, lng: p.lng }); }
+    }
+  }
+  return out;
+}
+
+export function PinLine({ label, colorVar, pin, title, note, places, cc }: {
+  label: string; colorVar: string; pin: HedgePin; title?: string; note?: string; places?: PinPlaces; cc?: string;
+}) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -66,6 +93,7 @@ export function PinLine({ label, colorVar, pin, title, note }: { label: string; 
       <span className="pin-badge" style={{ background: `var(${colorVar})` }} aria-hidden="true">{label}</span>
       <div style={{ minWidth: 0 }}>
         {title && <div className="pin-title">{title}</div>}
+        {places && cc && <PinPlacesText places={places} cc={cc} />}
         <div className="num" style={{ fontWeight: title ? 500 : 650 }}>{formatLatLng(pin)}</div>
         {note && <div className="muted" style={{ fontSize: 13 }}>{note}</div>}
       </div>
@@ -206,6 +234,12 @@ export function DuelsView() {
     };
   }, [hedges, selected, mode]);
 
+  const places = usePlaces();
+  const labels = useMemo<MapLabels>(() => ({
+    places,
+    emphasis: selected ? emphasisLabels(mode === 'team' ? selected.team.pins.map((p) => p.places) : [selected.solo.places]) : [],
+  }), [places, selected, mode]);
+
   const focus = useMemo(() => (hedges && selected ? { key: `${hedges.map.slug}:${selected.cc}`, bbox: focusBox(hedges, selected) } : { key: 'world', bbox: [0, mercatorY(81.5), 1, mercatorY(-57.5)] as [number, number, number, number] }), [hedges, selected]);
 
   // ---- Tooltip ------------------------------------------------------------------------------
@@ -222,6 +256,7 @@ export function DuelsView() {
         <>
           <div className="tooltip-title"><Place cc={target.cc} name={name} /></div>
           <div className="tooltip-sub">Solo hedge {formatLatLng(h.solo.pin)}{h.solo.region ? ` (${regionLabel(h.solo.region, h.solo.near)})` : ''}</div>
+          {h.solo.places.town && <div className="tooltip-sub">{townLine(h.solo.places, h.cc)}</div>}
           <div className="tooltip-big">{fmtInt(h.solo.expected)}</div>
           <div className="tooltip-sub">expected round score when guessing there</div>
           <TooltipRow label="Typical miss" value={fmtKm(h.solo.miss[0])} />
@@ -237,6 +272,7 @@ export function DuelsView() {
       <>
         <div className="tooltip-title"><Place cc={target.cc} name={name} /></div>
         {which && <div className="tooltip-sub">{pinName(which)}: {formatLatLng(which.pin)}</div>}
+        {which && which.places.town && <div className="tooltip-sub">{townLine(which.places, h.cc)}</div>}
         <div className="tooltip-big">{fmtInt(h.team.expected)}</div>
         <div className="tooltip-sub">expected team score with both pins · {fmtSigned(h.team.expected - h.solo.expected)} vs one pin</div>
         {h.team.together ? <TooltipRow label={`${p1.id} and ${p2.id}`} value="same spot" /> : (
@@ -257,21 +293,27 @@ export function DuelsView() {
     { key: 'name', header: 'Country', sort: (h) => countryName(h.cc), csv: (h) => countryName(h.cc), render: (h) => <Place cc={h.cc} /> },
     { key: 'code', header: 'Code', csv: (h) => h.cc, render: (h) => <span className="muted">{h.cc}</span> },
     ...(hasShares ? [{ key: 'share', header: 'Share of rounds', csvHeader: 'Share of the map\'s rounds (%)', align: 'right' as const, sort: (h: CountryHedge) => h.share ?? 0, csv: (h: CountryHedge) => +(100 * (h.share ?? 0)).toFixed(3), render: (h: CountryHedge) => fmtPct(h.share ?? 0, (h.share ?? 0) < 0.01 ? 2 : 1) }] : []),
-    { key: 'solo', header: 'Solo pin', csv: false, render: (h) => <span><span className="num">{formatLatLng(h.solo.pin)}</span>{h.solo.region && <span className="muted"> · {regionLabel(h.solo.region, h.solo.near)}</span>}</span> },
+    { key: 'solo', header: 'Solo pin', csv: false, render: (h) => <span><span className="num">{formatLatLng(h.solo.pin)}</span>{h.solo.region && <span className="muted"> · {regionLabel(h.solo.region, h.solo.near)}</span>}{h.solo.places.town && <span className="cell-town">{townLine(h.solo.places, h.cc)}</span>}</span> },
     { key: 'soloLat', header: 'Solo lat', csv: (h) => h.solo.pin.lat, render: () => null },
     { key: 'soloLng', header: 'Solo lng', csv: (h) => h.solo.pin.lng, render: () => null },
     { key: 'soloRegion', header: 'Solo pin region', csv: (h) => regionLabel(h.solo.region, h.solo.near), render: () => null },
+    { key: 'soloTown', header: 'Solo pin from its town', csv: (h) => townLine(h.solo.places, h.cc), render: () => null },
+    { key: 'soloCities', header: 'Solo pin from major cities', csv: (h) => citiesLine(h.solo.places, h.cc), render: () => null },
     { key: 'soloE', header: 'Solo expected', align: 'right', sort: (h) => h.solo.expected, render: (h) => fmtInt(h.solo.expected) },
     { key: 'soloMiss', header: 'Solo typical miss', csvHeader: 'Solo median miss (km)', align: 'right', sort: (h) => h.solo.miss[0], render: (h) => fmtKm(h.solo.miss[0]) },
     { key: 'soloMiss90', header: 'Solo 90% miss (km)', csv: (h) => h.solo.miss[1], render: () => null },
-    { key: 'p1', header: 'Team pin 1 (west/north)', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[0]} colorVar={PIN_1} /> },
-    { key: 'p2', header: 'Team pin 2', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[1]} colorVar={PIN_2} /> },
+    { key: 'p1', header: 'Team pin 1 (west/north)', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[0]} colorVar={PIN_1} cc={h.cc} /> },
+    { key: 'p2', header: 'Team pin 2', csv: false, render: (h) => <TeamPinCell pin={h.team.pins[1]} colorVar={PIN_2} cc={h.cc} /> },
     { key: 'p1Id', header: 'Pin 1 name', csv: (h) => h.team.pins[0].id, render: () => null },
     { key: 'p1Region', header: 'Pin 1 region', csv: (h) => regionLabel(h.team.pins[0].region, h.team.pins[0].near), render: () => null },
+    { key: 'p1Town', header: 'Pin 1 from its town', csv: (h) => townLine(h.team.pins[0].places, h.cc), render: () => null },
+    { key: 'p1Cities', header: 'Pin 1 from major cities', csv: (h) => citiesLine(h.team.pins[0].places, h.cc), render: () => null },
     { key: 'p1Lat', header: 'Pin 1 lat', csv: (h) => h.team.pins[0].pin.lat, render: () => null },
     { key: 'p1Lng', header: 'Pin 1 lng', csv: (h) => h.team.pins[0].pin.lng, render: () => null },
     { key: 'p2Id', header: 'Pin 2 name', csv: (h) => h.team.pins[1].id, render: () => null },
     { key: 'p2Region', header: 'Pin 2 region', csv: (h) => regionLabel(h.team.pins[1].region, h.team.pins[1].near), render: () => null },
+    { key: 'p2Town', header: 'Pin 2 from its town', csv: (h) => townLine(h.team.pins[1].places, h.cc), render: () => null },
+    { key: 'p2Cities', header: 'Pin 2 from major cities', csv: (h) => citiesLine(h.team.pins[1].places, h.cc), render: () => null },
     { key: 'p2Lat', header: 'Pin 2 lat', csv: (h) => h.team.pins[1].pin.lat, render: () => null },
     { key: 'p2Lng', header: 'Pin 2 lng', csv: (h) => h.team.pins[1].pin.lng, render: () => null },
     { key: 'p1Share', header: 'Pin 1 covers', csvHeader: 'Pin 1 share of locations (%)', align: 'right', sort: (h) => h.team.pins[0].share, csv: (h) => +(100 * h.team.pins[0].share).toFixed(1), render: (h) => fmtPct(h.team.pins[0].share) },
@@ -281,7 +323,10 @@ export function DuelsView() {
     { key: 'locations', header: hasShares ? 'Locations on the map' : 'Street View locations', csv: (h) => h.locations, render: () => null },
     { key: 'spread', header: 'Spread over land (no coverage data)', csv: (h) => (h.spreadOverLand ? 'yes' : ''), render: () => null },
   ];
-  const csvOnly = new Set(['soloLat', 'soloLng', 'soloRegion', 'soloMiss90', 'p1Id', 'p1Region', 'p1Lat', 'p1Lng', 'p2Id', 'p2Region', 'p2Lat', 'p2Lng', 'teamMiss', 'locations', 'spread']);
+  const csvOnly = new Set([
+    'soloLat', 'soloLng', 'soloRegion', 'soloTown', 'soloCities', 'soloMiss90', 'p1Id', 'p1Region', 'p1Town', 'p1Cities', 'p1Lat', 'p1Lng',
+    'p2Id', 'p2Region', 'p2Town', 'p2Cities', 'p2Lat', 'p2Lng', 'teamMiss', 'locations', 'spread',
+  ]);
   // Columns with no cells on screen exist only for the CSV.
   const shownColumns = columns.filter((c) => !csvOnly.has(c.key));
 
@@ -360,8 +405,8 @@ export function DuelsView() {
                   title: name ? `${name}: where to hedge on ${mapLabel} (${mode === 'team' ? 'team duels, two pins' : 'solo duels, one pin'})` : mode === 'team' ? `Team duels on ${mapLabel}: where two teammates should hedge` : `Duels on ${mapLabel}: where to hedge in each country`,
                   subtitle: selected && p1 && p2
                     ? (mode === 'team'
-                      ? `${pinName(p1)} ${formatLatLng(p1.pin)} covers ${fmtPct(p1.share)} of locations; ${pinName(p2)} ${formatLatLng(p2.pin)} the rest. Expected team score ${fmtInt(selected.team.expected)} (one pin: ${fmtInt(selected.solo.expected)}).`
-                      : `Pin ${formatLatLng(selected.solo.pin)}${selected.solo.region ? ` (${regionLabel(selected.solo.region, selected.solo.near)})` : ''}. Expected score ${fmtInt(selected.solo.expected)}; typical miss ${fmtKm(selected.solo.miss[0])}.`)
+                      ? `${pinName(p1)} ${formatLatLng(p1.pin)}${p1.places.town ? `, ${townLine(p1.places, selected.cc)}` : ''}, covers ${fmtPct(p1.share)} of locations; ${pinName(p2)} ${formatLatLng(p2.pin)}${p2.places.town ? `, ${townLine(p2.places, selected.cc)}` : ''}, the rest. Expected team score ${fmtInt(selected.team.expected)} (one pin: ${fmtInt(selected.solo.expected)}).`
+                      : `Pin ${formatLatLng(selected.solo.pin)}${selected.solo.region ? ` (${regionLabel(selected.solo.region, selected.solo.near)})` : ''}${selected.solo.places.town ? `, ${townLine(selected.solo.places, selected.cc)}` : ''}. Expected score ${fmtInt(selected.solo.expected)}; typical miss ${fmtKm(selected.solo.miss[0])}.`)
                     : `Each pin maximises the expected round score over where ${mapLabel}'s locations fall in the country.`,
                   context: contextLine,
                   legend: legendItems,
@@ -371,8 +416,13 @@ export function DuelsView() {
               },
               csv: () => [{
                 name: `hedges ${map.slug}`,
-                columns: ['Country', 'Code', 'Solo lat', 'Solo lng', 'Solo expected', 'Pin 1 name', 'Pin 1 lat', 'Pin 1 lng', 'Pin 2 name', 'Pin 2 lat', 'Pin 2 lng', 'Pin 1 share (%)', 'Team expected'],
-                rows: [...hedges.countries.values()].filter((h) => !selected || h.cc === selected.cc).map((h) => [countryName(h.cc), h.cc, h.solo.pin.lat, h.solo.pin.lng, h.solo.expected, h.team.pins[0].id, h.team.pins[0].pin.lat, h.team.pins[0].pin.lng, h.team.pins[1].id, h.team.pins[1].pin.lat, h.team.pins[1].pin.lng, +(100 * h.team.pins[0].share).toFixed(1), h.team.expected]),
+                columns: ['Country', 'Code', 'Solo lat', 'Solo lng', 'Solo pin from its town', 'Solo expected', 'Pin 1 name', 'Pin 1 lat', 'Pin 1 lng', 'Pin 1 from its town', 'Pin 2 name', 'Pin 2 lat', 'Pin 2 lng', 'Pin 2 from its town', 'Pin 1 share (%)', 'Team expected'],
+                rows: [...hedges.countries.values()].filter((h) => !selected || h.cc === selected.cc).map((h) => [
+                  countryName(h.cc), h.cc, h.solo.pin.lat, h.solo.pin.lng, townLine(h.solo.places, h.cc), h.solo.expected,
+                  h.team.pins[0].id, h.team.pins[0].pin.lat, h.team.pins[0].pin.lng, townLine(h.team.pins[0].places, h.cc),
+                  h.team.pins[1].id, h.team.pins[1].pin.lat, h.team.pins[1].pin.lng, townLine(h.team.pins[1].places, h.cc),
+                  +(100 * h.team.pins[0].share).toFixed(1), h.team.expected,
+                ]),
               }],
             }}
           />
@@ -411,6 +461,7 @@ export function DuelsView() {
           overlay={overlay}
           highlight={selected?.cc ?? null}
           focus={focus}
+          labels={labels}
           smallCountryMarkers={false}
           tooltip={tooltip}
           onPick={(t) => { if (hedges.countries.has(t.cc)) select(t.cc); }}
@@ -437,7 +488,7 @@ export function DuelsView() {
             <div className="grid two" style={{ marginTop: 10 }}>
               <div className="stack" style={{ gap: 8 }}>
                 <h4 className="detail-head">Solo duels: one pin</h4>
-                <PinLine label="" colorVar={PIN_1} pin={selected.solo.pin} title={selected.solo.region ? regionLabel(selected.solo.region, selected.solo.near) : undefined} />
+                <PinLine label="" colorVar={PIN_1} pin={selected.solo.pin} title={selected.solo.region ? regionLabel(selected.solo.region, selected.solo.near) : undefined} places={selected.solo.places} cc={selected.cc} />
                 <dl className="kv">
                   <dt>Expected score</dt><dd>{fmtInt(selected.solo.expected)}</dd>
                   <dt>Typical miss</dt><dd>{fmtKm(selected.solo.miss[0])}</dd>
@@ -456,6 +507,8 @@ export function DuelsView() {
                     pin={p.pin}
                     title={pinName(p)}
                     note={coverNote(selected.team, i as 0 | 1)}
+                    places={p.places}
+                    cc={selected.cc}
                   />
                 ))}
                 <dl className="kv">
@@ -494,6 +547,12 @@ export function DuelsView() {
             the country in two, one teammate covering each part. The optimiser starts from many candidate spots, refines each pair, and keeps the best; pins are
             free to sit in the sea when that scores better. Each pin is named by the country and its side of the other (US-W and US-E, BR-NE and BR-SW), and
             pin 1 is always the western one (northern when the split runs north–south), so a team can agree once who takes which.
+          </p>
+          <p>
+            Each pin also says where it is from a town and from the major cities around it, the way you would find it on GeoGuessr's map: the town is the place
+            with at least 1,000 people (GeoNames) within 30 km of the pin that best balances size against distance; the cities are the nearest three that the map
+            labels one zoom level in from the view of the pin's part of the country (Natural Earth's label levels). Distances and directions run from the place to the
+            pin, so "56 km NE of Salt Lake City" means: find Salt Lake City, go 56 km north-east.
           </p>
           {hasShares ? (
             <p>
@@ -539,11 +598,14 @@ export function DuelsView() {
   );
 }
 
-function TeamPinCell({ pin, colorVar }: { pin: TeamPin; colorVar: string }) {
+function TeamPinCell({ pin, colorVar, cc }: { pin: TeamPin; colorVar: string; cc: string }) {
   return (
     <span className="place">
       <Dot color={`var(${colorVar})`} />
-      <span><strong>{pin.id}</strong><span className="muted"> · {regionLabel(pin.region, pin.near)}</span></span>
+      <span>
+        <strong>{pin.id}</strong><span className="muted"> · {regionLabel(pin.region, pin.near)}</span>
+        {pin.places.town && <span className="cell-town">{townLine(pin.places, cc)}</span>}
+      </span>
     </span>
   );
 }

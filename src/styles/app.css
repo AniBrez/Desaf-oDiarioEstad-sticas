@@ -484,6 +484,10 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .duel-detail { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--grid); }
 .detail-head { margin: 0; font-size: 13px; font-weight: 650; color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .pin-title { font-weight: 650; }
+/* Where a pin is in words: its town, then the major cities around it. */
+.pin-town { font-size: 14px; color: var(--ink); }
+.pin-cities { font-size: 13px; color: var(--ink-2); }
+.cell-town { display: block; font-size: 12.5px; color: var(--ink-2); }
 .formula { white-space: nowrap; }
 .map-source { margin: 0 0 14px; max-width: 90ch; }
 .callout { margin: 2px 0 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 13.5px; color: var(--ink-2); }

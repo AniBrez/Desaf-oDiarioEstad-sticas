@@ -6,7 +6,8 @@
  *   public/data/coverage-grid.bin   0.25 degree bitmap of where Street View exists
  *   public/data/hedges.json         best hedge pins per country for solo and team duels (World)
  *   public/data/hedges-<map>.json   the same for each map in data/maps (see scripts/fetch-map.ts)
- *   public/data/hedge-maps.json     the list of maps with hedges
+ *   public/data/hedge-maps.json     the list of maps with hedges, in data/maps' order, World last
+ *   public/data/places.json         city names for map labels, with the zoom level each appears at
  *
  * Sources (both public):
  *   - Natural Earth 1:10m admin-1 states/provinces (public domain)
@@ -14,6 +15,8 @@
  *   - "coverage date maps" by emily: Street View locations for every country and
  *     dependency on Google Maps, refreshed roughly monthly
  *       https://geo.emily.bz/coverage-dates
+ *   - Place names for the pins: Natural Earth 1:10m populated places (public domain) and GeoNames
+ *     places with 1,000+ people (CC BY 4.0) from the all-the-cities npm package; see places.ts
  *
  * Only aggregates derived from the coverage points are written to the repository;
  * the raw points are never redistributed.
@@ -25,6 +28,8 @@
  * 700 MB, one file at a time). Without it the script expects them to be there:
  *   <cache>/ne/ne_10m_admin_1_states_provinces.geojson
  *   <cache>/coverage/<territory>.json
+ *   <cache>/places/ne_10m_populated_places_simple.geojson and <cache>/places/cities.pbf
+ *   (or --ne, --coverage and --places <dir>)
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +37,7 @@ import { topology } from 'topojson-server';
 import { presimplify, simplify } from 'topojson-simplify';
 import { feature } from 'topojson-client';
 import { bestSoloHedge, bestTeamHedge, type Pin, type WeightedPoint } from '../src/stats/hedge';
+import { citiesFor, fileFromTgz, fitZoom, labelledAt, PlaceIndex, readCities, readTowns, townFor, type PlaceRef } from './places';
 import { subdivisionCodesFor } from './subdivisions';
 
 const ROOT = process.cwd();
@@ -47,10 +53,15 @@ const OUT = path.resolve(opt('--out', path.join(ROOT, 'public', 'data')));
 const NE_DIR = path.resolve(opt('--ne', path.join(CACHE, 'ne')));
 const COVERAGE_DIR = path.resolve(opt('--coverage', path.join(CACHE, 'coverage')));
 const MAPS_DIR = path.resolve(opt('--maps', path.join(ROOT, 'data', 'maps')));
+const PLACES_DIR = path.resolve(opt('--places', path.join(CACHE, 'places')));
 
 const NE_FILE = 'ne_10m_admin_1_states_provinces.geojson';
 const NE_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/${NE_FILE}`;
 const COVERAGE_INDEX = 'https://geo.emily.bz/coverage-dates';
+const CITIES_FILE = 'ne_10m_populated_places_simple.geojson';
+const CITIES_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/${CITIES_FILE}`;
+const TOWNS_FILE = 'cities.pbf';
+const TOWNS_URL = 'https://registry.npmjs.org/all-the-cities/-/all-the-cities-3.1.0.tgz';
 
 /** Grid used to measure coverage. Coarser than the sparsest country's sampling (see README). */
 const CELL_DEG = 0.25;
@@ -83,6 +94,21 @@ async function downloadInputs() {
   if (!fs.existsSync(neFile)) {
     process.stdout.write(`Downloading ${NE_FILE} ... `);
     console.log(`${(await download(NE_URL, neFile) / 1e6).toFixed(1)} MB`);
+  }
+  const citiesFile = path.join(PLACES_DIR, CITIES_FILE);
+  if (!fs.existsSync(citiesFile)) {
+    process.stdout.write(`Downloading ${CITIES_FILE} ... `);
+    console.log(`${(await download(CITIES_URL, citiesFile) / 1e6).toFixed(1)} MB`);
+  }
+  const townsFile = path.join(PLACES_DIR, TOWNS_FILE);
+  if (!fs.existsSync(townsFile)) {
+    process.stdout.write(`Downloading GeoNames towns (all-the-cities) ... `);
+    const res = await fetch(TOWNS_URL, { headers: { 'user-agent': UA } });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${TOWNS_URL}`);
+    const pbf = fileFromTgz(new Uint8Array(await res.arrayBuffer()), `package/${TOWNS_FILE}`);
+    fs.mkdirSync(PLACES_DIR, { recursive: true });
+    fs.writeFileSync(townsFile, pbf);
+    console.log(`${(pbf.length / 1e6).toFixed(1)} MB`);
   }
   const res = await fetch(COVERAGE_INDEX, { headers: { 'user-agent': UA } });
   if (!res.ok) throw new Error(`${res.status} for ${COVERAGE_INDEX}`);
@@ -262,7 +288,7 @@ function quantiles(sorted, probs) {
   });
 }
 
-const HEDGE_FIELDS = 'n: locations behind the estimate; one: solo hedge {p: [lat, lng], e: expected round score, m: miss distance km [median, 90th percentile, max], r: region the pin is in (or nearest, near = 1)}; two: team hedge {p: [[lat, lng], [lat, lng]] (western or northern pin first), e, s: share of locations the first pin is closer to, m, d: each pin\'s side of the other (W/E, N/S, ...; A/B when both are on the same spot), r, near}; cells: 0.25 degree cells with locations, delta-encoded; w: weight of each cell, exp(-w / 20) relative to the heaviest';
+const HEDGE_FIELDS = 'n: locations behind the estimate; one: solo hedge {p: [lat, lng], e: expected round score, m: miss distance km [median, 90th percentile, max], r: region the pin is in (or nearest, near = 1)}; two: team hedge {p: [[lat, lng], [lat, lng]] (western or northern pin first), e, s: share of locations the first pin is closer to, m, d: each pin\'s side of the other (W/E, N/S, ...; A/B when both are on the same spot), r, near, t, c (one per pin)}; t: the town at or next to the pin, c: up to three major cities around it, each [name, country, lat, lng, km from the place to the pin, compass point of the pin from the place]; cells: 0.25 degree cells with locations, delta-encoded; w: weight of each cell, exp(-w / 20) relative to the heaviest';
 
 // ---------------------------------------------------------------------------------------------
 // Main
@@ -274,6 +300,13 @@ async function main() {
   const neFile = path.join(NE_DIR, NE_FILE);
   if (!fs.existsSync(neFile)) throw new Error(`Missing ${neFile}. Run with --download or pass --ne <dir>.`);
   if (!fs.existsSync(COVERAGE_DIR)) throw new Error(`Missing ${COVERAGE_DIR}. Run with --download or pass --coverage <dir>.`);
+  for (const file of [CITIES_FILE, TOWNS_FILE]) {
+    if (!fs.existsSync(path.join(PLACES_DIR, file))) throw new Error(`Missing ${path.join(PLACES_DIR, file)}. Run with --download or pass --places <dir>.`);
+  }
+  const majorCities = readCities(JSON.parse(fs.readFileSync(path.join(PLACES_DIR, CITIES_FILE), 'utf8')));
+  const cityIndex = new PlaceIndex(majorCities);
+  const townIndex = new PlaceIndex(readTowns(fs.readFileSync(path.join(PLACES_DIR, TOWNS_FILE))));
+  console.log(`Places: ${majorCities.length.toLocaleString()} Natural Earth cities, ${townIndex.places.length.toLocaleString()} GeoNames towns`);
 
   console.time('total');
   const ne = JSON.parse(fs.readFileSync(neFile, 'utf8'));
@@ -527,6 +560,29 @@ async function main() {
   };
 
   const round4 = (x: number) => Math.round(x * 1e4) / 1e4;
+
+  /**
+   * What to remember a pin by: the town at or next to it, and the major cities around it. A city
+   * counts as major when a web map (Natural Earth's label levels, standing in for GeoGuessr's
+   * guess map) labels it one zoom level in from the view that shows the locations the pin covers,
+   * and never at a zoom level further out than 5.
+   */
+  const pinPlaces = (cc: string, pin: Pin, share: WeightedPoint[]): { t: PlaceRef | null; c: PlaceRef[] } => {
+    const zoom = Math.min(10, Math.max(5, fitZoom(share, pin) + 1));
+    const t = townFor(townIndex, pin, cc);
+    return { t, c: citiesFor(cityIndex, pin, zoom, t) };
+  };
+  /** The points each pin is closer to. */
+  const splitByPin = (points: WeightedPoint[], pins: Pin[]): WeightedPoint[][] => {
+    const out: WeightedPoint[][] = pins.map(() => []);
+    for (const p of points) {
+      let best = 0, bestD = Infinity;
+      pins.forEach((pin, i) => { const d = haversineKm(p.lat, p.lng, pin.lat, pin.lng); if (d < bestD) { bestD = d; best = i; } });
+      out[best].push(p);
+    }
+    return out.map((list, i) => (list.length ? list : points.length ? points : [{ ...pins[i], w: 1 }]));
+  };
+
   /** Solo and team hedges for one country, as written to the hedge files. */
   const hedgeRecord = (c, fineMap, scaleKm: number, n: number) => {
     const points = hedgePoints(fineMap);
@@ -535,6 +591,9 @@ async function main() {
     const ordered = orderTeam(team.pins, team.shares);
     const soloAt = pinRegion(c, solo.pins[0]);
     const teamAt = ordered.pins.map((pin) => pinRegion(c, pin));
+    const soloPlaces = pinPlaces(c.cc, solo.pins[0], points.length ? points : [{ ...solo.pins[0], w: 1 }]);
+    const halves = splitByPin(points, ordered.pins);
+    const teamPlaces = ordered.pins.map((pin, i) => pinPlaces(c.cc, pin, halves[i]));
     process.stdout.write(`\r  hedges: ${c.cc} (${points.length} weighted points)      `);
     return {
       solo,
@@ -543,6 +602,7 @@ async function main() {
         one: {
           p: [round4(solo.pins[0].lat), round4(solo.pins[0].lng)], e: Math.round(solo.expected), m: solo.miss.map(Math.round),
           r: soloAt.name, near: soloAt.inside ? 0 : 1,
+          t: soloPlaces.t, c: soloPlaces.c,
         },
         two: {
           p: ordered.pins.map((pin) => [round4(pin.lat), round4(pin.lng)]),
@@ -552,6 +612,8 @@ async function main() {
           d: ordered.dirs,
           r: teamAt.map((t) => t.name),
           near: teamAt.map((t) => (t.inside ? 0 : 1)),
+          t: teamPlaces.map((x) => x.t),
+          c: teamPlaces.map((x) => x.c),
         },
         ...encodeCells(fineMap),
       },
@@ -610,7 +672,9 @@ async function main() {
   const mapIndex = [];
   const mapFiles = fs.existsSync(MAPS_DIR) ? fs.readdirSync(MAPS_DIR).filter((f) => f.endsWith('.json')).sort() : [];
   if (mapFiles.length) {
-    const defs = mapFiles.map((file) => JSON.parse(fs.readFileSync(path.join(MAPS_DIR, file), 'utf8')));
+    // In the map pickers, maps come in their `order` (1 = the default), then by name.
+    const defs = mapFiles.map((file) => JSON.parse(fs.readFileSync(path.join(MAPS_DIR, file), 'utf8')))
+      .sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.name.localeCompare(b.name));
     // A country on a map that the coverage source lacks (Georgia and Kosovo, at the time of
     // writing) gets its locations spread evenly over its land: the published subdivision counts
     // still place them, only the roads inside each subdivision are unknown.
@@ -917,6 +981,18 @@ async function main() {
     locations: totalPoints, scoreScaleKm: +SCORE_SCALE_KM.toFixed(1), countries: Object.keys(hedgesOut).length,
   });
   fs.writeFileSync(path.join(OUT, 'hedge-maps.json'), JSON.stringify({ generated, maps: mapIndex }, null, 1));
+
+  // City names for the maps' labels: Natural Earth's populated places with the web-map zoom level
+  // each is labelled from, most prominent first (the order labels are placed in).
+  const labelled = majorCities.filter((p) => labelledAt(p.minZoom, 8)).sort((a, b) => a.minZoom - b.minZoom || b.pop - a.pop);
+  fs.writeFileSync(path.join(OUT, 'places.json'), JSON.stringify({
+    meta: {
+      generated,
+      source: 'Natural Earth 1:10m populated places (public domain), https://www.naturalearthdata.com/',
+      fields: 'places: [name, country (ISO 3166-1 alpha-2, or empty), lat, lng, zoom level from which the city is labelled on a web map]',
+    },
+    places: labelled.map((p) => [p.name, p.cc, Math.round(p.lat * 1000) / 1000, Math.round(p.lng * 1000) / 1000, p.minZoom]),
+  }));
 
   // ---- Report ----------------------------------------------------------------------------
   const covered = Object.entries(countriesOut).sort((a, b) => b[1].cells - a[1].cells);

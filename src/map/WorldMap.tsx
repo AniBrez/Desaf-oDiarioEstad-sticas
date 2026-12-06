@@ -39,6 +39,25 @@ export interface MapOverlay {
   colorVars: string[];
 }
 
+/** A place name drawn on the map. */
+export interface MapLabel {
+  name: string;
+  lat: number;
+  lng: number;
+  /** The web-map zoom level from which the place is labelled (Natural Earth's min_zoom). */
+  zoom?: number;
+}
+
+export interface MapLabels {
+  /**
+   * City names shown the way a web map one zoom level further in would show them, so zooming in
+   * brings in smaller places; most prominent first, as that is the order they claim space.
+   */
+  places?: readonly MapLabel[] | null;
+  /** Always shown when in view, in bold, ahead of the rest: the places a pin is remembered by. */
+  emphasis?: readonly MapLabel[];
+}
+
 export interface WorldMapHandle {
   /** The current view drawn on a new canvas, `scale` times the on-screen size, optionally in light colours. */
   toCanvas(options?: { scale?: number; light?: boolean }): HTMLCanvasElement | null;
@@ -76,6 +95,8 @@ export interface WorldMapProps {
    * pins: the cursor is a crosshair, and Enter places a pin at the middle of the view.
    */
   onTapPoint?: (p: { lat: number; lng: number }) => void;
+  /** Place names to draw under the markers. */
+  labels?: MapLabels | null;
 }
 
 type Props = { n: string; c: string };
@@ -200,9 +221,93 @@ function cellsPath(geo: Geo, cells: number[]): Path2D {
 
 const markerRadius = (k: number): number => (k >= 2.5 ? 9 : 6);
 
+interface PreparedLabel { name: string; x: number; y: number; zoom: number }
+type Box = [number, number, number, number];
+const LABEL_FONT = '500 11px system-ui, -apple-system, "Segoe UI", sans-serif';
+const EMPHASIS_FONT = '700 12px system-ui, -apple-system, "Segoe UI", sans-serif';
+const textWidths = new Map<string, number>();
+const overlaps = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/**
+ * Draws place names in screen space: emphasised ones first (each tries four sides of its dot, then
+ * the same sides clear of a marker on top of it), then the rest by prominence, each to the right or
+ * left of its dot, skipping any whose dot or name would overlap one already placed or a marker in
+ * `avoid` (boxes `markerReach` pixels around each marker).
+ */
+function drawLabels(
+  ctx: CanvasRenderingContext2D, emphasis: PreparedLabel[], places: PreparedLabel[],
+  s: number, ox: number, oy: number, w: number, h: number,
+  colors: { ink: string; soft: string; halo: string }, avoid: Box[], markerReach: number,
+) {
+  // A web map at the same scale would be at zoom log2(s / 256); show what one level further in shows.
+  const zoom = Math.log2(s / 256) + 1;
+  const placed: Box[] = [];
+  const free = (b: Box, others: Box[]) => b[0] >= 2 && b[1] >= 2 && b[2] <= w - 2 && b[3] <= h - 2
+    && !placed.some((p) => overlaps(p, b)) && !others.some((p) => overlaps(p, b));
+  const widthOf = (font: string, text: string) => {
+    const key = `${font}|${text}`;
+    let tw = textWidths.get(key);
+    if (tw === undefined) { ctx.font = font; tw = ctx.measureText(text).width; textWidths.set(key, tw); }
+    return tw;
+  };
+  const toDraw: { name: string; px: number; py: number; tx: number; ty: number; bold: boolean }[] = [];
+  const place = (l: PreparedLabel, bold: boolean) => {
+    const px = l.x * s + ox, py = l.y * s + oy;
+    if (px < -40 || py < -20 || px > w + 40 || py > h + 20) return;
+    const dot: Box = [px - 3, py - 3, px + 3, py + 3];
+    // A plain dot on top of a name or dot already placed (the same city in bold, say) is left out.
+    if (!bold && placed.some((p) => overlaps(p, dot))) return;
+    const font = bold ? EMPHASIS_FONT : LABEL_FONT;
+    const tw = widthOf(font, l.name), th = bold ? 14 : 13;
+    const sides: [number, number][] = [];
+    for (const gap of bold ? [6, markerReach + 6, 2 * markerReach + 6] : [5]) {
+      sides.push([px + gap, py - th / 2], [px - gap - tw, py - th / 2]);
+      if (bold) sides.push([px - tw / 2, py - gap - th], [px - tw / 2, py + gap]);
+    }
+    for (const [tx, ty] of sides) {
+      const box: Box = [tx - 2, ty - 1, tx + tw + 2, ty + th + 1];
+      if (free(box, avoid)) {
+        placed.push(box, dot);
+        toDraw.push({ name: l.name, px, py, tx, ty: ty + th / 2, bold });
+        return;
+      }
+    }
+    if (bold) {
+      // A name a pin is remembered by is drawn even when crowded: clear of a marker on its dot, if not of everything.
+      const [tx, ty] = sides[4];
+      placed.push([tx - 2, ty - 1, tx + tw + 2, ty + th + 1], dot);
+      toDraw.push({ name: l.name, px, py, tx, ty: ty + th / 2, bold });
+    }
+  };
+  for (const l of emphasis) place(l, true);
+  // Dots of the places named in bold keep plain labels away too.
+  for (const l of places) if (Math.round(l.zoom) <= zoom) place(l, false);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  for (const pass of [false, true]) {
+    for (const d of toDraw) {
+      if (d.bold !== pass) continue;
+      ctx.beginPath();
+      ctx.arc(d.px, d.py, d.bold ? 3 : 2.2, 0, 2 * Math.PI);
+      ctx.fillStyle = d.bold ? colors.ink : colors.soft;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = colors.halo;
+      ctx.stroke();
+      ctx.font = d.bold ? EMPHASIS_FONT : LABEL_FONT;
+      ctx.lineWidth = 3;
+      ctx.strokeText(d.name, d.tx, d.ty);
+      ctx.fillStyle = d.bold ? colors.ink : colors.soft;
+      ctx.fillText(d.name, d.tx, d.ty);
+    }
+  }
+}
+
 export function WorldMap({
   geo, level, classes, colorVars, points, paint = 'coverage', tooltip, onPick, ariaLabel,
-  markers, overlay, highlight, focus, smallCountryMarkers = true, handle, onTapPoint,
+  markers, overlay, highlight, focus, smallCountryMarkers = true, handle, onTapPoint, labels,
 }: WorldMapProps) {
   const [containerRef, width] = useWidth<HTMLDivElement>();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -246,6 +351,12 @@ export function WorldMap({
     return [...byClass.entries()].map(([c, cells]) => ({ c, path: cellsPath(geo, cells) }));
   }, [geo, overlay]);
 
+  const preparedLabels = useMemo(() => {
+    if (!labels) return null;
+    const prepare = (list: readonly MapLabel[] | null | undefined) => (list ?? []).map((l) => ({ name: l.name, x: mercatorX(l.lng), y: mercatorY(l.lat), zoom: l.zoom ?? 0 }));
+    return { emphasis: prepare(labels.emphasis), places: prepare(labels.places) };
+  }, [labels]);
+
   const scale = useCallback(() => Math.min(width, height / ASPECT) * view.current.k, [width, height]);
 
   const clampView = useCallback(() => {
@@ -266,7 +377,7 @@ export function WorldMap({
       canvas.height = Math.round(h * dpr);
     }
     const chrome = readCssVars(varsFrom, CHROME_VARS);
-    const palette = readCssVars(varsFrom, [...colorVars, ...(overlay?.colorVars ?? []), ...(markers ?? []).map((m) => m.colorVar), '--surface']);
+    const palette = readCssVars(varsFrom, [...colorVars, ...(overlay?.colorVars ?? []), ...(markers ?? []).map((m) => m.colorVar), '--surface', '--ink-2']);
     const s = Math.min(w, h / ASPECT) * v.k;
     const ox = w / 2 - v.cx * s, oy = h / 2 - v.cy * s;
 
@@ -366,6 +477,15 @@ export function WorldMap({
         if (v.k >= 2.5) ctx.stroke();
       }
     }
+    if (preparedLabels) {
+      const r = markerRadius(v.k) + 3;
+      const avoid: Box[] = (markers ?? []).map((m) => {
+        const px = mercatorX(m.lng) * s + ox, py = mercatorY(m.lat) * s + oy;
+        return [px - r, py - r, px + r, py + r];
+      });
+      drawLabels(ctx, preparedLabels.emphasis, preparedLabels.places, s, ox, oy, w, h,
+        { ink: chrome['--ink'], soft: palette['--ink-2'] || chrome['--ink'], halo: palette['--surface'] || '#fff' }, avoid, r);
+    }
     if (markers && markers.length > 0) {
       const r = markerRadius(v.k);
       ctx.textAlign = 'center';
@@ -410,7 +530,7 @@ export function WorldMap({
       }
       ctx.globalAlpha = 1;
     }
-  }, [colorVars, overlay, overlayBatches, markers, geometry, paint, batches, geo, level, highlight, smallCountryMarkers, classes, points]);
+  }, [colorVars, overlay, overlayBatches, markers, geometry, paint, batches, geo, level, highlight, smallCountryMarkers, classes, points, preparedLabels]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current, container = containerRef.current;

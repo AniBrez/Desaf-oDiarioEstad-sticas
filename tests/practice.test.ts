@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createRandom } from '../src/data/demo';
-import { cellCentre, coverNote, parseHedges, type HedgeMapInfo, type Hedges } from '../src/geo/hedges';
+import { cellCentre, citiesLine, coverNote, fromPlace, landmarks, parseHedges, placeName, townLine, type HedgeMapInfo, type Hedges } from '../src/geo/hedges';
 import { haversineKm } from '../src/geo/mercator';
 import { roundScore } from '../src/stats/hedge';
 import { bestOf, cellScores, distanceKm, drawCountry, drawLocation, expectedFor, pairPins } from '../src/stats/practice';
@@ -141,17 +141,76 @@ describe('practice scoring', () => {
   });
 });
 
+/** How far (in degrees) a bearing from one point to another is outside a compass point's 45 degree sector. */
+function outsideSector(dir: string, from: { lat: number; lng: number }, to: { lat: number; lng: number }): number {
+  const dLng = ((to.lng - from.lng + 540) % 360) - 180;
+  const east = dLng * Math.cos(((from.lat + to.lat) / 2) * Math.PI / 180), north = to.lat - from.lat;
+  const bearing = (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+  const centre = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'].indexOf(dir) * 45;
+  const off = Math.abs(((bearing - centre + 540) % 360) - 180);
+  return Math.max(0, off - 22.5);
+}
+
+describe('pin place names', () => {
+  const town = { name: 'Morgan', cc: 'US', lat: 41.036, lng: -111.677, km: 21, dir: 'NE' };
+  const city = { name: 'Salt Lake City', cc: 'US', lat: 40.777, lng: -111.932, km: 56, dir: 'NE' };
+  const abroad = { name: 'Johor Bahru', cc: 'MY', lat: 1.482, lng: 103.728, km: 18, dir: 'SE' };
+
+  it('say where the pin is from each place', () => {
+    expect(fromPlace(town, 'US')).toBe('21 km NE of Morgan');
+    expect(fromPlace({ ...town, km: 1, dir: '' }, 'US')).toBe('in Morgan');
+    expect(placeName(abroad, 'SG')).toBe('Johor Bahru, Malaysia');
+    expect(placeName(abroad, 'MY')).toBe('Johor Bahru');
+    expect(townLine({ town, cities: [city] }, 'US')).toBe('21 km NE of Morgan');
+    expect(townLine({ town: null, cities: [city] }, 'US')).toBe('');
+    expect(citiesLine({ town, cities: [city, abroad] }, 'US')).toBe('56 km NE of Salt Lake City · 18 km SE of Johor Bahru, Malaysia');
+    expect(landmarks({ town, cities: [city] }).map((p) => p.name)).toEqual(['Morgan', 'Salt Lake City']);
+  });
+
+  it('decode from the hedge files, and are empty in files without them', () => {
+    const file = testFile({
+      t: [['Westville', 'XX', 0.1, 0.1, 3, 'NE'], null],
+      c: [[['Big City', 'XX', 0.5, 0.2, 42, 'S']], []],
+    });
+    file.countries.XX.one.t = ['Middleton', 'XX', 0.12, 0.38, 1, ''];
+    const xx = parseHedges(file, TEST_MAP).countries.get('XX')!;
+    expect(xx.solo.places).toEqual({ town: { name: 'Middleton', cc: 'XX', lat: 0.12, lng: 0.38, km: 1, dir: '' }, cities: [] });
+    expect(xx.team.pins[0].places.town?.name).toBe('Westville');
+    expect(xx.team.pins[0].places.cities).toEqual([{ name: 'Big City', cc: 'XX', lat: 0.5, lng: 0.2, km: 42, dir: 'S' }]);
+    expect(xx.team.pins[1].places).toEqual({ town: null, cities: [] });
+    const plain = parseHedges(testFile(), TEST_MAP).countries.get('XX')!;
+    expect(plain.solo.places).toEqual({ town: null, cities: [] });
+  });
+});
+
+describe('city names for the map labels', () => {
+  const places = readJson('places.json').places as [string, string, number, number, number][];
+
+  it('come most prominent first, down to the ones labelled at zoom 8', () => {
+    expect(places.length).toBeGreaterThan(5000);
+    for (let i = 1; i < places.length; i++) expect(places[i][4]).toBeGreaterThanOrEqual(places[i - 1][4]);
+    expect(Math.round(places[places.length - 1][4])).toBeLessThanOrEqual(8);
+    const zoomOf = (name: string) => places.find((p) => p[0] === name)?.[4];
+    expect(zoomOf('Tokyo')).toBeLessThan(2);
+    expect(zoomOf('Salt Lake City')).toBeLessThanOrEqual(5);
+    for (const p of places) {
+      expect(Math.abs(p[2])).toBeLessThanOrEqual(90);
+      expect(Math.abs(p[3])).toBeLessThanOrEqual(180);
+    }
+  });
+});
+
 describe('shipped hedge data', () => {
   const index = readJson('hedge-maps.json') as { maps: HedgeMapInfo[] };
   const maps: Hedges[] = index.maps.map((m) => parseHedges(readJson(m.file), m));
   const OPPOSITE: Record<string, string> = { W: 'E', SW: 'NE', NW: 'SE', N: 'S', NE: 'SW', A: 'B' };
 
-  it('lists Supersonic first, then World', () => {
-    expect(index.maps.map((m) => m.slug)).toEqual(['supersonic', 'world']);
+  it('lists Supersonic first, then An Informed World, then World', () => {
+    expect(index.maps.map((m) => m.slug)).toEqual(['supersonic', 'an-informed-world', 'world']);
     for (const h of maps) expect(h.countries.size).toBe(h.map.countries);
-    const supersonic = maps[0];
-    expect(supersonic.scoreScaleKm).toBeCloseTo(1849.9075, 3);
-    expect(maps[1].scoreScaleKm).toBeCloseTo(1491.6862, 3);
+    expect(maps[0].scoreScaleKm).toBeCloseTo(1849.9075, 3);
+    expect(maps[1].scoreScaleKm).toBeCloseTo(1849.9075, 3);
+    expect(maps[2].scoreScaleKm).toBeCloseTo(1491.6862, 3);
   });
 
   it('give every team pin a name of its own, the western (or northern) pin first', () => {
@@ -187,12 +246,46 @@ describe('shipped hedge data', () => {
     }
   });
 
-  it('add up to the map: Supersonic shares and counts', () => {
-    const supersonic = maps[0];
-    let share = 0, n = 0;
-    for (const c of supersonic.countries.values()) { share += c.share ?? 0; n += c.locations; }
-    expect(share).toBeCloseTo(1, 3);
-    expect(Math.abs(n - supersonic.map.locations) / supersonic.map.locations).toBeLessThan(0.001);
+  it('add up to the map: shares and counts of the community maps', () => {
+    for (const map of maps.filter((h) => h.map.slug !== 'world')) {
+      let share = 0, n = 0;
+      for (const c of map.countries.values()) { share += c.share ?? 0; n += c.locations; }
+      expect(share, map.map.slug).toBeCloseTo(1, 3);
+      expect(Math.abs(n - map.map.locations) / map.map.locations, map.map.slug).toBeLessThan(0.001);
+    }
+  });
+
+  it('name every pin by its town and the major cities around it', () => {
+    let towns = 0, pins = 0;
+    for (const h of maps) {
+      for (const [cc, c] of h.countries) {
+        for (const [what, pin, places] of [['solo', c.solo.pin, c.solo.places], ...c.team.pins.map((p) => [p.id, p.pin, p.places] as const)] as const) {
+          const label = `${h.map.slug} ${cc} ${what}`;
+          pins++;
+          if (places.town) {
+            towns++;
+            expect(places.town.km, label).toBeLessThanOrEqual(300);
+          }
+          expect(places.cities.length, label).toBeGreaterThan(0);
+          expect(places.cities.length, label).toBeLessThanOrEqual(3);
+          const names = places.cities.map((p) => p.name);
+          expect(new Set(names).size, label).toBe(names.length);
+          if (places.town) expect(names, label).not.toContain(places.town.name);
+          for (let i = 1; i < places.cities.length; i++) expect(places.cities[i].km, label).toBeGreaterThanOrEqual(places.cities[i - 1].km);
+          for (const p of landmarks(places)) {
+            // The distance and direction are from the place to the pin.
+            expect(Math.abs(haversineKm(p.lat, p.lng, pin.lat, pin.lng) - p.km), `${label} ${p.name}`).toBeLessThan(1.5);
+            // Coordinates are rounded in the files, so a bearing right on a sector's edge may fall a little outside it.
+            if (p.km >= 5) expect(outsideSector(p.dir, p, pin), `${label} ${p.name} ${p.dir}`).toBeLessThan(2);
+          }
+        }
+      }
+    }
+    // A town for all but the emptiest places (Greenland's east coast has none within 300 km).
+    expect(towns / pins).toBeGreaterThan(0.99);
+    const us = maps[0].countries.get('US')!;
+    expect(us.team.pins[0].places.cities.map((p) => p.name)).toContain('Salt Lake City');
+    expect(us.team.pins[1].places.cities.map((p) => p.name)).toContain('St. Louis');
   });
 
   it('score in the game as the pipeline scored them, and the best pins are hard to beat', () => {

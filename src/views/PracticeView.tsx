@@ -8,13 +8,14 @@ import { Card, DataTable, Empty, Flag, Place, Segmented, StatTile, type Column }
 import { useApp } from '../data/store';
 import { ExportButtons, Tiles } from '../export/ExportKit';
 import { countryName, type Geo } from '../geo/geo';
-import { coverNote, type CountryHedge, type HedgePin, type Hedges } from '../geo/hedges';
-import { WorldMap, type MapMarker, type MapOverlay } from '../map/WorldMap';
+import { coverNote, townLine, type CountryHedge, type HedgePin, type Hedges } from '../geo/hedges';
+import { usePlaces } from '../geo/places';
+import { WorldMap, type MapLabels, type MapMarker, type MapOverlay } from '../map/WorldMap';
 import { compass } from '../stats/hedge';
 import { bestOf, cellScores, distanceKm, drawCountry, drawLocation, expectedFor, pairPins } from '../stats/practice';
 import { fmtInt, fmtKm, fmtPct, fmtSigned } from '../util/format';
 import { href, navigate, useRoute } from '../util/hooks';
-import { BANDS, MapPicker, PIN_1, PIN_2, PinLine, ScoreFormula, focusBox, pinName, useHedgeMap } from './DuelsView';
+import { BANDS, MapPicker, PIN_1, PIN_2, PinLine, ScoreFormula, emphasisLabels, focusBox, pinName, useHedgeMap } from './DuelsView';
 
 type Mode = 'solo' | 'team';
 type Draw = 'map' | 'even';
@@ -29,11 +30,13 @@ interface Saved {
   rounds: number;
   draw: Draw;
   hint: Hint;
+  /** City names on the map, as on GeoGuessr's. */
+  labels: boolean;
   /** Chosen countries, per map. */
   picks: Record<string, string[]>;
 }
 const STORE_KEY = 'desafio-diario:practice';
-const DEFAULTS: Saved = { mode: 'team', rounds: 10, draw: 'map', hint: 'coverage', picks: {} };
+const DEFAULTS: Saved = { mode: 'team', rounds: 10, draw: 'map', hint: 'coverage', labels: true, picks: {} };
 
 function loadSaved(): Saved {
   try {
@@ -124,6 +127,8 @@ export function PracticeView() {
         geo={geo}
         hint={saved.hint}
         onHint={(hint) => update({ hint })}
+        cityNames={saved.labels}
+        onCityNames={(labels) => update({ labels })}
         onChange={setGame}
         newRound={newRound}
       />
@@ -220,12 +225,14 @@ function CountryPicker({ hedges, geo, picks, onChange }: { hedges: Hedges; geo: 
   );
 }
 
-function Play({ game, hedges, geo, hint, onHint, onChange, newRound }: {
+function Play({ game, hedges, geo, hint, onHint, cityNames, onCityNames, onChange, newRound }: {
   game: Game;
   hedges: Hedges;
   geo: Geo;
   hint: Hint;
   onHint: (h: Hint) => void;
+  cityNames: boolean;
+  onCityNames: (on: boolean) => void;
   onChange: (g: Game) => void;
   newRound: (options: Game['options'], previous: string | null) => Round;
 }) {
@@ -308,6 +315,12 @@ function Play({ game, hedges, geo, hint, onHint, onChange, newRound }: {
   }, [round, result, game.mode, country, need]);
 
   const focus = useMemo(() => ({ key: `${game.id}:${index}`, bbox: focusBox(hedges, country) }), [game.id, index, hedges, country]);
+  // City names as on GeoGuessr's map; once the round is scored, the places the best pins are remembered by in bold.
+  const places = usePlaces(cityNames);
+  const labels = useMemo<MapLabels | null>(() => {
+    const emphasis = result ? emphasisLabels(game.mode === 'team' ? country.team.pins.map((p) => p.places) : [country.solo.places]) : [];
+    return places || emphasis.length ? { places, emphasis } : null;
+  }, [places, result, game.mode, country]);
   const instruction = result
     ? null
     : need === 2
@@ -349,6 +362,7 @@ function Play({ game, hedges, geo, hint, onHint, onChange, newRound }: {
           focus={focus}
           smallCountryMarkers={false}
           tooltip={() => null}
+          labels={labels}
           onTapPoint={result ? undefined : place}
           ariaLabel={`Map of ${name} for placing ${need === 2 ? 'two hedge pins' : 'a hedge pin'}`}
         />
@@ -370,6 +384,10 @@ function Play({ game, hedges, geo, hint, onHint, onChange, newRound }: {
             <div className="filter" style={{ marginLeft: 'auto' }}>
               <span className="filter-label">Help</span>
               <Segmented<Hint> label="How much of the country to show" value={hint} onChange={onHint} options={[{ value: 'none', label: 'Outline only' }, { value: 'coverage', label: 'Coverage' }, { value: 'density', label: 'Density' }]} />
+            </div>
+            <div className="filter">
+              <span className="filter-label">City names</span>
+              <Segmented<string> label="City names on the map" value={cityNames ? 'on' : 'off'} onChange={(v) => onCityNames(v === 'on')} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
             </div>
           </div>
         ) : (
@@ -407,7 +425,7 @@ function RoundResult({ game, round, result, country, name, hedges, nextRef, onNe
     <div className="practice-result">
       <div className="tiles" style={{ marginTop: 14 }}>
         <StatTile label="Your hedge" value={fmtInt(result.expected)} note="expected points over the country's locations" meter={kept} />
-        <StatTile label="Best hedge" value={fmtInt(result.best)} note={game.mode === 'team' ? `${country.team.pins[0].id} and ${country.team.pins[1].id}` : country.solo.region || 'one pin'} />
+        <StatTile label="Best hedge" value={fmtInt(result.best)} note={game.mode === 'team' ? `${country.team.pins[0].id} and ${country.team.pins[1].id}` : townLine(country.solo.places, country.cc) || country.solo.region || 'one pin'} />
         <StatTile label="You kept" value={fmtPct(kept, 1)} note={result.expected >= result.best - 0.5 ? 'as good as the best hedge' : `${fmtSigned(Math.round(result.expected - result.best))} points per round on average`} />
         <StatTile label="This round's location" value={fmtInt(result.score)} note={`${fmtKm(nearest)} from your ${game.mode === 'team' ? 'nearer pin' : 'pin'}; best ${game.mode === 'team' ? 'pins' : 'pin'}: ${fmtInt(result.bestScore)}`} />
       </div>
@@ -423,6 +441,8 @@ function RoundResult({ game, round, result, country, name, hedges, nextRef, onNe
                 pin={p.pin}
                 title={pinName(p)}
                 note={`${mine >= 0 ? `Your pin ${mine + 1} was ${fmtKm(result.offsets[mine])} away${result.offsets[mine] > 1 ? `, to the ${compass(p.pin, round.pins[mine])}` : ''}. ` : ''}${coverNote(country.team, i as 0 | 1)}.`}
+                places={p.places}
+                cc={country.cc}
               />
             );
           })
@@ -433,6 +453,8 @@ function RoundResult({ game, round, result, country, name, hedges, nextRef, onNe
               pin={country.solo.pin}
               title={`Best hedge${country.solo.region ? `: ${country.solo.near ? 'near ' : ''}${country.solo.region}` : ''}`}
               note={`Your pin was ${fmtKm(result.offsets[0])} away${result.offsets[0] > 1 ? `, to the ${compass(country.solo.pin, round.pins[0])}` : ''}.`}
+              places={country.solo.places}
+              cc={country.cc}
             />
           )}
       </div>
@@ -455,6 +477,13 @@ function Summary({ game, hedges, geo, onAgain, onSettings }: { game: Game; hedge
   const worst = [...rows].sort((a, b) => (a.res.expected - a.res.best) - (b.res.expected - b.res.best))[0];
   const nameOf = (cc: string) => countryName(cc, geo.countries.get(cc)?.name);
   const offBy = (res: Result) => res.offsets.reduce((a, b) => a + b, 0) / res.offsets.length;
+  /** The best pins in words: "US-W 21 km NE of Morgan; US-E 8 km W of West Frankfort". */
+  const bestPinsText = (cc: string) => {
+    const h = hedges.countries.get(cc)!;
+    return game.mode === 'team'
+      ? h.team.pins.map((p) => `${p.id} ${townLine(p.places, cc) || p.region}`).join('; ')
+      : townLine(h.solo.places, cc) || h.solo.region;
+  };
 
   const columns: Column<Row>[] = [
     { key: 'round', header: 'Round', align: 'right', sort: (x) => x.i, render: (x) => x.i },
@@ -466,6 +495,7 @@ function Summary({ game, hedges, geo, onAgain, onSettings }: { game: Game; hedge
     { key: 'off', header: game.mode === 'team' ? 'Pins off by (avg)' : 'Pin off by', csvHeader: 'Distance to the best pin (km, average)', align: 'right', sort: (x) => Math.round(offBy(x.res)), render: (x) => fmtKm(offBy(x.res)) },
     { key: 'score', header: 'Location score', align: 'right', sort: (x) => Math.round(x.res.score), render: (x) => fmtInt(x.res.score) },
     { key: 'bestScore', header: 'Best pins there', csvHeader: 'Best pins\' score at the location', align: 'right', sort: (x) => Math.round(x.res.bestScore), render: (x) => fmtInt(x.res.bestScore) },
+    { key: 'bestPins', header: game.mode === 'team' ? 'Best pins' : 'Best pin', csvHeader: game.mode === 'team' ? 'Best pins (from their towns)' : 'Best pin (from its town)', csv: (x) => bestPinsText(x.r.cc), render: (x) => <span className="cell-town">{bestPinsText(x.r.cc)}</span> },
     { key: 'pins', header: 'Your pins', csv: (x) => x.r.pins.map((p) => `${p.lat.toFixed(4)} ${p.lng.toFixed(4)}`).join('; '), render: () => null },
     { key: 'location', header: 'Location', csv: (x) => `${x.r.location.lat.toFixed(4)} ${x.r.location.lng.toFixed(4)}`, render: () => null },
   ];

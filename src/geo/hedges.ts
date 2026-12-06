@@ -3,10 +3,35 @@
  * public/data/hedge-maps.json lists the maps, public/data/hedges*.json holds each map's pins.
  */
 import { fmtPct } from '../util/format';
+import { countryName } from './geo';
 
 export interface HedgePin {
   lat: number;
   lng: number;
+}
+
+/** A place to remember a pin by. */
+export interface PinPlace {
+  name: string;
+  /** ISO 3166-1 alpha-2, or '' when unknown. */
+  cc: string;
+  lat: number;
+  lng: number;
+  /** From the place to the pin. */
+  km: number;
+  /** Compass point of the pin as seen from the place ('NE'); '' when the pin is on it (under 2 km). */
+  dir: string;
+}
+
+export interface PinPlaces {
+  /** The town at or next to the pin. */
+  town: PinPlace | null;
+  /**
+   * Up to three major cities around the pin, nearest first: cities a web map labels one zoom level
+   * in from the view of the pin's part of the country (by Natural Earth's label levels, standing in
+   * for GeoGuessr's map).
+   */
+  cities: PinPlace[];
 }
 
 export interface HedgeMapInfo {
@@ -32,6 +57,7 @@ export interface TeamPin {
   near: boolean;
   /** Share of the country's locations closer to this pin than to the other. */
   share: number;
+  places: PinPlaces;
 }
 
 export interface CountryHedge {
@@ -42,7 +68,7 @@ export interface CountryHedge {
   share: number | null;
   /** The coverage source has no data here, so the map's locations were spread evenly over the land. */
   spreadOverLand: boolean;
-  solo: { pin: HedgePin; expected: number; miss: [number, number, number]; region: string; near: boolean };
+  solo: { pin: HedgePin; expected: number; miss: [number, number, number]; region: string; near: boolean; places: PinPlaces };
   /**
    * The western (or northern) pin first. `together`: all of the country's locations are in one spot,
    * so both pins are on it (they are named A and B).
@@ -65,21 +91,31 @@ export interface Hedges {
   countries: Map<string, CountryHedge>;
 }
 
+/** [name, country, lat, lng, km from the place to the pin, compass point of the pin from the place] */
+type PlaceRef = [string, string, number, number, number, string];
+
 interface HedgeFile {
   meta: { scoreScaleKm: number; gridCols: number; cellDeg: number; matchedShare?: number; alpha?: number };
   countries: Record<string, {
     n: number;
     sh?: number;
     area?: number;
-    one: { p: [number, number]; e: number; m: [number, number, number]; r?: string; near?: number };
+    one: { p: [number, number]; e: number; m: [number, number, number]; r?: string; near?: number; t?: PlaceRef | null; c?: PlaceRef[] };
     two: {
       p: [[number, number], [number, number]]; e: number; s: number; m: [number, number, number];
       d?: [string, string]; r?: [string, string]; near?: [number, number];
+      t?: [PlaceRef | null, PlaceRef | null]; c?: [PlaceRef[], PlaceRef[]];
     };
     cells: number[];
     w?: number[];
   }>;
 }
+
+const placeOf = (r: PlaceRef): PinPlace => ({ name: r[0], cc: r[1], lat: r[2], lng: r[3], km: r[4], dir: r[5] });
+const placesOf = (town: PlaceRef | null | undefined, cities: PlaceRef[] | undefined): PinPlaces => ({
+  town: town ? placeOf(town) : null,
+  cities: (cities ?? []).map(placeOf),
+});
 
 export function parseHedges(file: HedgeFile, map: HedgeMapInfo): Hedges {
   const countries = new Map<string, CountryHedge>();
@@ -98,13 +134,17 @@ export function parseHedges(file: HedgeFile, map: HedgeMapInfo): Hedges {
       region: c.two.r?.[i] ?? '',
       near: !!c.two.near?.[i],
       share: i === 0 ? c.two.s : 1 - c.two.s,
+      places: placesOf(c.two.t?.[i], c.two.c?.[i]),
     });
     countries.set(cc, {
       cc,
       locations: c.n,
       share: c.sh ?? null,
       spreadOverLand: !!c.area,
-      solo: { pin: { lat: c.one.p[0], lng: c.one.p[1] }, expected: c.one.e, miss: c.one.m, region: c.one.r ?? '', near: !!c.one.near },
+      solo: {
+        pin: { lat: c.one.p[0], lng: c.one.p[1] }, expected: c.one.e, miss: c.one.m, region: c.one.r ?? '', near: !!c.one.near,
+        places: placesOf(c.one.t, c.one.c),
+      },
       team: {
         pins: [teamPin(0), teamPin(1)],
         expected: c.two.e,
@@ -186,3 +226,18 @@ export function coverNote(team: CountryHedge['team'], i: 0 | 1): string {
 
 /** "Utah" or "near Jawa Tengah" */
 export const regionLabel = (region: string, near: boolean): string => (region ? `${near ? 'near ' : ''}${region}` : '');
+
+/** "Johor Bahru, Malaysia" for a place outside the pin's country `cc`, else just "Johor Bahru". */
+export const placeName = (p: PinPlace, cc: string): string => (p.cc && p.cc !== cc ? `${p.name}, ${countryName(p.cc)}` : p.name);
+
+/** Where the pin is from a place: "21 km NE of Morgan", or "in Minsk" when it is on it. */
+export const fromPlace = (p: PinPlace, cc: string): string => (p.dir ? `${p.km} km ${p.dir} of ${placeName(p, cc)}` : `in ${placeName(p, cc)}`);
+
+/** The pin from its town: "21 km NE of Morgan" (empty when there is no town within 300 km). */
+export const townLine = (places: PinPlaces, cc: string): string => (places.town ? fromPlace(places.town, cc) : '');
+
+/** The pin from the major cities around it: "56 km NE of Salt Lake City · 473 km SE of Boise". */
+export const citiesLine = (places: PinPlaces, cc: string, max = 3): string => places.cities.slice(0, max).map((p) => fromPlace(p, cc)).join(' · ');
+
+/** Every place a pin is remembered by, for map labels: the town first, then the cities. */
+export const landmarks = (places: PinPlaces): PinPlace[] => (places.town ? [places.town, ...places.cities] : places.cities);

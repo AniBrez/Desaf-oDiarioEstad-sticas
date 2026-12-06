@@ -36,11 +36,16 @@ async function getJson<T>(url: string): Promise<T> {
 }
 
 async function main() {
-  const [id, slug] = process.argv.slice(2);
-  if (!id || !slug || !/^[a-z0-9-]+$/.test(slug)) {
-    console.error('Usage: npm run fetch:map -- <mapId> <slug>   (slug: lower-case letters, digits and dashes)');
+  const [id, slug, orderArg] = process.argv.slice(2);
+  if (!id || !slug || !/^[a-z0-9-]+$/.test(slug) || (orderArg !== undefined && !/^[1-9][0-9]*$/.test(orderArg))) {
+    console.error('Usage: npm run fetch:map -- <mapId> <slug> [order]   (slug: lower-case letters, digits and dashes;'
+      + ' order: the map\'s place in the map pickers, 1 = the default)');
     process.exit(1);
   }
+  const file = path.join(process.cwd(), 'data', 'maps', `${slug}.json`);
+  // A re-fetch keeps the map's place in the pickers unless a new one is given.
+  const previous = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const order: number | undefined = orderArg ? Number(orderArg) : previous?.order;
   const map = await getJson<{
     id: string; name: string; maxErrorDistance: number; updatedAt?: string;
     creator?: { nick?: string }; mapSize?: { coordinateCount?: number };
@@ -57,6 +62,7 @@ async function main() {
   const today = new Date().toISOString().slice(0, 10);
   const out = {
     slug,
+    ...(order ? { order } : {}),
     id: map.id,
     name: map.name,
     creator: map.creator?.nick ?? null,
@@ -72,7 +78,6 @@ async function main() {
     countries: toRecord(entry.countryDistribution),
     subdivisions: toRecord(entry.subdivisionDistribution),
   };
-  const file = path.join(process.cwd(), 'data', 'maps', `${slug}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(out, null, 1)}\n`);
   const counted = Object.values(out.countries).reduce((a, b) => a + b, 0);
