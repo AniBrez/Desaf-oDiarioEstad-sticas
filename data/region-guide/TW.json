@@ -1,0 +1,70 @@
+{
+  "cc": "TW",
+  "plonkit": ["taiwan"],
+  "how": "Taiwan is a flat to rolling western plain below a wall of forested mountains that covers the east. Dense, old apartment blocks mean the north; low, messy-looking hills Miaoli and Hsinchu; areca palms and farmland the centre and south; fish ponds by the coast and coconut palms the south-west; mountains dropping into the sea or the long Hualien-Taitung valley the east. Phone area codes rise from 02 in the north to 08 in the south.",
+  "groups": [
+    {
+      "id": "N", "name": "North (Taipei to Hsinchu)",
+      "regions": ["TW-TPE", "TW-TPQ", "TW-KEE", "TW-TAO", "TW-HSQ", "TW-HSZ"],
+      "look": [
+        "Crowded cities with old, disorganised houses and tall, dingy apartment blocks; green hills around them."
+      ],
+      "clues": [
+        "Area codes 02 (Taipei, New Taipei, Keelung) and 03 (Taoyuan, Hsinchu)."
+      ]
+    },
+    {
+      "id": "MT", "name": "Miaoli and Taichung",
+      "regions": ["TW-MIA", "TW-TXG"],
+      "look": [
+        "Low rolling hills and winding roads in Miaoli, with sparse farmland and messy, unkempt vegetation.",
+        "Taichung: open plains surrounded by low mountains in the distance."
+      ],
+      "clues": [
+        "Area codes 037 (Miaoli) and 04 (Taichung)."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Changhua, Nantou, Yunlin, Chiayi)",
+      "regions": ["TW-CHA", "TW-NAN", "TW-YUN", "TW-CYQ", "TW-CYI"],
+      "look": [
+        "Flat, intensively farmed plain with rice and many areca palms; tea plantations in the mountains of Nantou and Chiayi."
+      ],
+      "clues": [
+        "Area codes 04 (Changhua), 049 (Nantou) and 05 (Yunlin, Chiayi)."
+      ]
+    },
+    {
+      "id": "S", "name": "South (Tainan, Kaohsiung, Pingtung)",
+      "regions": ["TW-TNN", "TW-KHH", "TW-PIF"],
+      "look": [
+        "Fish ponds along the coast, coconut palms and flat farmland; areca palm plantations in Pingtung."
+      ],
+      "clues": [
+        "Area codes 06 (Tainan), 07 (Kaohsiung) and 08 (Pingtung)."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Yilan, Hualien, Taitung)",
+      "regions": ["TW-ILA", "TW-HUA", "TW-TTT"],
+      "look": [
+        "Steep, forested mountains falling into the Pacific; the long, narrow Hualien-Taitung valley of rice fields.",
+        "The Yilan plain: rice paddies ringed by mountains to the north, west and south."
+      ],
+      "clues": [
+        "Area codes 03 (Yilan, Hualien) and 089 (Taitung)."
+      ]
+    },
+    {
+      "id": "IS", "name": "Islands (Penghu, Kinmen)",
+      "regions": ["TW-PEN", "TW-KIN"],
+      "look": [
+        "Penghu: flat, windswept islands with rows of Cook pines and leafless-looking trees.",
+        "Kinmen: roads lined with fuzzy-leaved trees and red-tinged soil, next to the Chinese coast."
+      ],
+      "clues": [
+        "Area codes 06 (Penghu) and 082 (Kinmen)."
+      ]
+    }
+  ]
+}

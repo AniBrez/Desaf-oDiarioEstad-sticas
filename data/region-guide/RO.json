@@ -1,0 +1,85 @@
+{
+  "cc": "RO",
+  "plonkit": ["romania"],
+  "how": "Romania's Carpathians curve through the middle and north, with flat plains to the south, west and east. Orange tiled roofs on nearly every house mean the western half; metal or plastic imitation-tile roofs the eastern half. Hungarian on signs means the centre (Harghita, Covasna, Mureș) or the western border; carved wooden gates Maramureș. The landline area code (02xx or 03xx) tells the county; its third digit narrows the region: 023x Moldavia, 024x Muntenia and Dobruja, 025x Oltenia, Banat and south-west Transylvania, 026x the rest of Transylvania and the north-west.",
+  "groups": [
+    {
+      "id": "BA", "name": "Banat (Timiș, Arad, Caraș-Severin)",
+      "regions": ["RO-TM", "RO-AR", "RO-CS"],
+      "look": [
+        "Completely flat farmland in the west, rising to forested mountains in Caraș-Severin.",
+        "Villages with long straight streets and houses built gable-end to the road, as in Hungary; orange tiled roofs."
+      ],
+      "clues": [
+        "Area codes 0256 (Timiș), 0257 (Arad) and 0255 (Caraș-Severin)."
+      ]
+    },
+    {
+      "id": "NW", "name": "Crișana and Maramureș (Bihor, Satu Mare, Maramureș, Sălaj)",
+      "regions": ["RO-BH", "RO-SM", "RO-MM", "RO-SJ"],
+      "look": [
+        "Flat plains along the Hungarian border, hills and wooded mountains further east.",
+        "Maramureș: elaborately carved wooden gates and tall wooden churches."
+      ],
+      "clues": [
+        "Hungarian on some signs near the border.",
+        "Area codes 0259 (Bihor), 0261 (Satu Mare), 0262 (Maramureș) and 0260 (Sălaj)."
+      ]
+    },
+    {
+      "id": "TR", "name": "Transylvania",
+      "regions": ["RO-AB", "RO-CJ", "RO-MS", "RO-HR", "RO-CV", "RO-BV", "RO-SB", "RO-BN", "RO-HD"],
+      "look": [
+        "Rolling hills and plateaus inside the arc of the Carpathians, with mountains on the horizon.",
+        "Old Saxon villages with fortified churches around Sibiu and Brașov; orange tiled roofs."
+      ],
+      "clues": [
+        "Hungarian and Romanian together on signs in Harghita, Covasna and Mureș.",
+        "Area codes 0254 and 0258 (Hunedoara, Alba), 0263 to 0269 (Cluj 0264, Brașov 0268, Sibiu 0269)."
+      ]
+    },
+    {
+      "id": "MO", "name": "Moldavia (Suceava to Galați)",
+      "regions": ["RO-SV", "RO-BT", "RO-NT", "RO-IS", "RO-BC", "RO-VS", "RO-VN", "RO-GL"],
+      "look": [
+        "Rolling farm valleys, south of Iași running north-north-west to south-south-east; forested Carpathian slopes in the west.",
+        "Metal or plastic imitation-tile roofs; sunflowers in the far east."
+      ],
+      "clues": [
+        "Area codes start with 023 (Suceava 0230, Iași 0232, Bacău 0234, Galați 0236)."
+      ]
+    },
+    {
+      "id": "OL", "name": "Oltenia (Dolj, Olt, Gorj, Mehedinți, Vâlcea)",
+      "regions": ["RO-DJ", "RO-OT", "RO-GJ", "RO-MH", "RO-VL"],
+      "look": [
+        "Flat Danube plain in the south, rising to hills and the Carpathians in the north (Gorj, Vâlcea)."
+      ],
+      "clues": [
+        "Area codes 0249 to 0253 (Vâlcea 0250, Dolj 0251, Mehedinți 0252, Gorj 0253, Olt 0249)."
+      ]
+    },
+    {
+      "id": "MU", "name": "Muntenia and Bucharest",
+      "regions": ["RO-AG", "RO-PH", "RO-DB", "RO-BZ", "RO-TR", "RO-GR", "RO-IL", "RO-CL", "RO-BR", "RO-IF", "RO-B"],
+      "look": [
+        "The Wallachian plain: completely flat, huge fields with few trees, rising to hills and the Carpathians in the north.",
+        "Metal or plastic imitation-tile roofs are common."
+      ],
+      "clues": [
+        "Area codes 021 (Bucharest) and 0238 to 0248 (Prahova 0244, Argeș 0248)."
+      ]
+    },
+    {
+      "id": "DO", "name": "Dobruja (Constanța, Tulcea)",
+      "regions": ["RO-CT", "RO-TL"],
+      "look": [
+        "Dry, open steppe with low rolling hills and wind turbines; the Danube Delta's reeds and lakes in Tulcea.",
+        "Mosques in some villages."
+      ],
+      "clues": [
+        "Area codes 0240 (Tulcea) and 0241 (Constanța)."
+      ]
+    }
+  ]
+}

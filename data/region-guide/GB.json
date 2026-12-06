@@ -1,0 +1,108 @@
+{
+  "cc": "GB",
+  "plonkit": ["united-kingdom"],
+  "how": "Mountains and bare moorland mean Scotland, Wales or the north of England; flat, open fields the east; deep lanes between tall hedgebanks the south-west; rolling hedged farmland and red brick the Midlands and south. Language settles Wales (Welsh, with 'Araf' painted on the road) and the Highlands (Gaelic). In Great Britain an A- or B-road's first digit gives its zone: 1 to 6 fan out clockwise around London (1 east, 2 and 3 south, 4 and 5 west, 6 north), 7 to 9 cover Scotland. Northern Ireland has its own numbering.",
+  "groups": [
+    {
+      "id": "SW", "name": "South West England",
+      "regions": ["region:South West"],
+      "look": [
+        "Narrow, deep lanes between tall hedgebanks; small green fields on rolling hills.",
+        "Open granite moorland (Dartmoor, Bodmin); Cornish palms along the coast; stone and thatched cottages."
+      ],
+      "clues": [
+        "A- and B-roads in zone 3 (A30, A38, A39, B3xxx), or zone 4 in Gloucestershire."
+      ]
+    },
+    {
+      "id": "SE", "name": "London and the South East",
+      "regions": ["region:South East", "region:Greater London"],
+      "look": [
+        "Chalk downs, oak woods and commuter villages; brick houses, tile-hung walls and oast houses in Kent and Sussex."
+      ],
+      "clues": [
+        "Roads in zone 2 (A2xx, Kent and Sussex), 3 (Hampshire) or 4 (Oxfordshire, Berkshire)."
+      ]
+    },
+    {
+      "id": "EA", "name": "East of England",
+      "regions": ["region:East"],
+      "look": [
+        "Very flat, wide-open arable land with huge fields and few hedges, above all in the Fens and Norfolk.",
+        "Flint walls and orange pantile roofs in Norfolk and Suffolk."
+      ],
+      "clues": [
+        "Roads in zone 1 (A1x, A11, A12, A14, A47, B1xxx)."
+      ]
+    },
+    {
+      "id": "MI", "name": "Midlands",
+      "regions": ["region:East Midlands", "region:West Midlands"],
+      "look": [
+        "Rolling farmland with hedgerows and red brick villages.",
+        "Limestone walls and moorland in the Peak District; very flat fields in Lincolnshire; hills along the Welsh border."
+      ],
+      "clues": [
+        "Roads in zone 4 (south-west), 5 (west), 6 (east) or 1 (Lincolnshire)."
+      ]
+    },
+    {
+      "id": "NE", "name": "North of England",
+      "regions": ["region:Yorkshire and the Humber", "region:North West", "region:North East"],
+      "look": [
+        "Dry-stone walls, open heather moorland and stone villages in the Pennines and Dales; mountains and lakes in Cumbria.",
+        "Flat farmland in the East Riding."
+      ],
+      "clues": [
+        "Roads in zone 6 (A6xx, west of the A1) or zone 1 (A1, A19, A1xx, east of it)."
+      ]
+    },
+    {
+      "id": "WA", "name": "Wales",
+      "regions": ["region:East Wales", "region:West Wales and the Valleys"],
+      "look": [
+        "Green hills grazed by sheep, small fields and stone walls; mountains in Snowdonia; terraced houses in the southern valleys."
+      ],
+      "clues": [
+        "Welsh on every sign (ll, dd, w and y as vowels); 'Araf' (slow) painted on the road.",
+        "Roads in zone 4 (south and mid Wales) or 5 (the north)."
+      ]
+    },
+    {
+      "id": "SS", "name": "Southern and central Scotland",
+      "regions": ["region:Eastern", "region:South Western"],
+      "look": [
+        "Rolling green hills and moorland (the Southern Uplands), with conifer plantations.",
+        "Houses of big sandstone blocks, red in Dumfries and Glasgow."
+      ],
+      "clues": [
+        "Round, bulky red-and-white bollards.",
+        "Roads in zone 7 (south-west), 8 (Glasgow, Stirling) or 9 (Fife, Perthshire)."
+      ]
+    },
+    {
+      "id": "HS", "name": "Highlands, islands and north-east Scotland",
+      "regions": ["region:Highlands and Islands", "region:North Eastern"],
+      "look": [
+        "Bare, steep mountains, heather, bog and lochs; very few trees or houses.",
+        "Granite houses around Aberdeen; open farmland in Moray and Aberdeenshire."
+      ],
+      "clues": [
+        "Single-track roads with diamond-shaped 'Passing Place' signs.",
+        "Gaelic on signs in the west and on the islands (bh, mh, dh, accents).",
+        "Roads in zone 8 (west: A82, A87) or 9 (A9, A90, A96)."
+      ]
+    },
+    {
+      "id": "NI", "name": "Northern Ireland",
+      "regions": ["region:Northern Ireland"],
+      "look": [
+        "Green, rounded little hills (drumlins) and small fields with hedges, like Ireland; the Mourne Mountains in the south-east."
+      ],
+      "clues": [
+        "Warning stickers wrapped all the way round utility poles; black stickers with yellow text on lampposts.",
+        "Road numbers do not follow the zones of Great Britain."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "cc": "EC",
+  "plonkit": ["ecuador"],
+  "how": "Ecuador has three zones from west to east: the coast, the Andes and the Amazon, plus the Galápagos far offshore. On the coast, a very dry landscape means the strip between Guayaquil and Manta, banana plantations the south-west, hilly jungle Esmeraldas. In the Andes, red-brown dirt on winding roads means the south and pines on semi-arid slopes Chimborazo. The first letter of a taxi's (or any car's) plate is the province's letter (P Pichincha, G Guayas, M Manabí, L Loja and so on).",
+  "groups": [
+    {
+      "id": "NC", "name": "North coast (Esmeraldas, Manabí, Santo Domingo)",
+      "regions": ["EC-E", "EC-M", "EC-SD"],
+      "look": [
+        "Esmeraldas: hilly and very green, almost like the Amazon.",
+        "Manabí: rolling farmland, drying out towards the south-west coast around Manta."
+      ],
+      "clues": [
+        "Plates and taxis starting with E (Esmeraldas), M (Manabí) or J (Santo Domingo)."
+      ]
+    },
+    {
+      "id": "SC", "name": "South coast (Guayas, Santa Elena, Los Ríos, El Oro)",
+      "regions": ["EC-G", "EC-SE", "EC-R", "EC-O"],
+      "look": [
+        "Ecuador's flattest land around Guayaquil: rice and banana plantations everywhere.",
+        "A very dry, scrubby coast towards Santa Elena."
+      ],
+      "clues": [
+        "Black-and-yellow guardrails in Guayas.",
+        "Plates starting with G, Y, R or O."
+      ]
+    },
+    {
+      "id": "NA", "name": "Northern Andes (Carchi to Tungurahua)",
+      "regions": ["EC-C", "EC-I", "EC-P", "EC-X", "EC-T"],
+      "look": [
+        "High valleys with a patchwork of fields, eucalyptus and pines, under volcanoes (Cotopaxi); Quito's long city in the valley."
+      ],
+      "clues": [
+        "Plates starting with C, I, P, X or T."
+      ]
+    },
+    {
+      "id": "SA", "name": "Southern Andes (Chimborazo to Loja)",
+      "regions": ["EC-H", "EC-B", "EC-F", "EC-A", "EC-L"],
+      "look": [
+        "Semi-arid slopes with many pines in Chimborazo; winding mountain roads with exposed red-brown dirt further south (Azuay, Loja)."
+      ],
+      "clues": [
+        "Poles with oval see-through holes in Loja.",
+        "Plates starting with H, B, U, A or L."
+      ]
+    },
+    {
+      "id": "AM", "name": "Amazon (Sucumbíos to Zamora-Chinchipe)",
+      "regions": ["EC-U", "EC-D", "EC-N", "EC-Y", "EC-S", "EC-Z"],
+      "look": [
+        "Flat, dense rainforest in the north (Sucumbíos, Orellana); hillier, forested foothills in the south."
+      ],
+      "clues": [
+        "Plates starting with K, Q, N, S, V or Z."
+      ]
+    },
+    {
+      "id": "GA", "name": "Galápagos",
+      "regions": ["EC-W"],
+      "look": [
+        "Volcanic islands 1,000 km offshore: black lava rock, cacti and dry scrub near the coast, green highlands inland."
+      ],
+      "clues": [
+        "Plates starting with W."
+      ]
+    }
+  ]
+}

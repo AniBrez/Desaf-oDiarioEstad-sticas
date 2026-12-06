@@ -1,0 +1,97 @@
+{
+  "cc": "ID",
+  "plonkit": ["indonesia"],
+  "how": "In Indonesia, find the island first. Clay-tiled roofs and rice paddies under volcanoes mean Java; dry, shrubby hills (or Hindu temples, on Bali) the Lesser Sunda Islands; oil palms and boat-shaped roofs Sumatra; flat, swampy forest Kalimantan; steep hills and double-sloped metal roofs Sulawesi. Satellite dishes point north south of the equator and south north of it, and the first digit of a postal code runs from 1 in Jakarta to 9 in Sulawesi, Maluku and Papua.",
+  "groups": [
+    {
+      "id": "NS", "name": "Northern Sumatra (Aceh to Riau)",
+      "regions": ["ID-AC", "ID-SU", "ID-SB", "ID-RI", "ID-KR"],
+      "look": [
+        "Oil palm and rubber plantations; cool volcanic highlands around Lake Toba and Bukittinggi.",
+        "Near the equator: satellite dishes point almost straight up."
+      ],
+      "clues": [
+        "Boat-shaped roofs with upswept, horn-like ends (steep, with spires, in West Sumatra; gentler near Lake Toba).",
+        "North Sumatra: an even crossbar with one insulator on one side and two on the other.",
+        "Plain sheet-metal roofs; postal codes start with 2."
+      ]
+    },
+    {
+      "id": "SS", "name": "Southern Sumatra (Jambi to Lampung)",
+      "regions": ["ID-JA", "ID-BE", "ID-SS", "ID-BB", "ID-LA"],
+      "look": [
+        "Lowland oil palm plantations and forest; rice paddies in South Sumatra and Lampung.",
+        "Bangka and Belitung: red soil under a layer of white sand that spills onto the road."
+      ],
+      "clues": [
+        "Tiled roofs start to appear towards Java (flatter tiles in Jambi).",
+        "Off-centre crossbars with two supports underneath.",
+        "Postal codes start with 3."
+      ]
+    },
+    {
+      "id": "J", "name": "Java",
+      "regions": ["ID-BT", "ID-JK", "ID-JB", "ID-JT", "ID-YO", "ID-JI"],
+      "look": [
+        "Crowded and intensely farmed: rice paddies, villages and volcanoes everywhere, with terraced green hills."
+      ],
+      "clues": [
+        "Orange clay-tiled roofs.",
+        "Poles with an indent on both sides (West Java, Banten, Jakarta); trident pole tops (Central Java, Yogyakarta).",
+        "Older coverage with the camera's antenna in view, mostly in East Java.",
+        "Postal codes start with 1 (Jakarta), 4 (West Java, Banten), 5 (Central Java, Yogyakarta) or 6 (East Java)."
+      ]
+    },
+    {
+      "id": "LS", "name": "Bali and Nusa Tenggara",
+      "regions": ["ID-BA", "ID-NB", "ID-NT"],
+      "look": [
+        "Drier than the rest of Indonesia: low, shrubby vegetation and brown hills; savanna on Sumba.",
+        "Bali: lush rice terraces between temples."
+      ],
+      "clues": [
+        "Bali: Hindu temples, crown-like roof pinnacles, carved gates of dark volcanic stone; poles painted with horizontal text.",
+        "An extra-long support (sometimes two) under the pole tops.",
+        "Very tall, peaked roofs on Sumba; churches common in East Nusa Tenggara.",
+        "Postal codes start with 8."
+      ]
+    },
+    {
+      "id": "K", "name": "Kalimantan (Borneo)",
+      "regions": ["ID-KB", "ID-KT", "ID-KS", "ID-KI", "rest"],
+      "look": [
+        "Flat lowlands of swampy forest and oil palm plantations, with long, straight roads."
+      ],
+      "clues": [
+        "A-frame supports on poles.",
+        "Bridge sides painted green (South and Central Kalimantan).",
+        "Roofs of wooden shingles; postal codes start with 7."
+      ]
+    },
+    {
+      "id": "SL", "name": "Sulawesi",
+      "regions": ["ID-SN", "ID-ST", "ID-SG", "ID-SA", "ID-GO", "ID-SR"],
+      "look": [
+        "Mountainous: steep green hills and coconut palms down to the sea.",
+        "Gorontalo: very round green hills covered in palms, cane or maize."
+      ],
+      "clues": [
+        "Symmetrical metal roofs with two pitches; horizontal slots in the roof gables (South Sulawesi); saddle-roofed Toraja houses around Rantepao.",
+        "Crossbars mounted with the flat side facing away from the pole; fences painted white with blue or red.",
+        "Black, white and yellow bollards in Central Sulawesi; churches common in North Sulawesi.",
+        "Postal codes start with 9."
+      ]
+    },
+    {
+      "id": "MP", "name": "Maluku and Papua",
+      "regions": ["ID-MU", "ID-MA", "ID-PA", "ID-PB"],
+      "look": [
+        "Remote islands: thick rainforest and small coastal villages."
+      ],
+      "clues": [
+        "Churches are common.",
+        "Postal codes start with 9."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "cc": "CL",
+  "plonkit": ["chile"],
+  "how": "Chile runs over 4,000 km from desert to glaciers, so the climate gives the region away: bare desert with no plants at all means the far north; rocky hills with scrub and cacti the Norte Chico; dry, brown hills with scattered bushes the centre around Santiago; greener farmland with vineyards Maule; pine plantations Biobío and Araucanía; lush green fields, lakes and volcanoes the Lakes District; wet mountain valleys Aysén; and flat, windswept golden grass Magallanes. Road numbers confirm it: their letter runs from A in the north to Y in the south.",
+  "groups": [
+    {
+      "id": "NG", "name": "Far north (Arica to Antofagasta)",
+      "regions": ["CL-AP", "CL-TA", "CL-AN"],
+      "look": [
+        "The Atacama: one of the driest deserts on Earth, often with no plant in sight, only sand, gravel and bare rock.",
+        "Around Arica: smooth, sandy mountains that look worn and rounded, cut by deep green valleys.",
+        "The high Altiplano towards Bolivia: yellow bunch grass, volcanoes and salt flats."
+      ],
+      "clues": [
+        "Road letters A (Arica, Tarapacá) and B (Antofagasta).",
+        "Area codes 58 (Arica), 57 (Iquique) and 55 (Antofagasta, Calama)."
+      ]
+    },
+    {
+      "id": "NC", "name": "Norte Chico (Atacama, Coquimbo)",
+      "regions": ["CL-AT", "CL-CO"],
+      "look": [
+        "Rocky, jagged mountains and hills, with brownish-red soil in Atacama region.",
+        "Still a desert in the north, but sparse bushes and cacti appear and grow thicker towards La Serena; green irrigated valleys with vineyards (the Elqui valley)."
+      ],
+      "clues": [
+        "Road letters C (Atacama) and D (Coquimbo).",
+        "Area codes 52 (Copiapó), 51 (La Serena) and 53 (Ovalle)."
+      ]
+    },
+    {
+      "id": "C", "name": "Central (Valparaíso, Santiago, O'Higgins)",
+      "regions": ["CL-VS", "CL-RM", "CL-LI"],
+      "look": [
+        "Semi-arid: dry, brown hills with scattered bushes and trees, the Andes high behind them.",
+        "Eucalyptus plantations in a dry landscape point to south-western Valparaíso; orchards and vineyards in the flat valleys of O'Higgins."
+      ],
+      "clues": [
+        "Road letters E and F (Valparaíso), G (Santiago), H and I (O'Higgins).",
+        "Area codes 2 (Santiago), 32 to 35 (Valparaíso) and 72 (Rancagua)."
+      ]
+    },
+    {
+      "id": "M", "name": "Maule and Ñuble",
+      "regions": ["CL-ML", "CL-NB"],
+      "look": [
+        "Mediterranean climate: like the centre but clearly greener, with vineyards very common.",
+        "Flat, farmed valley floor between the coast range and the Andes."
+      ],
+      "clues": [
+        "Road letters J, K, L and M (Maule) and N (Ñuble).",
+        "Area codes 75 (Curicó), 71 (Talca), 73 (Linares) and 42 (Chillán)."
+      ]
+    },
+    {
+      "id": "BA", "name": "Biobío and Araucanía",
+      "regions": ["CL-BI", "CL-AR"],
+      "look": [
+        "Plantations of Monterey pine, with puffy clumps of needles, above all around Concepción; eucalyptus plantations too.",
+        "Narrow roads lined with trees on both sides; green farmland with patches of forest.",
+        "Monkey-puzzle trees (Araucaria) in the mountains of far eastern Araucanía."
+      ],
+      "clues": [
+        "Road letters O, P and Q (Biobío) and R and S (Araucanía).",
+        "Area codes 41 (Concepción), 43 (Los Ángeles) and 45 (Temuco)."
+      ]
+    },
+    {
+      "id": "L", "name": "Lakes District (Los Ríos, Los Lagos)",
+      "regions": ["CL-LR", "CL-LL"],
+      "look": [
+        "Lush green pasture, hedgerows and patches of dense forest, with lakes and snow-capped volcanoes.",
+        "On Chiloé: a rolling, farmed landscape like New Zealand's, with Chilean rhubarb (huge leaves like a giant cabbage) along the roads.",
+        "South of Puerto Montt: narrow, wet green valleys between rocky mountains, often under cloud."
+      ],
+      "clues": [
+        "Road letters T (Los Ríos), U, V and W (Los Lagos).",
+        "Area codes 63 (Valdivia), 64 (Osorno) and 65 (Puerto Montt).",
+        "Road lines painted as dotted dashes are common in Los Ríos."
+      ]
+    },
+    {
+      "id": "AI", "name": "Aysén",
+      "regions": ["CL-AI"],
+      "look": [
+        "Remote, wet and mountainous: lush green valleys, rivers and rocky peaks, often overcast; gravel roads (the Carretera Austral).",
+        "In the south of the region much of the coverage was taken in autumn, so the vegetation is orange and red."
+      ],
+      "clues": [
+        "Road letter X.",
+        "Area code 67 (Coyhaique).",
+        "Dotted road lines are common."
+      ]
+    },
+    {
+      "id": "MA", "name": "Magallanes",
+      "regions": ["CL-MA"],
+      "look": [
+        "Flat to gently rolling Patagonian steppe: windswept golden grass, sheep fences and almost no trees.",
+        "Wind-bent southern beech forest and mountains towards Torres del Paine and the Strait of Magellan."
+      ],
+      "clues": [
+        "Road letter Y.",
+        "Area code 61 (Punta Arenas)."
+      ]
+    }
+  ]
+}

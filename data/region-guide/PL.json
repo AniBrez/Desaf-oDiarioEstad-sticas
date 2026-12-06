@@ -1,0 +1,83 @@
+{
+  "cc": "PL",
+  "plonkit": ["poland"],
+  "how": "Poland is flat except along the southern border, where hills and mountains begin. Lakes and forests mean the north; wooden houses the east (above all Podlaskie); orchards around Grójec and Sandomierz; German-era red brick villages the west. Place names ending in -owo are mostly northern and -ów southern. The landline area code's first digit narrows it down: 1 the south-east, 2 Warsaw, 3 Silesia, 4 Łódź and Kielce, 5 Kuyavia and Pomerania, 6 Greater Poland, 7 Lower Silesia and Opole, 8 Lublin and the north-east, 9 West Pomerania.",
+  "groups": [
+    {
+      "id": "PO", "name": "Pomerania (West Pomerania, Pomerania)",
+      "regions": ["PL-ZP", "PL-PM"],
+      "look": [
+        "Gently rolling land with lakes, beech and pine forest and big fields; red brick villages; dunes on the Baltic coast."
+      ],
+      "clues": [
+        "Kashubian place names (lots of ë and ò) west of Gdańsk.",
+        "Place names ending in -owo; area codes 91, 94 and 95 (West Pomerania), 58 and 59 (Pomerania)."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Warmia-Masuria, Podlaskie)",
+      "regions": ["PL-WN", "PL-PD"],
+      "look": [
+        "Masuria: hundreds of lakes among forest and rolling fields; tree-lined avenues.",
+        "Podlaskie: traditional wooden houses, often painted, and Orthodox churches."
+      ],
+      "clues": [
+        "Pole markings on a white background in Podlaskie; street lamps mounted on top of the pole.",
+        "Area codes 85 to 87 and 89."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Masovia, Łódź)",
+      "regions": ["PL-MZ", "PL-LD"],
+      "look": [
+        "Flat, sandy farmland with pine woods and long villages along the road; orchards around Grójec."
+      ],
+      "clues": [
+        "Area codes 22 (Warsaw), 23 to 25, 29, 42 to 46 (Łódź) and 48 (Radom)."
+      ]
+    },
+    {
+      "id": "WP", "name": "Greater Poland and Kuyavia-Pomerania",
+      "regions": ["PL-WP", "PL-KP"],
+      "look": [
+        "Flat, open farmland with large fields, brick farm buildings and scattered pine woods."
+      ],
+      "clues": [
+        "Place names ending in -owo; area codes 52 and 54 to 56 (Kuyavia), 61 to 65 and 67 (Greater Poland)."
+      ]
+    },
+    {
+      "id": "W", "name": "West (Lubusz, Lower Silesia, Opole)",
+      "regions": ["PL-LB", "PL-DS", "PL-OP"],
+      "look": [
+        "Forests and farmland with German-era red brick and plastered villages; the Sudetes mountains along the Czech border."
+      ],
+      "clues": [
+        "Yellow markings on electricity poles.",
+        "Area codes 68 (Lubusz), 71 and 74 to 76 (Lower Silesia), 77 (Opole)."
+      ]
+    },
+    {
+      "id": "S", "name": "South (Silesia, Lesser Poland)",
+      "regions": ["PL-SL", "PL-MA"],
+      "look": [
+        "Hilly to mountainous towards the border (Beskids, Tatras), with wooden mountain houses; industrial towns and mines in Silesia."
+      ],
+      "clues": [
+        "Place names ending in -ów; yellow pole markings.",
+        "Area codes 32 to 34 (Silesia), 12, 14 and 18 (Lesser Poland)."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (Podkarpackie, Lublin, Świętokrzyskie)",
+      "regions": ["PL-PK", "PL-LU", "PL-SK"],
+      "look": [
+        "Rolling farmland in narrow strip fields; hills and forest in the south and around Kielce; orchards around Sandomierz."
+      ],
+      "clues": [
+        "Black markings on poles.",
+        "Area codes 13, 15 to 17 (Podkarpackie), 41 (Kielce) and 81 to 84 (Lublin)."
+      ]
+    }
+  ]
+}

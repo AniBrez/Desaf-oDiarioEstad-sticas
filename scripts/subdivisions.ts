@@ -5,8 +5,8 @@
  * Most codes match directly. The rest differ for one of three reasons, handled here:
  *   - the country renamed or renumbered its subdivisions after Natural Earth's snapshot
  *     (Poland, Czechia, Guatemala, Estonia, Norway's 2020 and 2024 counties, ...);
- *   - subdivisions were split or merged (Kazakhstan 2022, Ghana 2018, Kenya's counties
- *     inside the old provinces, Nepal's provinces across the old zones, ...);
+ *   - subdivisions were split or merged (Kazakhstan 2022, Ghana 2018, Vietnam 2025, Kenya's
+ *     counties inside the old provinces, Nepal's provinces across the old zones, ...);
  *   - the map counts a coarser level than Natural Earth draws (Spanish autonomous
  *     communities, Italian regions, Philippine regions, Sri Lankan provinces, the UK's nations).
  *
@@ -56,6 +56,13 @@ const ALIASES: Record<string, string[]> = {
   'NP-BH': ['NP-P5', 'NP-P6'], 'NP-KA': ['NP-P6'], 'NP-SE': ['NP-P7'], 'NP-MA': ['NP-P7'],
   // Ghana: the 2018 regions split from Brong Ahafo, Northern, Volta and Western.
   'GH-BA': ['GH-AF', 'GH-BE', 'GH-BO'], 'GH-NP': ['GH-NP', 'GH-NE', 'GH-SV'], 'GH-TV': ['GH-TV', 'GH-OT'], 'GH-WP': ['GH-WP', 'GH-WN'],
+  // Vietnam: the 2025 reform merged 63 provinces into 34; the absorbed provinces' counts are filed
+  // under the province that absorbed them.
+  'VN-03': ['VN-07'], 'VN-06': ['VN-02'], 'VN-53': ['VN-69'], 'VN-70': ['VN-68'], 'VN-14': ['VN-68'], 'VN-54': ['VN-56'],
+  'VN-20': ['VN-66'], 'VN-61': ['VN-HP'], 'VN-63': ['VN-18'], 'VN-67': ['VN-18'], 'VN-24': ['VN-25'], 'VN-27': ['VN-DN'],
+  'VN-28': ['VN-29'], 'VN-31': ['VN-30'], 'VN-36': ['VN-34'], 'VN-72': ['VN-35'], 'VN-40': ['VN-35'], 'VN-32': ['VN-33'],
+  'VN-57': ['VN-SG'], 'VN-43': ['VN-SG'], 'VN-58': ['VN-39'], 'VN-41': ['VN-37'], 'VN-52': ['VN-CT'], 'VN-73': ['VN-CT'],
+  'VN-50': ['VN-49'], 'VN-51': ['VN-49'], 'VN-46': ['VN-45'], 'VN-55': ['VN-59'], 'VN-47': ['VN-44'],
   // Other renames and splits.
   'ZA-GT': ['ZA-GP'], 'ZA-NL': ['ZA-KZN'],
   'OM-BA': ['OM-BS'], 'OM-SH': ['OM-SJ'],

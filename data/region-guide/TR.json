@@ -1,0 +1,112 @@
+{
+  "cc": "TR",
+  "plonkit": ["turkey"],
+  "how": "Turkey gets drier and higher from the coasts inland and from west to east. Thick green forest means the Black Sea coast (steep slopes running into the sea from Ordu eastwards); olives, pines and greenhouses the Aegean or Mediterranean coast; a bare, brown plateau of wheat and steppe Central Anatolia; high, treeless grassy mountains and metal roofs the East; and flat, hot land with flat roofs the South-east. The first digit of a phone number's area code runs from 2 in the west through 3 in the centre to 4 in the east.",
+  "groups": [
+    {
+      "id": "M", "name": "Thrace and Marmara",
+      "regions": ["TR-22", "TR-39", "TR-59", "TR-34", "TR-41", "TR-77", "TR-54", "TR-11", "TR-16", "TR-10", "TR-17"],
+      "look": [
+        "Open, rolling farmland of wheat and sunflowers, above all in Thrace (European Turkey) and the north-west, with low oak scrub on the hills.",
+        "Greener than the plateau but without the dense forest of the Black Sea coast; Sakarya and Kocaeli are lush, with hazelnut orchards.",
+        "Mostly tiled roofs."
+      ],
+      "clues": [
+        "Area codes start with 2: Istanbul 212 and 216, Bursa 224, Balıkesir 266, Edirne 284.",
+        "In European Turkey outside Istanbul, power poles carry a six-digit number on a small plate below the yellow warning sign.",
+        "Yellow-on-black chevrons are typical of Balıkesir province."
+      ]
+    },
+    {
+      "id": "A", "name": "Aegean",
+      "regions": ["TR-35", "TR-45", "TR-09", "TR-20", "TR-48", "TR-03", "TR-43", "TR-64"],
+      "look": [
+        "Mediterranean valleys and coast: olive groves, vineyards (most of Turkey's lie east of İzmir), and cotton and fig fields in the flat river plains.",
+        "Pine-covered hills along the coast of Muğla.",
+        "Inland (Afyon, Kütahya, Uşak) the land rises onto a drier, open plateau of wheat fields and poplars."
+      ],
+      "clues": [
+        "Area codes start with 2: İzmir 232, Muğla 252, Aydın 256, Denizli 258, Afyon 272.",
+        "İzmir's street signs are dark blue and bulge outwards, often with the city's white emblem on top.",
+        "Black-on-yellow chevrons north of İzmir; tall vertical water towers are rare near the coast."
+      ]
+    },
+    {
+      "id": "MD", "name": "Mediterranean",
+      "regions": ["TR-07", "TR-32", "TR-15", "TR-33", "TR-01", "TR-31", "TR-80", "TR-46"],
+      "look": [
+        "Turkish red pine on the hills, olive and citrus groves, and plains covered with plastic greenhouses between Antalya and Adana.",
+        "The Taurus mountains rise steeply behind the coast; inland, Isparta and Burdur are a dry lake district with apple orchards.",
+        "Flat roofs become common from Mersin eastwards."
+      ],
+      "clues": [
+        "Area codes start with 2 in the west (Antalya 242, Isparta 246) and with 3 from Mersin (324) and Adana (322) eastwards.",
+        "Horizontal water tanks placed on top of vertical ones along the coast; square water towers with cut corners from İskenderun eastwards."
+      ]
+    },
+    {
+      "id": "C", "name": "Central Anatolia",
+      "regions": ["TR-06", "TR-42", "TR-38", "TR-26", "TR-58", "TR-66", "TR-68", "TR-51", "TR-50", "TR-40", "TR-71", "TR-70", "TR-18", "TR-19", "TR-05", "TR-60"],
+      "look": [
+        "A high, dry and almost treeless plateau: endless wheat fields and steppe grass, brown for most of the summer, with rows of poplars along streams and villages.",
+        "Cappadocia around Nevşehir: soft volcanic rock formations, and houses of large, unevenly coloured light sandstone blocks.",
+        "The inland Black Sea provinces of Çorum, Amasya and Tokat look like the plateau (dry hills, with orchards in the river valleys), so they are in this group."
+      ],
+      "clues": [
+        "Area codes start with 3: Ankara 312, Konya 332, Sivas 346, Kayseri 352, Çorum 364; Eskişehir (222) is the exception.",
+        "Ankara's street signs are blue with a small rounded top.",
+        "Tiled roofs and tall vertical water towers."
+      ]
+    },
+    {
+      "id": "WB", "name": "Western Black Sea",
+      "regions": ["TR-81", "TR-14", "TR-67", "TR-74", "TR-78", "TR-37", "TR-57", "TR-55"],
+      "look": [
+        "Green all year: dense beech and pine forest on hills and mountains that run down to the sea.",
+        "Hazelnut orchards and scattered houses among small fields; often cloudy or wet."
+      ],
+      "clues": [
+        "Area codes start with 3: Samsun 362, Kastamonu 366, Zonguldak 372, Bolu 374."
+      ]
+    },
+    {
+      "id": "EB", "name": "Eastern Black Sea",
+      "regions": ["TR-52", "TR-28", "TR-61", "TR-53", "TR-08"],
+      "look": [
+        "The steepest and greenest part of Turkey: mountains drop straight into the sea, with houses scattered all the way up the slopes.",
+        "Hazelnut orchards around Ordu and Giresun, tea plantations around Rize.",
+        "The coast road runs between the sea and the slopes, often in mist or rain."
+      ],
+      "clues": [
+        "Area codes start with 4 (Ordu 452, Trabzon 462, Rize 464); west of Ordu they start with 3."
+      ]
+    },
+    {
+      "id": "E", "name": "Eastern Anatolia",
+      "regions": ["TR-25", "TR-24", "TR-36", "TR-04", "TR-76", "TR-75", "TR-65", "TR-49", "TR-13", "TR-12", "TR-62", "TR-23", "TR-44", "TR-30", "TR-29", "TR-69"],
+      "look": [
+        "High, cold and mountainous: open, uncultivated grassland in wide valleys between rounded hills, with almost no trees (Kars, Ardahan, Erzurum).",
+        "Dry, grassy hills around Lake Van; bare, rocky canyons between Erzurum and Artvin and around Hakkâri.",
+        "Gümüşhane and Bayburt, behind the Black Sea mountains, are as dry and bare as the rest of the east, so they are in this group."
+      ],
+      "clues": [
+        "Area codes start with 4: Malatya 422, Van 432, Erzurum 442, Kars 474.",
+        "Metal roofs, including low pyramid-shaped sheet-metal roofs around Lake Van.",
+        "Divided four-lane roads with only double lines in the middle (no barrier); older truck-mounted (generation 4) coverage is common."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-eastern Anatolia",
+      "regions": ["TR-27", "TR-63", "TR-21", "TR-47", "TR-72", "TR-56", "TR-73", "TR-02", "TR-79"],
+      "look": [
+        "Hot, dry and flat to gently rolling: red-brown soil, cotton around Şanlıurfa, pistachio and olive groves around Gaziantep.",
+        "Dark volcanic boulders scattered over the fields between Şanlıurfa and Diyarbakır.",
+        "Flat roofs and stone houses."
+      ],
+      "clues": [
+        "Area codes start with 4 (Diyarbakır 412, Şanlıurfa 414, Mardin 482), apart from Gaziantep (342) and Kilis (348).",
+        "White spherical water towers south of Batman; square towers with cut corners towards Şanlıurfa."
+      ]
+    }
+  ]
+}

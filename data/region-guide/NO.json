@@ -1,0 +1,71 @@
+{
+  "cc": "NO",
+  "plonkit": ["norway"],
+  "how": "Norway splits by landscape. Wide farmland and rounded spruce hills mean the east around Oslo; bare coastal rock and white wooden villages the far south; deep fjords under tall mountains the west; hilly farmland the Trondheim area; and a birch-covered or treeless, gently rolling north. A three-digit national road number confirms it: its first digit runs from 1 around Oslo to 8 in the north.",
+  "groups": [
+    {
+      "id": "E", "name": "East (Østlandet)",
+      "regions": ["NO-01", "NO-02", "NO-03", "NO-04", "NO-05", "NO-06", "NO-07", "NO-08"],
+      "look": [
+        "The flattest part of Norway: wide fields and gentle, rounded forested hills around Oslo, flattest south-east of the city.",
+        "Spruce is the main tree; maples line the farmland near Oslo.",
+        "Long valleys running north into the mountains, with spruce and pine on the slopes; bright, colourful moss on the high ground between Lillehammer and Oppdal."
+      ],
+      "clues": [
+        "Small, wide black plates with a single line of text on the poles in the south-east.",
+        "Three-digit national roads start with 1, 2 or 3."
+      ]
+    },
+    {
+      "id": "S", "name": "South and south-west (Agder, Rogaland)",
+      "regions": ["NO-09", "NO-10", "NO-11"],
+      "look": [
+        "Smooth, bare rock by the sea, dotted with small coastal pines and bushes.",
+        "Oaks and bracken (a tall, broad-leaved fern) in the far south.",
+        "South of Stavanger: open, flat grass fields fenced by walls of big rounded stones. Inland: bare, treeless highland with rocky hills."
+      ],
+      "clues": [
+        "Whole villages of white wooden houses along the south coast.",
+        "Three-digit national roads start with 4 (Agder) or 5 (Rogaland)."
+      ]
+    },
+    {
+      "id": "W", "name": "West (fjords)",
+      "regions": ["NO-12", "NO-14", "NO-15"],
+      "look": [
+        "Deep fjords walled in by tall, steep mountains, above all between Bergen and Trondheim.",
+        "Wet and green: steep grassy slopes, waterfalls and low cloud."
+      ],
+      "clues": [
+        "Black snow poles are most common between Bergen and Trondheim.",
+        "Rusty guardrails near the coast, especially on the southern half of the west coast.",
+        "Three-digit national roads start with 5 (Hordaland) or 6 (Sogn og Fjordane, Møre og Romsdal)."
+      ]
+    },
+    {
+      "id": "T", "name": "Trøndelag",
+      "regions": ["NO-16", "NO-17"],
+      "look": [
+        "Farmland around Trondheim that is much hillier and more uneven than around Oslo, with steeper slopes.",
+        "Spruce forest around the fields."
+      ],
+      "clues": [
+        "Three-digit national roads start with 7."
+      ]
+    },
+    {
+      "id": "N", "name": "North (Nordland, Troms, Finnmark)",
+      "regions": ["NO-18", "NO-19", "NO-20"],
+      "look": [
+        "The spruce, oak and bracken of the south are gone: birch takes over.",
+        "In the north-east: a gently rolling, rounded landscape rather than tall mountains, covered in very small birches and patchy grass.",
+        "On the far-northern coast: open grassland with little else growing and only low mountains in the distance. In Lofoten: sharp, jagged rock peaks with few trees."
+      ],
+      "clues": [
+        "Bilingual signs in Sámi: the letters Á and Đ and several vowels in a row.",
+        "Russian next to Norwegian near Kirkenes (roads E6 and E105).",
+        "Three-digit national roads start with 8."
+      ]
+    }
+  ]
+}

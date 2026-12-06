@@ -1,0 +1,43 @@
+{
+  "cc": "BW",
+  "plonkit": ["botswana"],
+  "how": "Botswana is mostly flat and dry, so the soil and the few hills decide it: semi-arid hills covered in short shrubs mean the south-east around Gaborone; red soil the east north of Francistown; bright white sand and very dry bush the middle west (and Maun); tall, green grass and leafy trees the far north. Paved roads are few, so knowing which road you are on narrows it a lot.",
+  "groups": [
+    {
+      "id": "SE", "name": "South-east (Gaborone, Kweneng, Southern)",
+      "regions": ["BW-GA", "BW-SE", "BW-KW", "BW-KL", "BW-SO", "BW-LO", "BW-JW"],
+      "look": [
+        "Semi-arid hills covered in short shrubs around Gaborone; flat bush further west.",
+        "The capital looks richer and more developed than anywhere else."
+      ],
+      "clues": []
+    },
+    {
+      "id": "C", "name": "Central and North-East (Serowe to Francistown)",
+      "regions": ["BW-CE", "BW-FR", "BW-ST", "BW-SP", "BW-NE"],
+      "look": [
+        "Flat bush and grassland along the main road; somewhat arid with red soil north of Francistown.",
+        "Salt pans and open grassland towards Makgadikgadi."
+      ],
+      "clues": []
+    },
+    {
+      "id": "NW", "name": "North-West (Maun, Okavango, Chobe)",
+      "regions": ["BW-NW"],
+      "look": [
+        "Bright white sandy soil around Maun; lush, tall grass and leafy trees on the road north to Kasane, greener the further north."
+      ],
+      "clues": []
+    },
+    {
+      "id": "W", "name": "West (Ghanzi, Kgalagadi)",
+      "regions": ["BW-GH", "BW-KG"],
+      "look": [
+        "Very white, sandy soil and very dry bush in Ghanzi; arid red sand along the southern border, where the asphalt has a red tint."
+      ],
+      "clues": [
+        "A power line always to the west of the road on the A35."
+      ]
+    }
+  ]
+}

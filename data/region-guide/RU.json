@@ -1,0 +1,115 @@
+{
+  "cc": "RU",
+  "plonkit": ["russia"],
+  "how": "Russia changes from west to east and from north to south. Mixed forest and fields mean the European core (Moscow and the Volga); taiga with boulders or red soil the north-west; steppe, sunflowers and mountains the south; flat birch country the Urals and West Siberia; mountains and dry steppe South Siberia; larch, volcanoes and right-hand-drive Japanese cars the Far East. The area code's first digit is a quick check: 8 in the west and south, 4 around Moscow and in the Far East, 3 from the Urals to Lake Baikal.",
+  "groups": [
+    {
+      "id": "KGD", "name": "Kaliningrad",
+      "regions": ["RU-KGD"],
+      "look": [
+        "Flat farmland with tree-lined roads, much like neighbouring Poland and Lithuania.",
+        "Rows of roadside oaks with a white band painted round each trunk."
+      ],
+      "clues": [
+        "Only autumn coverage, from an older camera; a large red brake light on the car.",
+        "Town names also written in Latin letters."
+      ]
+    },
+    {
+      "id": "NW", "name": "North-west (St Petersburg to Komi)",
+      "regions": ["RU-LEN", "RU-SPE", "RU-PSK", "RU-NGR", "RU-KR", "RU-MUR", "RU-ARK", "RU-NEN", "RU-VLG", "RU-KO"],
+      "look": [
+        "Northern taiga of spruce and pine on flat ground, with the pink spires of fireweed along the roads.",
+        "Karelia and Murmansk: boulders and bare rock beside the road, lakes everywhere; open, hilly shrubland in Murmansk that gets lower the further north you go.",
+        "Reddish soil around St Petersburg, Pskov and Arkhangelsk."
+      ],
+      "clues": [
+        "Area codes start with 8.",
+        "Clips on the edges of sign posts in Leningrad region.",
+        "Roads of concrete slabs in the far north (Komi).",
+        "Town names also in Latin letters near the Finnish and Baltic borders."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Moscow and the west)",
+      "regions": ["RU-MOS", "RU-MOW", "RU-TVE", "RU-SMO", "RU-BRY", "RU-KLU", "RU-TUL", "RU-ORL", "RU-KRS", "RU-BEL", "RU-LIP", "RU-VOR", "RU-TAM", "RU-RYA", "RU-VLA", "RU-IVA", "RU-YAR", "RU-KOS"],
+      "look": [
+        "Mixed forest of birch, pine and spruce broken up by fields, on gently rolling ground; tall white hogweed umbrellas around Moscow.",
+        "South of Moscow the forest gives way to open black-earth farmland, with sunflowers near the Ukrainian border."
+      ],
+      "clues": [
+        "Area codes start with 4.",
+        "Brown signs to tourist sights around Moscow.",
+        "Autumn coverage from an older camera in Bryansk, Tula and Belgorod; snowy newest coverage in eastern Voronezh."
+      ]
+    },
+    {
+      "id": "V", "name": "Volga and the Ural foothills",
+      "regions": ["RU-NIZ", "RU-KIR", "RU-MO", "RU-CU", "RU-ME", "RU-TA", "RU-UD", "RU-PER", "RU-BA", "RU-ORE", "RU-PNZ", "RU-ULY", "RU-SAM", "RU-SAR"],
+      "look": [
+        "Rolling fields and mixed forest like the centre; widely spaced, planted larches along the roads in and around Tatarstan.",
+        "Forested hills towards the Urals (Perm, Bashkortostan) and dry, open steppe in Orenburg; reddish soil around Izhevsk and Perm.",
+        "Sunflowers in Ulyanovsk, Samara and northern Orenburg."
+      ],
+      "clues": [
+        "Bilingual Tatar or Bashkir town signs; many mosques in Tatarstan and Bashkortostan.",
+        "Mari El: green roofs, red brick with white stone trim.",
+        "Area codes start with 8, or with 3 from Udmurtia and Perm south to Orenburg."
+      ]
+    },
+    {
+      "id": "S", "name": "South and the Caucasus",
+      "regions": ["RU-KDA", "RU-AD", "RU-ROS", "RU-VGG", "RU-AST", "RU-KL", "RU-STA", "RU-KC", "RU-KB", "RU-SE", "RU-IN", "RU-CE", "RU-DA", "UA-43", "UA-40"],
+      "look": [
+        "Open steppe and black-earth farmland with sunflowers and lines of poplars.",
+        "Very dry, flat semi-desert west of the Caspian Sea (Kalmykia, Astrakhan, Dagestan).",
+        "The Caucasus: high mountains with fir forest on the slopes."
+      ],
+      "clues": [
+        "Winter coverage is common in the south.",
+        "Traffic signs with black-painted backs at the bottom (Stavropol, Chechnya, western Dagestan).",
+        "Red-brick houses; white limestone brick and many mosques in Dagestan.",
+        "Area codes start with 8."
+      ]
+    },
+    {
+      "id": "WS", "name": "Urals and West Siberia",
+      "regions": ["RU-SVE", "RU-CHE", "RU-KGN", "RU-TYU", "RU-KHM", "RU-YAN", "RU-OMS", "RU-NVS", "RU-TOM"],
+      "look": [
+        "Very flat. Forests of nothing but birch, packed close together, between Chelyabinsk and Novosibirsk.",
+        "Omsk: bright green fields broken by islands of birch wood.",
+        "In the north (Khanty-Mansi, Yamalo-Nenets): sandy road edges, swampy pine and birch taiga, then low tundra."
+      ],
+      "clues": [
+        "Area codes start with 3.",
+        "Thin bollards on sticks appear from Omsk eastwards (next to ordinary ones)."
+      ]
+    },
+    {
+      "id": "SS", "name": "South Siberia (Altai to Lake Baikal)",
+      "regions": ["RU-ALT", "RU-AL", "RU-KEM", "RU-KK", "RU-KYA", "RU-TY", "RU-IRK", "RU-BU", "RU-ZAB"],
+      "look": [
+        "Mountains: the Altai, the Sayan and the ranges round Lake Baikal, with larch and pine taiga.",
+        "Dry, grassy steppe below bare mountains in Tuva and Buryatia."
+      ],
+      "clues": [
+        "Right-hand-drive Japanese cars become common east of Novosibirsk.",
+        "Area codes start with 3."
+      ]
+    },
+    {
+      "id": "FE", "name": "Far East",
+      "regions": ["RU-SA", "RU-AMU", "RU-YEV", "RU-PRI", "RU-KHA", "RU-SAK", "RU-MAG", "RU-KAM", "RU-CHU"],
+      "look": [
+        "Larch forest: soft, light-green needles on scruffy, upturned branches.",
+        "Around Vladivostok: lush, hilly broadleaf forest in a warmer climate.",
+        "Kamchatka: volcanoes and grey gravel. Sakhalin: huge butterbur leaves along the roads. Yakutia and the road to Magadan: gravel, dark soil and hazy hills."
+      ],
+      "clues": [
+        "Mostly right-hand-drive Japanese cars.",
+        "Area codes start with 4.",
+        "A white Google car with a long antenna from Amur eastwards."
+      ]
+    }
+  ]
+}

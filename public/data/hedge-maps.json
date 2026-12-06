@@ -9,7 +9,8 @@
    "url": "https://www.geoguessr.com/maps/67101e71077612dd6ac8de79",
    "locations": 109769,
    "scoreScaleKm": 1849.9,
-   "countries": 121
+   "countries": 121,
+   "regions": "region-hedges-supersonic.json"
   },
   {
    "slug": "an-informed-world",
@@ -19,7 +20,8 @@
    "url": "https://www.geoguessr.com/maps/676340ae2f718dbabdf30331",
    "locations": 109408,
    "scoreScaleKm": 1849.9,
-   "countries": 115
+   "countries": 115,
+   "regions": "region-hedges-an-informed-world.json"
   },
   {
    "slug": "world",
@@ -29,7 +31,8 @@
    "url": "https://www.geoguessr.com/maps/world",
    "locations": 7318822,
    "scoreScaleKm": 1491.7,
-   "countries": 138
+   "countries": 138,
+   "regions": "region-hedges.json"
   }
  ]
 }

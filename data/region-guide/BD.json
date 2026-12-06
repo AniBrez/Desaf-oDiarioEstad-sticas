@@ -1,0 +1,43 @@
+{
+  "cc": "BD",
+  "plonkit": ["bangladesh"],
+  "how": "Bangladesh is flat rice land almost everywhere, so look at roofs, crops and the season. Sheet-metal roofs with a small triangular window under the ridge mean the east; corn, fruit trees and eucalyptus the west and north; tea gardens and hills Sylhet and eastern Chattogram; clay tiles near the Indian border Khulna. Rice at different stages (green, golden or cut) also varies by division, since each was photographed at a different time.",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (Rajshahi, Rangpur)",
+      "regions": ["BD-E", "BD-F"],
+      "look": [
+        "Flat fields of rice, corn and other crops, with many standalone fruit trees and orchards; tall eucalyptus with ivory-coloured trunks."
+      ],
+      "clues": []
+    },
+    {
+      "id": "SW", "name": "South-west (Khulna, Barishal)",
+      "regions": ["BD-D", "BD-A"],
+      "look": [
+        "Flat, wet delta land with rivers and ponds; trees in blossom (spring coverage) in Khulna.",
+        "Sunflowers and watermelon fields in southern Barishal; clay-tiled roofs near the Indian border in Khulna."
+      ],
+      "clues": []
+    },
+    {
+      "id": "D", "name": "Dhaka and Mymensingh",
+      "regions": ["BD-C"],
+      "look": [
+        "The capital's crowded streets; outside it, vast rice fields with almost nothing else in view towards Mymensingh and Sylhet."
+      ],
+      "clues": [
+        "Low-quality unofficial-looking coverage is found only in and around Dhaka."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Chattogram, Sylhet)",
+      "regions": ["BD-B", "BD-G"],
+      "look": [
+        "Tall, forested and uncultivated hills in eastern Chattogram; tea gardens on low hills in southern Sylhet, with a ridge along the Indian border in the north.",
+        "Sheet-metal roofs with a small triangular window just below the ridge."
+      ],
+      "clues": []
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "cc": "MX",
+  "plonkit": ["mexico"],
+  "how": "Mexico runs from desert in the north to rainforest in the south. Giant cacti and boulders mean Baja California or Sonora; open scrub with yuccas and mud-brick houses the northern plateau; agave and red-brick towns the Bajío; high, dry valleys with pulque agave the centre; sugarcane and tall palms the Gulf; flat, low forest on white soil the Yucatán. The first digit of the phone area code helps too: 6 in the north-west, 8 in the north-east, 3 and 4 in the west and Bajío, 5 and 7 around Mexico City, 2 in Puebla and Veracruz, 9 in the south-east.",
+  "groups": [
+    {
+      "id": "BC", "name": "Baja California",
+      "regions": ["MX-BCN", "MX-BCS"],
+      "look": [
+        "Desert peninsula: giant cardón cacti with sprawling arms, boojum trees like upside-down tentacles in the south.",
+        "Reddish-brown hills strewn with large boulders in the north."
+      ],
+      "clues": [
+        "Wooden poles with the insulators hanging below the crossbar.",
+        "Area codes start with 6."
+      ]
+    },
+    {
+      "id": "NW", "name": "Sonora and Sinaloa",
+      "regions": ["MX-SON", "MX-SIN"],
+      "look": [
+        "Sonoran desert: saguaro and organ-pipe cacti, silver-grey brittlebush around Hermosillo.",
+        "Flat irrigated farmland along the coast of Sinaloa."
+      ],
+      "clues": [
+        "Wooden poles with a lowered crossbar.",
+        "Black tar along both sides of the yellow centre line (Sinaloa).",
+        "Area codes start with 6."
+      ]
+    },
+    {
+      "id": "N", "name": "Northern plateau (Chihuahua, Coahuila, Durango, Zacatecas)",
+      "regions": ["MX-CHH", "MX-COA", "MX-DUR", "MX-ZAC"],
+      "look": [
+        "Chihuahuan desert: wide, open scrubland with tree yuccas and lines of golden grass tufts by the road (Coahuila).",
+        "Short, stunted pine forest in the western mountains; red farm fields in Zacatecas."
+      ],
+      "clues": [
+        "Mud-brick houses, above all in Durango.",
+        "A thick cross on the backs of signs in Chihuahua.",
+        "Area codes start with 6 (Chihuahua, Durango), 8 (Coahuila) or 4 (Zacatecas)."
+      ]
+    },
+    {
+      "id": "NE", "name": "Nuevo León and Tamaulipas",
+      "regions": ["MX-NLE", "MX-TAM"],
+      "look": [
+        "Tall, jagged mountain ranges around Monterrey; flat brush country towards the Gulf."
+      ],
+      "clues": [
+        "Grainy, bluish-grey asphalt; dashed outer lines on bigger roads in Tamaulipas.",
+        "Pastel American-style houses with gates and front yards.",
+        "Area codes start with 8."
+      ]
+    },
+    {
+      "id": "W", "name": "West and Bajío (Jalisco to San Luis Potosí)",
+      "regions": ["MX-JAL", "MX-NAY", "MX-COL", "MX-MIC", "MX-AGU", "MX-GUA", "MX-QUE", "MX-SLP"],
+      "look": [
+        "Fields of blue agave in Jalisco and Nayarit; very dark fields in Guanajuato.",
+        "Highland scrub with prickly pear, blue myrtle cacti and tree yuccas around San Luis Potosí."
+      ],
+      "clues": [
+        "Red-brick buildings (Jalisco, Michoacán, Guanajuato, Aguascalientes).",
+        "Rough cobblestone streets; bollards with a red band (Nayarit) or a crown and 'Jalisco'.",
+        "Mesh-bodied poles (San Luis Potosí, Guanajuato, Querétaro).",
+        "Area codes start with 3 or 4."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Mexico City, Puebla, Hidalgo)",
+      "regions": ["MX-DIF", "MX-MEX", "MX-HID", "MX-MOR", "MX-TLA", "MX-PUE"],
+      "look": [
+        "High, dry valleys ringed by volcanoes; crown-like pulque agaves and prickly pear."
+      ],
+      "clues": [
+        "Plain white concrete-block buildings.",
+        "Off-centre crossbars with stacked insulators (Mexico City, State of Mexico, Hidalgo, Morelos).",
+        "Hexagonal paving tiles in Puebla and Tlaxcala; pink-and-white taxis around Mexico City.",
+        "Area codes start with 5 or 7, or 2 in Puebla and Tlaxcala."
+      ]
+    },
+    {
+      "id": "S", "name": "South (Guerrero, Oaxaca, Chiapas)",
+      "regions": ["MX-GRO", "MX-OAX", "MX-CHP"],
+      "look": [
+        "Steep, green mountains; dry tropical forest on the Pacific side.",
+        "Large groves of coconut palms on the Guerrero coast; oil palm plantations in Chiapas."
+      ],
+      "clues": [
+        "Cobblestone paving in three lines (Oaxaca).",
+        "Area codes start with 7 (Guerrero) or 9 (Oaxaca, Chiapas)."
+      ]
+    },
+    {
+      "id": "G", "name": "Gulf coast (Veracruz, Tabasco)",
+      "regions": ["MX-VER", "MX-TAB"],
+      "look": [
+        "Hot, wet lowlands: sugarcane, pastures and huge palms with upright, umbrella-like leaves."
+      ],
+      "clues": [
+        "Living fences of trees with red bark.",
+        "White, acorn-shaped insulators (Veracruz); white centre lines (Tabasco).",
+        "Area codes start with 2 (Veracruz) or 9 (Tabasco)."
+      ]
+    },
+    {
+      "id": "Y", "name": "Yucatán Peninsula",
+      "regions": ["MX-YUC", "MX-CAM", "MX-ROO"],
+      "look": [
+        "Completely flat, with low, dense scrub forest and thin white-barked trees on very white soil.",
+        "Sabal palms with spiky, round crowns; red fields cut out of the forest in northern Campeche."
+      ],
+      "clues": [
+        "Thatched roofs; walls of pale stacked stone.",
+        "Concrete poles with insulators hanging below the crossbar.",
+        "Area codes start with 9."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+{
+  "cc": "TH",
+  "plonkit": ["thailand"],
+  "how": "A national road's first digit gives the part of Thailand: 1 the north, 2 the north-east, 3 the centre and east, 4 the south. The land agrees: tall forested mountains with teak and pine mean the north; flat rice and cassava on red soil the north-east (Isan); dead-flat irrigated rice plains the centre; rubber, oil palm and limestone cliffs the south. Landline area codes confirm it: 02 Bangkok, 03x the centre, east and west, 04x the north-east, 05x the north and 07x the south.",
+  "groups": [
+    {
+      "id": "N", "name": "North",
+      "regions": ["region:Northern"],
+      "look": [
+        "Tall, steep forested mountains in the north-west (Chiang Mai, Mae Hong Son), lower rounded ones further east (Nan, Phrae).",
+        "Teak (huge leaves) and pines; corn on the slopes; fruit orchards between Chiang Mai and Lamphun.",
+        "Grey corrugated metal roofs."
+      ],
+      "clues": [
+        "National roads start with 1.",
+        "Black bollards with three large white reflectors in Chiang Mai and Mae Hong Son.",
+        "Area codes 053 and 054."
+      ]
+    },
+    {
+      "id": "LN", "name": "Lower north (Phitsanulok to Nakhon Sawan, Tak)",
+      "regions": ["TH-60", "TH-67", "TH-65", "TH-62", "TH-64", "TH-66", "TH-61", "TH-63"],
+      "look": [
+        "Wide, flat plains of rice, sugarcane and cassava along the rivers, with low, smooth forested hills around them.",
+        "Tak, towards Myanmar, is steep and mountainous."
+      ],
+      "clues": [
+        "Most national roads start with 1.",
+        "Area codes 055 and 056."
+      ]
+    },
+    {
+      "id": "C", "name": "Central plains and Bangkok",
+      "regions": ["TH-16", "TH-72", "TH-19", "TH-14", "TH-18", "TH-73", "TH-10", "TH-13", "TH-74", "TH-11", "TH-17", "TH-15", "TH-12", "TH-75"],
+      "look": [
+        "Dead-flat, irrigated rice paddies (rice even in the hazy dry season), canals and dense villages around Bangkok.",
+        "Dense plantations of short coconut palms west of Bangkok."
+      ],
+      "clues": [
+        "Concrete poles with a groove down the side around Bangkok.",
+        "National roads start with 3.",
+        "Area codes 02 (Bangkok) and 034 to 036."
+      ]
+    },
+    {
+      "id": "W", "name": "West (Kanchanaburi to Prachuap Khiri Khan)",
+      "regions": ["TH-71", "TH-70", "TH-76", "TH-77"],
+      "look": [
+        "Steep mountains with bare rock faces along the Myanmar border.",
+        "Tall coconut palms in Prachuap Khiri Khan; palmyra palms and pineapple fields near the coast."
+      ],
+      "clues": [
+        "National roads start with 3, or 4 on the road south through Phetchaburi.",
+        "Area codes 032 and 034."
+      ]
+    },
+    {
+      "id": "E", "name": "East",
+      "regions": ["region:Eastern"],
+      "look": [
+        "Fruit orchards (durian, rambutan) around Chanthaburi; eucalyptus plantations around Sa Kaeo; sugarcane and cassava.",
+        "Hills towards Cambodia; industrial estates and seaside towns around Chon Buri and Rayong."
+      ],
+      "clues": [
+        "National roads start with 3.",
+        "Area codes 037 to 039."
+      ]
+    },
+    {
+      "id": "UI", "name": "Upper Isan (Udon Thani, Khon Kaen, the Mekong)",
+      "regions": ["TH-41", "TH-40", "TH-42", "TH-43", "TH-38", "TH-47", "TH-48", "TH-39", "TH-46", "TH-44", "TH-45", "TH-49"],
+      "look": [
+        "Flat to gently rolling plains of rice, cassava and sugarcane on red soil, with low flat-topped ridges and the Mekong along the Lao border.",
+        "Loei, in the west, is hilly and mountainous."
+      ],
+      "clues": [
+        "National roads start with 2.",
+        "Area codes 042 (Udon Thani, Nong Khai, Sakon Nakhon, Loei) and 043 (Khon Kaen, Roi Et)."
+      ]
+    },
+    {
+      "id": "LI", "name": "Lower Isan (Nakhon Ratchasima to Ubon Ratchathani)",
+      "regions": ["TH-30", "TH-36", "TH-31", "TH-32", "TH-33", "TH-34", "TH-35", "TH-37"],
+      "look": [
+        "A flat, dry plateau of rice paddies with scattered trees, cassava and sugarcane on red soil.",
+        "Wind turbines in western Chaiyaphum and Nakhon Ratchasima; low hills along the Cambodian border."
+      ],
+      "clues": [
+        "National roads start with 2.",
+        "Area codes 044 (Nakhon Ratchasima, Buri Ram, Surin) and 045 (Ubon Ratchathani, Si Sa Ket)."
+      ]
+    },
+    {
+      "id": "S", "name": "South (the peninsula)",
+      "regions": ["region:Southern"],
+      "look": [
+        "Wet and green: rubber plantations (small black cups on the trunks) and oil palm.",
+        "Steep limestone cliffs and towers (Krabi, Phang Nga); areca palms around Ranong.",
+        "In the far south (Pattani, Yala, Narathiwat) a Muslim majority: mosques and signs in Jawi script."
+      ],
+      "clues": [
+        "National roads start with 4.",
+        "Poles with a single insulator on the cross-arm from Ranong and Chumphon southwards (two elsewhere).",
+        "Area codes start with 07."
+      ]
+    }
+  ]
+}

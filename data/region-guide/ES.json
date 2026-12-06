@@ -1,0 +1,119 @@
+{
+  "cc": "ES",
+  "plonkit": ["spain"],
+  "how": "Green, lush hills with eucalyptus mean the north coast; a high, flat plain of cereal fields Castilla y León; dead-flat vineyards and olives Castilla-La Mancha; scattered holm and cork oaks over grass Extremadura; endless olive groves on rolling hills and white villages Andalusia; orange groves below dry mountains the east coast; semi-desert scrub the Ebro valley. Regional languages confirm it (Galician, Basque, Catalan), and so do regional road codes (CL, CM, EX, CV, ...) and landline numbers: the second digit narrows the region (91 Madrid, 93 Barcelona, 95 Andalusia, 96 Valencia and Murcia, 98 the north-west, 92 the Canaries).",
+  "groups": [
+    {
+      "id": "GA", "name": "Galicia",
+      "regions": ["region:Galicia"],
+      "look": [
+        "Green, rolling hills covered in eucalyptus plantations, small fields of maize and scattered houses.",
+        "Houses of big concrete or granite blocks with dark slate roofs; stone granaries on stilts (hórreos)."
+      ],
+      "clues": [
+        "Galician on signs: streets are rúa, and town names start with A, O, As or Os.",
+        "Town signs with a green or blue strip on top.",
+        "Landlines 981, 982, 986 and 988."
+      ]
+    },
+    {
+      "id": "CN", "name": "Cantabrian coast (Asturias, Cantabria, Basque Country)",
+      "regions": ["region:Asturias", "region:Cantabria", "region:País Vasco"],
+      "look": [
+        "Steep, green mountains and meadows with hedges, eucalyptus and tall pines.",
+        "Big white houses with wooden frames in the Basque Country and Cantabria; square granaries on four pillars in Asturias."
+      ],
+      "clues": [
+        "Basque on signs (kalea, lots of k, tx and z); bilingual sub-signs with a thick black border.",
+        "Red bus-stop posts with the CTA logo and yellow snow poles in Asturias.",
+        "Road codes AS (Asturias), CA (Cantabria), BI, GI and A (Basque Country); landlines 985, 942, 94x."
+      ]
+    },
+    {
+      "id": "CL", "name": "Castilla y León",
+      "regions": ["region:Castilla y León"],
+      "look": [
+        "The northern meseta: a high, mostly flat plain of wheat and barley with very few trees.",
+        "Mountains around the edges, with dark slate roofs in the north-west (León)."
+      ],
+      "clues": [
+        "Road code CL, and provincial codes such as BU, LE, SA, ZA, VA, SG.",
+        "Landlines 920 to 923, 947, 975, 979, 980, 983 and 987."
+      ]
+    },
+    {
+      "id": "EB", "name": "Ebro and Catalonia (Navarra, La Rioja, Aragón, Catalonia)",
+      "regions": ["region:Foral de Navarra", "region:La Rioja", "region:Aragón", "region:Cataluña"],
+      "look": [
+        "The Ebro valley: semi-desert of light, sandy soil and small shrubs on low hills; white, rocky ground in northern Aragón, red soil in Teruel.",
+        "Vineyards between mountain ranges in La Rioja; the Pyrenees, with light grey rock and pine forest, in the north; stone farmhouses (masías) in Catalonia."
+      ],
+      "clues": [
+        "Catalan in Catalonia (carrer, 'gual permanent'); round, corrugated signposts; big square chevrons with one arrow.",
+        "Road codes NA, LR, A and C; landlines 93 (Barcelona), 97x (Aragón, Lleida, Tarragona, Girona), 941 and 948."
+      ]
+    },
+    {
+      "id": "CE", "name": "Madrid and Castilla-La Mancha",
+      "regions": ["region:Madrid", "region:Castilla-La Mancha"],
+      "look": [
+        "Completely flat plains with vineyards (half of Spain's wine) and small olive groves on red soil.",
+        "Dry, rolling hills and pine-covered mountains in Cuenca and Guadalajara."
+      ],
+      "clues": [
+        "Stone field markers with the regional coat of arms, painted blue on one side.",
+        "Red, round-topped bus stops and green buses around Madrid.",
+        "Road codes M and CM; landlines 91 (Madrid), 925, 926, 949, 967 and 969."
+      ]
+    },
+    {
+      "id": "EX", "name": "Extremadura",
+      "regions": ["region:Extremadura"],
+      "look": [
+        "Dehesa: open grassland dotted with small holm and cork oaks, grazed by cattle and pigs.",
+        "Towns of white-painted houses."
+      ],
+      "clues": [
+        "Standard bollards with green tops.",
+        "Road code EX; landlines 924 and 927."
+      ]
+    },
+    {
+      "id": "EA", "name": "East coast and Balearics (Valencia, Murcia)",
+      "regions": ["region:Valenciana", "region:Murcia", "region:Islas Baleares"],
+      "look": [
+        "Orange groves in small valleys, with dry mountains always in view.",
+        "Murcia and southern Alicante: arid, sandy land below rugged, bare and hazy mountains.",
+        "Balearics: dry Aleppo-pine hills, low stone walls and white houses."
+      ],
+      "clues": [
+        "Valencian (Catalan) on signs; small square chevrons with a red arrow in Murcia.",
+        "Road codes CV and RM; landlines 96x and 971 (Balearics)."
+      ]
+    },
+    {
+      "id": "AN", "name": "Andalusia (and Ceuta, Melilla)",
+      "regions": ["region:Andalucía", "region:Ceuta", "region:Melilla"],
+      "look": [
+        "Endless olive groves over rolling hills around Jaén and Córdoba; orange groves in the flat Guadalquivir valley.",
+        "White villages on mountainsides near the south coast; snow on the Sierra Nevada; eucalyptus in a dry landscape points to Huelva."
+      ],
+      "clues": [
+        "Signs of the regional government with a green stripe on the left; blue-and-yellow snow poles.",
+        "Road code A; landlines start with 95."
+      ]
+    },
+    {
+      "id": "CI", "name": "Canary Islands",
+      "regions": ["region:Canary Is."],
+      "look": [
+        "Volcanic islands: steep mountains, pine forest, black volcanic soil and extremely dry land with almost no plants.",
+        "Fuerteventura: arid with orange soil; Lanzarote: black lava fields and vines in semicircular stone pits."
+      ],
+      "clues": [
+        "Square bollards with an orange reflector in Las Palmas province.",
+        "Landlines 922 and 928."
+      ]
+    }
+  ]
+}

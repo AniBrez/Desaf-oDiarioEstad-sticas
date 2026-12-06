@@ -44,6 +44,8 @@ export interface HedgeMapInfo {
   locations: number;
   scoreScaleKm: number;
   countries: number;
+  /** The map's region-guide pins (public/data/region-hedges*.json), when it has them. */
+  regions?: string;
 }
 
 export interface TeamPin {
@@ -92,7 +94,16 @@ export interface Hedges {
 }
 
 /** [name, country, lat, lng, km from the place to the pin, compass point of the pin from the place] */
-type PlaceRef = [string, string, number, number, number, string];
+export type PlaceRef = [string, string, number, number, number, string];
+
+/** A solo hedge as stored: pin, expected score, misses, region, town and cities. */
+export interface SoloRecord { p: [number, number]; e: number; m: [number, number, number]; r?: string; near?: number; t?: PlaceRef | null; c?: PlaceRef[] }
+/** A team hedge as stored: both pins, expected score, the first pin's share, sides, regions, towns and cities. */
+export interface TeamRecord {
+  p: [[number, number], [number, number]]; e: number; s: number; m: [number, number, number];
+  d?: [string, string]; r?: [string, string]; near?: [number, number];
+  t?: [PlaceRef | null, PlaceRef | null]; c?: [PlaceRef[], PlaceRef[]];
+}
 
 interface HedgeFile {
   meta: { scoreScaleKm: number; gridCols: number; cellDeg: number; matchedShare?: number; alpha?: number };
@@ -100,12 +111,8 @@ interface HedgeFile {
     n: number;
     sh?: number;
     area?: number;
-    one: { p: [number, number]; e: number; m: [number, number, number]; r?: string; near?: number; t?: PlaceRef | null; c?: PlaceRef[] };
-    two: {
-      p: [[number, number], [number, number]]; e: number; s: number; m: [number, number, number];
-      d?: [string, string]; r?: [string, string]; near?: [number, number];
-      t?: [PlaceRef | null, PlaceRef | null]; c?: [PlaceRef[], PlaceRef[]];
-    };
+    one: SoloRecord;
+    two: TeamRecord;
     cells: number[];
     w?: number[];
   }>;
@@ -117,6 +124,33 @@ const placesOf = (town: PlaceRef | null | undefined, cities: PlaceRef[] | undefi
   cities: (cities ?? []).map(placeOf),
 });
 
+export function parseSolo(one: SoloRecord): CountryHedge['solo'] {
+  return {
+    pin: { lat: one.p[0], lng: one.p[1] }, expected: one.e, miss: one.m, region: one.r ?? '', near: !!one.near,
+    places: placesOf(one.t, one.c),
+  };
+}
+
+/** A team hedge; each pin is named by `name` and its side ('US' -> US-W and US-E). */
+export function parseTeam(two: TeamRecord, name: string): CountryHedge['team'] {
+  const dirs = two.d ?? ['A', 'B'];
+  const teamPin = (i: 0 | 1): TeamPin => ({
+    pin: { lat: two.p[i][0], lng: two.p[i][1] },
+    dir: dirs[i],
+    id: `${name}-${dirs[i]}`,
+    region: two.r?.[i] ?? '',
+    near: !!two.near?.[i],
+    share: i === 0 ? two.s : 1 - two.s,
+    places: placesOf(two.t?.[i], two.c?.[i]),
+  });
+  return {
+    pins: [teamPin(0), teamPin(1)],
+    expected: two.e,
+    miss: two.m,
+    together: dirs[0] === 'A' || (two.p[0][0] === two.p[1][0] && two.p[0][1] === two.p[1][1]),
+  };
+}
+
 export function parseHedges(file: HedgeFile, map: HedgeMapInfo): Hedges {
   const countries = new Map<string, CountryHedge>();
   for (const [cc, c] of Object.entries(file.countries)) {
@@ -126,31 +160,13 @@ export function parseHedges(file: HedgeFile, map: HedgeMapInfo): Hedges {
     let total = 0;
     for (let i = 0; i < cells.length; i++) total += weights[i] = c.w ? Math.exp(-c.w[i] / 20) : 1;
     for (let i = 0; i < cells.length; i++) weights[i] /= total;
-    const dirs = c.two.d ?? ['A', 'B'];
-    const teamPin = (i: 0 | 1): TeamPin => ({
-      pin: { lat: c.two.p[i][0], lng: c.two.p[i][1] },
-      dir: dirs[i],
-      id: `${cc}-${dirs[i]}`,
-      region: c.two.r?.[i] ?? '',
-      near: !!c.two.near?.[i],
-      share: i === 0 ? c.two.s : 1 - c.two.s,
-      places: placesOf(c.two.t?.[i], c.two.c?.[i]),
-    });
     countries.set(cc, {
       cc,
       locations: c.n,
       share: c.sh ?? null,
       spreadOverLand: !!c.area,
-      solo: {
-        pin: { lat: c.one.p[0], lng: c.one.p[1] }, expected: c.one.e, miss: c.one.m, region: c.one.r ?? '', near: !!c.one.near,
-        places: placesOf(c.one.t, c.one.c),
-      },
-      team: {
-        pins: [teamPin(0), teamPin(1)],
-        expected: c.two.e,
-        miss: c.two.m,
-        together: dirs[0] === 'A' || (c.two.p[0][0] === c.two.p[1][0] && c.two.p[0][1] === c.two.p[1][1]),
-      },
+      solo: parseSolo(c.one),
+      team: parseTeam(c.two, cc),
       cells,
       weights,
     });
@@ -166,7 +182,7 @@ export function parseHedges(file: HedgeFile, map: HedgeMapInfo): Hedges {
   };
 }
 
-const getJson = (file: string, what: string) => fetch(`${import.meta.env.BASE_URL}data/${file}`)
+export const getJson = (file: string, what: string) => fetch(`${import.meta.env.BASE_URL}data/${file}`)
   .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Could not load ${what} (${res.status})`))));
 
 let mapsPending: Promise<HedgeMapInfo[]> | null = null;

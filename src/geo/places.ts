@@ -15,7 +15,7 @@ export function loadPlaces(): Promise<MapLabel[]> {
   if (!pending) {
     pending = fetch(`${import.meta.env.BASE_URL}data/places.json`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`Could not load the city names (${res.status})`))))
-      .then((file: PlacesFile) => file.places.map(([name, , lat, lng, zoom]) => ({ name, lat, lng, zoom })));
+      .then((file: PlacesFile) => file.places.map(([name, cc, lat, lng, zoom]) => ({ name, cc, lat, lng, zoom })));
     pending.catch(() => { pending = null; });
   }
   return pending;

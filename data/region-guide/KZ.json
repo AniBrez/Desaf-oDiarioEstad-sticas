@@ -1,0 +1,92 @@
+{
+  "cc": "KZ",
+  "plonkit": ["kazakhstan"],
+  "how": "Kazakhstan was photographed in different seasons, which splits it in three: summer in the west and centre, autumn colours in the north-east, winter and snow in the south-east. Then the land: birch woods and green plains mean the north, hilly steppe the centre around Karaganda, sandy desert scrub the south-west, dry orange grass on hills the south, and snowy mountains the south-east. Area codes run west to east along three rows: 711 to 718 in the north, 712 and 721 to 723 in the middle, 724 to 728 in the south (and 729 on the Caspian).",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (West Kazakhstan, Aktobe)",
+      "regions": ["KZ-ZAP", "KZ-AKT"],
+      "look": [
+        "Flat, grassy plains in summer, semi-arid and often cloudy; low hills around Aktobe.",
+        "Long, poor roads (crumbling or unpaved) south of Aktobe."
+      ],
+      "clues": [
+        "Poles painted red, white and black in West Kazakhstan region; lamps with three lights rising in steps in Uralsk.",
+        "Orange-and-black buses in Aktobe.",
+        "Area codes 7112 (Uralsk) and 7132 (Aktobe)."
+      ]
+    },
+    {
+      "id": "CW", "name": "Caspian (Atyrau, Mangystau)",
+      "regions": ["KZ-ATY", "KZ-MAN"],
+      "look": [
+        "Flat, sandy and shrubby desert near the Caspian Sea; bare plateaus and cliffs in Mangystau."
+      ],
+      "clues": [
+        "Poles painted blue, white and black in Atyrau region; white-and-lime-green bus stops in Atyrau.",
+        "Area codes 7122 (Atyrau) and 7292 (Aktau)."
+      ]
+    },
+    {
+      "id": "N", "name": "North (Kostanay, North Kazakhstan, Akmola, Astana)",
+      "regions": ["KZ-KUS", "KZ-SEV", "KZ-AKM", "KZ-AST"],
+      "look": [
+        "Lush birch woods beside green fields, like Russia's Omsk region.",
+        "Vast, flat green plains in Akmola and Kostanay; greener, wooded hills and lakes around Shchuchinsk."
+      ],
+      "clues": [
+        "Thin turquoise-and-yellow pole paint in Kostanay; white-and-light-grey in Petropavl; thin red, white and black in Akmola.",
+        "Brown bus stops (Kostanay with a blue-and-yellow crest; Petropavl with a roof angled upwards).",
+        "Area codes 7142 (Kostanay), 7152 (Petropavl), 7162 (Kokshetau) and 7172 (Astana)."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Karaganda)",
+      "regions": ["KZ-KAR"],
+      "look": [
+        "Grassy, often hilly steppe, or with hills in the distance; very dry and empty with reddish soil towards Zhezkazgan."
+      ],
+      "clues": [
+        "Turquoise buses and old turquoise bus stops with curved roofs in Karaganda.",
+        "Area codes 7212 (Karaganda) and 7102 (Zhezkazgan)."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Pavlodar, East Kazakhstan)",
+      "regions": ["KZ-PAV", "KZ-VOS"],
+      "look": [
+        "Autumn coverage: yellow and orange leaves.",
+        "Flat steppe around Pavlodar; pine woods around Semey; hilly, forested country and hazy mountains around Ridder."
+      ],
+      "clues": [
+        "Light green and white buses in Semey; thin blue-and-white pole paint in Ekibastuz.",
+        "Area codes 7182 (Pavlodar), 7222 (Semey) and 7232 (Oskemen)."
+      ]
+    },
+    {
+      "id": "S", "name": "South (Turkistan, Kyzylorda, Jambyl)",
+      "regions": ["KZ-YUZ", "KZ-KZY", "KZ-ZHA"],
+      "look": [
+        "Dry, shrubby rolling hills with orange grass near Uzbekistan, and dead-flat farmland around Zhetisay.",
+        "Sandy, shrubby desert along the highway to Kyzylorda; green rolling hills north of Bishkek."
+      ],
+      "clues": [
+        "Yellow gas boxes on pipes outside houses (Shymkent, Turkistan).",
+        "Kyzylorda's poles have thin yellow and red bands over white; Taraz's are red, yellow and black.",
+        "Area codes 7242 (Kyzylorda), 7252 (Shymkent) and 7262 (Taraz)."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (Almaty)",
+      "regions": ["KZ-ALA"],
+      "look": [
+        "Winter coverage with snow, above all east of Almaty.",
+        "Tall, snow-capped mountains to the south; hazy, dead-looking hills on the roads towards China."
+      ],
+      "clues": [
+        "Green buses with white patterns in Almaty; yellow gas boxes in Taldykorgan.",
+        "Area codes 727 (Almaty) and 7282 (Taldykorgan)."
+      ]
+    }
+  ]
+}

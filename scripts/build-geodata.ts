@@ -8,6 +8,8 @@
  *   public/data/hedges-<map>.json   the same for each map in data/maps (see scripts/fetch-map.ts)
  *   public/data/hedge-maps.json     the list of maps with hedges, in data/maps' order, World last
  *   public/data/places.json         city names for map labels, with the zoom level each appears at
+ *   public/data/region-guide.json   the region guide (data/region-guide/*.json) with each group's regions
+ *   public/data/region-hedges*.json best pins per region group when you know the region, per map
  *
  * Sources (both public):
  *   - Natural Earth 1:10m admin-1 states/provinces (public domain)
@@ -38,6 +40,7 @@ import { presimplify, simplify } from 'topojson-simplify';
 import { feature } from 'topojson-client';
 import { bestSoloHedge, bestTeamHedge, type Pin, type WeightedPoint } from '../src/stats/hedge';
 import { citiesFor, fileFromTgz, fitZoom, labelledAt, PlaceIndex, readCities, readTowns, townFor, type PlaceRef } from './places';
+import { GROUP_DIGITS, loadGuide, resolveGroups, type GuideCountry } from './region-guide';
 import { subdivisionCodesFor } from './subdivisions';
 
 const ROOT = process.cwd();
@@ -54,6 +57,7 @@ const NE_DIR = path.resolve(opt('--ne', path.join(CACHE, 'ne')));
 const COVERAGE_DIR = path.resolve(opt('--coverage', path.join(CACHE, 'coverage')));
 const MAPS_DIR = path.resolve(opt('--maps', path.join(ROOT, 'data', 'maps')));
 const PLACES_DIR = path.resolve(opt('--places', path.join(CACHE, 'places')));
+const GUIDE_DIR = path.resolve(opt('--guide', path.join(ROOT, 'data', 'region-guide')));
 
 const NE_FILE = 'ne_10m_admin_1_states_provinces.geojson';
 const NE_URL = `https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/${NE_FILE}`;
@@ -319,6 +323,7 @@ async function main() {
     name: regionName(f.properties),
     cc: countryCode(f.properties),
     countryName: f.properties.admin,
+    area: String(f.properties.region || ''),
     props: {
       iso_3166_2: f.properties.iso_3166_2, iso_a2: f.properties.iso_a2,
       region_cod: f.properties.region_cod, geonunit: f.properties.geonunit,
@@ -473,18 +478,37 @@ async function main() {
   const QUANT = [0, 0.25, 0.5, 0.75, 1];
   const generated = new Date().toISOString().slice(0, 10);
 
-  /** A country's fine cells, merged from its regions: fineCell -> [weight, weight * lat, weight * lng]. */
-  const countryFine = (c) => {
-    const out = new Map();
-    for (const r of c.regions) {
-      const m = fineByRegion.get(r.index);
-      if (!m) continue;
+  /** Fine cells of several regions merged: fineCell -> [weight, weight * lat, weight * lng]. */
+  const mergeFine = (maps: Iterable<Map<number, number[]>>) => {
+    const out = new Map<number, number[]>();
+    for (const m of maps) {
       for (const [k, v] of m) {
         const acc = out.get(k);
         if (acc) { acc[0] += v[0]; acc[1] += v[1]; acc[2] += v[2]; } else out.set(k, [v[0], v[1], v[2]]);
       }
     }
     return out;
+  };
+
+  /**
+   * With --dump-regions <file>: every region's share of its country's locations and their mean
+   * position, per map, for drawing region groups (data/region-guide.json).
+   */
+  const regionDump = {};
+  const dumpRegions = (slug: string, c, perRegion: Map<number, Map<number, number[]>>) => {
+    if (!opt('--dump-regions', null)) return;
+    let total = 0;
+    const rows = [];
+    for (const [idx, m] of perRegion) {
+      let w = 0, sLat = 0, sLng = 0;
+      for (const v of m.values()) { w += v[0]; sLat += v[1]; sLng += v[2]; }
+      total += w;
+      rows.push([regions[idx].id, regions[idx].props.iso_3166_2, regions[idx].name, w, w ? sLat / w : 0, w ? sLng / w : 0]);
+    }
+    if (!regionDump[slug]) regionDump[slug] = {};
+    regionDump[slug][c.cc] = rows
+      .map(([id, iso, name, w, lat, lng]) => [id, iso, name, +(w / total).toFixed(4), +lat.toFixed(2), +lng.toFixed(2)])
+      .sort((a, b) => b[3] - a[3]);
   };
 
   /** The country's locations as weighted points, coarsened until there are few enough to optimise over. */
@@ -543,11 +567,12 @@ async function main() {
    * The 0.25 degree cells with locations, delta-encoded, and each cell's weight, log-quantised:
    * weight = exp(-q / 20) relative to the heaviest cell (steps of 5%).
    */
+  const coarseOf = (k: number) => Math.floor(Math.floor(k / FINE_COLS) / 5) * GRID_COLS + Math.floor((k % FINE_COLS) / 5);
   const encodeCells = (fineMap) => {
     const byCell = new Map();
     for (const [k, [w]] of fineMap) {
       if (!(w > 0)) continue;
-      const cell = Math.floor(Math.floor(k / FINE_COLS) / 5) * GRID_COLS + Math.floor((k % FINE_COLS) / 5);
+      const cell = coarseOf(k);
       byCell.set(cell, (byCell.get(cell) || 0) + w);
     }
     const cells = [...byCell.keys()].sort((a, b) => a - b);
@@ -620,6 +645,102 @@ async function main() {
     };
   };
 
+  // ---- Region guide: the best pins when you know the region --------------------------------
+  const guide = loadGuide(GUIDE_DIR);
+  const guideGroups = new Map<string, { def: GuideCountry; groups: number[][] }>();
+  for (const def of guide) {
+    const c = byCountry.get(def.cc);
+    if (!c) throw new Error(`Region guide: Natural Earth has no regions for ${def.cc}`);
+    const groups = resolveGroups(def, c.regions.map((r) => ({ index: r.index, iso: r.props.iso_3166_2 || '', name: r.name, area: r.area, used: r.points > 0 })));
+    guideGroups.set(def.cc, { def, groups });
+  }
+  console.log(`Region guide: ${guide.length} countries, ${guide.reduce((s, d) => s + d.groups.length, 0)} region groups`);
+  const regionHedges = {}; // map slug -> cc -> record
+
+  /**
+   * One map's pins for each of a country's region groups: what to click when you can tell the
+   * region. `g` names each of the country's 0.25 degree cells (in the hedge file's order) by the
+   * group holding most of its locations, one character per cell, for drawing locations by group.
+   */
+  const groupRecords = (c, perRegion: Map<number, Map<number, number[]>>, scaleKm: number) => {
+    const { groups } = guideGroups.get(c.cc);
+    let total = 0;
+    for (const m of perRegion.values()) for (const v of m.values()) total += v[0];
+    const cellGroup = new Map<number, number[]>();
+    const records = groups.map((list, gi) => {
+      const fineMap = mergeFine(list.filter((i) => perRegion.has(i)).map((i) => perRegion.get(i)));
+      let w = 0;
+      for (const [k, v] of fineMap) {
+        w += v[0];
+        const cell = coarseOf(k);
+        let acc = cellGroup.get(cell);
+        if (!acc) cellGroup.set(cell, acc = new Array(groups.length).fill(0));
+        acc[gi] += v[0];
+      }
+      if (!(w > 0)) return { sh: 0 };
+      const points = hedgePoints(fineMap);
+      const solo = bestSoloHedge(points, { scaleKm });
+      const team = bestTeamHedge(points, { scaleKm });
+      const ordered = orderTeam(team.pins, team.shares);
+      const soloAt = pinRegion(c, solo.pins[0]);
+      const teamAt = ordered.pins.map((pin) => pinRegion(c, pin));
+      const soloPlaces = pinPlaces(c.cc, solo.pins[0], points);
+      const halves = splitByPin(points, ordered.pins);
+      const teamPlaces = ordered.pins.map((pin, i) => pinPlaces(c.cc, pin, halves[i]));
+      process.stdout.write(`\r  region groups: ${c.cc} ${guideGroups.get(c.cc).def.groups[gi].id} (${points.length} weighted points)      `);
+      return {
+        sh: +(w / total).toFixed(4),
+        one: {
+          p: [round4(solo.pins[0].lat), round4(solo.pins[0].lng)], e: Math.round(solo.expected), m: solo.miss.map(Math.round),
+          r: soloAt.name, near: soloAt.inside ? 0 : 1, t: soloPlaces.t, c: soloPlaces.c,
+        },
+        two: {
+          p: ordered.pins.map((pin) => [round4(pin.lat), round4(pin.lng)]), e: Math.round(team.expected), s: +ordered.share.toFixed(3),
+          m: team.miss.map(Math.round), d: ordered.dirs, r: teamAt.map((t) => t.name), near: teamAt.map((t) => (t.inside ? 0 : 1)),
+          t: teamPlaces.map((x) => x.t), c: teamPlaces.map((x) => x.c),
+        },
+      };
+    });
+    const cells = [...cellGroup.keys()].sort((a, b) => a - b);
+    const g = cells.map((cell) => {
+      const acc = cellGroup.get(cell);
+      return GROUP_DIGITS[acc.indexOf(Math.max(...acc))];
+    }).join('');
+    return { groups: records, g };
+  };
+  const addGroupRecords = (slug: string, c, perRegion: Map<number, Map<number, number[]>>, scaleKm: number) => {
+    if (!guideGroups.has(c.cc)) return;
+    if (!regionHedges[slug]) regionHedges[slug] = {};
+    regionHedges[slug][c.cc] = groupRecords(c, perRegion, scaleKm);
+  };
+  /**
+   * Writes a map's region-group pins and reports what knowing the region is worth: the expected
+   * round score with the region known, sum over groups of share * the group's best score, against
+   * the country hedge. Returns the file name, or null when no guide country is on the map.
+   */
+  const writeRegionHedges = (slug: string, fileName: string, scaleKm: number, countryRecords: Record<string, { one: { e: number }; two: { e: number }; sh?: number }>) => {
+    const recs = regionHedges[slug];
+    if (!recs) return null;
+    fs.writeFileSync(path.join(OUT, fileName), JSON.stringify({
+      meta: {
+        generated,
+        map: slug,
+        scoreScaleKm: scaleKm,
+        fields: 'countries: per country of the region guide (region-guide.json), groups in the guide\'s order: sh: share of the country\'s locations in the group; one and two: the best solo and team pins when you know the group, as in the hedge file (p, e, m, r, near, t, c; two also s and d); a group with no locations on this map has sh 0 and no pins. g: one character per 0.25 degree cell of the country, in the hedge file\'s cell order: the index (0-9, a-z) of the group holding most of the cell\'s locations',
+      },
+      countries: recs,
+    }));
+    const rows = Object.entries(recs).map(([cc, r]: [string, { groups: { sh: number; one?: { e: number }; two?: { e: number } }[] }]) => {
+      const base = countryRecords[cc];
+      const known1 = r.groups.reduce((acc, grp) => acc + (grp.sh ? grp.sh * grp.one.e : 0), 0);
+      const known2 = r.groups.reduce((acc, grp) => acc + (grp.sh ? grp.sh * grp.two.e : 0), 0);
+      return { cc, sh: base?.sh ?? 0, g1: known1 - (base?.one.e ?? 0), g2: known2 - (base?.two.e ?? 0), b1: base?.one.e ?? 0, b2: base?.two.e ?? 0, k1: known1, k2: known2 };
+    }).sort((a, b) => b.sh * b.g1 - a.sh * a.g1 || b.g1 - a.g1);
+    const perRound = rows.reduce((acc, r) => acc + r.sh * r.g1, 0);
+    console.log(`  region guide on ${slug}: ${rows.length} countries; knowing the region adds ${perRound.toFixed(0)} points per round across the map (solo); top: ${rows.slice(0, 8).map((r) => `${r.cc} ${Math.round(r.b1)}->${Math.round(r.k1)}`).join(', ')}`);
+    return fileName;
+  };
+
   for (const c of [...byCountry.values()].sort((a, b) => a.cc.localeCompare(b.cc))) {
     // A code can gather several Natural Earth units (Cyprus and Northern Cyprus, say): the largest names it.
     names[c.cc] = NAME_OVERRIDES[c.cc] || [...c.nameArea.entries()].sort((a, b) => b[1] - a[1])[0][0];
@@ -634,7 +755,10 @@ async function main() {
     // Best single guess (the solo duel hedge): the spot that maximises the expected score over
     // where the country's locations fall. This is what "knowing the country and nothing else" is
     // worth. The team hedge is the best pair of spots when the better of two guesses counts.
-    const { solo, record } = hedgeRecord(c, countryFine(c), SCORE_SCALE_KM, c.points);
+    const perRegion = new Map(c.regions.filter((r) => fineByRegion.has(r.index)).map((r) => [r.index, fineByRegion.get(r.index)]));
+    dumpRegions('world', c, perRegion);
+    const { solo, record } = hedgeRecord(c, mergeFine(perRegion.values()), SCORE_SCALE_KM, c.points);
+    addGroupRecords('world', c, perRegion, SCORE_SCALE_KM);
     hedgesOut[c.cc] = record;
     const guess = [solo.pins[0].lat, solo.pins[0].lng];
     const distanceOf = new Map();
@@ -793,17 +917,21 @@ async function main() {
         } else {
           for (const [i, m] of local) local.set(i, (m * count) / assigned);
         }
-        const fineMap = new Map();
+        const perRegion = new Map<number, Map<number, number[]>>();
         for (const r of rs) {
           const m = local.get(r.index);
           if (!(m > 0)) continue;
           const k = m / regionPow.get(r.index)[ai];
+          const fine = new Map<number, number[]>();
           for (const [cell, [n, sLat, sLng]] of fineByRegion.get(r.index)) {
             const w = k * Math.pow(n, alpha), lat = sLat / n, lng = sLng / n;
-            const acc = fineMap.get(cell);
-            if (acc) { acc[0] += w; acc[1] += w * lat; acc[2] += w * lng; } else fineMap.set(cell, [w, w * lat, w * lng]);
+            fine.set(cell, [w, w * lat, w * lng]);
           }
+          perRegion.set(r.index, fine);
         }
+        dumpRegions(def.slug, c, perRegion);
+        const fineMap = mergeFine(perRegion.values());
+        addGroupRecords(def.slug, c, perRegion, scaleKm);
         out[cc] = { ...hedgeRecord(c, fineMap, scaleKm, count).record, sh: +(count / counted).toFixed(5), ...(noCoverage.has(cc) ? { area: 1 } : {}) };
       }
       process.stdout.write('\n');
@@ -828,9 +956,10 @@ async function main() {
         },
         countries: out,
       }));
+      const regionFile = writeRegionHedges(def.slug, `region-hedges-${def.slug}.json`, scaleKm, out);
       mapIndex.push({
         slug: def.slug, name: def.name, file: fileName, creator: def.creator, url: def.url, locations: def.locations,
-        scoreScaleKm: +scaleKm.toFixed(1), countries: Object.keys(out).length,
+        scoreScaleKm: +scaleKm.toFixed(1), countries: Object.keys(out).length, ...(regionFile ? { regions: regionFile } : {}),
       });
       console.log(`  ${(100 * matched / counted).toFixed(1)}% of locations matched to subdivisions; spread over land (no coverage data): ${[...noCoverage].join(', ') || 'none'}; not placed: ${Object.keys(missing).join(', ') || 'none'}; wrote ${fileName}`);
       const us = out['US'];
@@ -976,10 +1105,31 @@ async function main() {
     countries: hedgesOut,
   };
   fs.writeFileSync(path.join(OUT, 'hedges.json'), JSON.stringify(hedges));
+  // World has no published distribution: weigh countries by their Street View locations.
+  const placedPoints = [...byCountry.values()].reduce((acc, c) => acc + c.points, 0);
+  const worldShares = Object.fromEntries(Object.entries(hedgesOut).map(([cc, r]: [string, { one: { e: number }; two: { e: number } }]) => [cc, { ...r, sh: byCountry.get(cc).points / placedPoints }]));
+  const worldRegionFile = writeRegionHedges('world', 'region-hedges.json', SCORE_SCALE_KM, worldShares);
   mapIndex.push({
     slug: 'world', name: 'World', file: 'hedges.json', creator: null, url: 'https://www.geoguessr.com/maps/world',
     locations: totalPoints, scoreScaleKm: +SCORE_SCALE_KM.toFixed(1), countries: Object.keys(hedgesOut).length,
+    ...(worldRegionFile ? { regions: worldRegionFile } : {}),
   });
+  // The guide itself: each group's text and the Natural Earth regions (ids in regions.topo.json) it covers.
+  fs.writeFileSync(path.join(OUT, 'region-guide.json'), JSON.stringify({
+    meta: {
+      generated,
+      sources: 'Clues summarised in our own words from the Plonk It country guides (https://www.plonkit.net), with general geography; locations per region from the hedge maps',
+      fields: 'countries: per country: plonkit: Plonk It guide slugs; how: how to tell the regions apart; groups: id, name, look (landscape, vegetation, climate), clues (signs, poles, language, ...), regions (Natural Earth region ids, as in regions.topo.json)',
+    },
+    countries: Object.fromEntries(guide.map((def) => [def.cc, {
+      plonkit: def.plonkit,
+      how: def.how,
+      groups: def.groups.map((grp, gi) => ({
+        id: grp.id, name: grp.name, look: grp.look, clues: grp.clues,
+        regions: guideGroups.get(def.cc).groups[gi].map((i) => regions[i].id),
+      })),
+    }])),
+  }));
   fs.writeFileSync(path.join(OUT, 'hedge-maps.json'), JSON.stringify({ generated, maps: mapIndex }, null, 1));
 
   // City names for the maps' labels: Natural Earth's populated places with the web-map zoom level
@@ -993,6 +1143,9 @@ async function main() {
     },
     places: labelled.map((p) => [p.name, p.cc, Math.round(p.lat * 1000) / 1000, Math.round(p.lng * 1000) / 1000, p.minZoom]),
   }));
+
+  const dumpFile = opt('--dump-regions', null);
+  if (dumpFile) fs.writeFileSync(path.resolve(dumpFile), JSON.stringify(regionDump));
 
   // ---- Report ----------------------------------------------------------------------------
   const covered = Object.entries(countriesOut).sort((a, b) => b[1].cells - a[1].cells);

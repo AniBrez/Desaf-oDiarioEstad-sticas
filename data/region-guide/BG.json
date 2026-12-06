@@ -1,0 +1,68 @@
+{
+  "cc": "BG",
+  "plonkit": ["bulgaria"],
+  "how": "The Balkan mountains split Bulgaria in two: north of them a mostly flat plateau down to the Danube, south of them the Thracian plain with the high Rila, Pirin and Rhodope mountains in the south-west. Tall, pyramid-shaped peaks mean Rila or Pirin; wind turbines the north-east coast (Dobrich); Alpine-looking white houses with brown wood the Rhodopes around Smolyan. Area codes give the region by their first digit after the 0: 2 Sofia, 3 Plovdiv and the Rhodopes, 4 Stara Zagora to Yambol, 5 the Black Sea coast and north-east, 6 the north-centre, 7 the south-west, 8 the Danube north-east, 9 the north-west.",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (Vidin to Pleven)",
+      "regions": ["BG-05", "BG-12", "BG-06", "BG-15", "BG-11"],
+      "look": [
+        "Flat to gently rolling farmland of the Danube plain, with the Balkan mountains to the south."
+      ],
+      "clues": [
+        "Area codes 092 (Vratsa), 094 (Vidin), 096 (Montana), 064 (Pleven) and 068 (Lovech)."
+      ]
+    },
+    {
+      "id": "NC", "name": "North-centre (Veliko Tarnovo, Gabrovo, Ruse, Razgrad, Targovishte)",
+      "regions": ["BG-04", "BG-07", "BG-18", "BG-17", "BG-25"],
+      "look": [
+        "Rolling plateau farmland cut by river valleys, rising to the Balkan mountains around Gabrovo."
+      ],
+      "clues": [
+        "Area codes 062 (Veliko Tarnovo), 066 (Gabrovo), 082 (Ruse) and 084 (Razgrad)."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Varna, Dobrich, Shumen, Silistra)",
+      "regions": ["BG-03", "BG-08", "BG-27", "BG-19"],
+      "look": [
+        "Flat, open plateau with huge fields and many wind turbines towards the coast (Dobrich)."
+      ],
+      "clues": [
+        "Area codes 052 (Varna), 054 (Shumen), 058 (Dobrich) and 086 (Silistra)."
+      ]
+    },
+    {
+      "id": "SW", "name": "South-west (Sofia, Pernik, Kyustendil, Blagoevgrad)",
+      "regions": ["BG-23", "BG-22", "BG-14", "BG-10", "BG-01"],
+      "look": [
+        "High basins between mountains; tall, pyramid-shaped peaks of Rila and Pirin; the Struma valley to the south."
+      ],
+      "clues": [
+        "Area codes 02 (Sofia), 073 (Blagoevgrad), 076 (Pernik) and 078 (Kyustendil)."
+      ]
+    },
+    {
+      "id": "SC", "name": "South-centre (Plovdiv, Pazardzhik, Smolyan, Kardzhali, Haskovo)",
+      "regions": ["BG-16", "BG-13", "BG-21", "BG-09", "BG-26"],
+      "look": [
+        "The flat Thracian plain around Plovdiv; the forested Rhodope mountains to the south, with Alpine-looking white houses with brown wood around Smolyan.",
+        "Mosques in villages around Kardzhali."
+      ],
+      "clues": [
+        "Area codes 032 (Plovdiv), 034 (Pazardzhik), 0301 (Smolyan), 0361 (Kardzhali) and 038 (Haskovo)."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (Stara Zagora, Sliven, Yambol, Burgas)",
+      "regions": ["BG-24", "BG-20", "BG-28", "BG-02"],
+      "look": [
+        "Open plains and low hills south of the Balkan mountains; beaches and lagoons around Burgas; the forested Strandzha hills in the far south-east."
+      ],
+      "clues": [
+        "Area codes 042 (Stara Zagora), 044 (Sliven), 046 (Yambol) and 056 (Burgas)."
+      ]
+    }
+  ]
+}

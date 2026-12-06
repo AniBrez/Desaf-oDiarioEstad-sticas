@@ -1,0 +1,50 @@
+{
+  "cc": "KH",
+  "plonkit": ["cambodia"],
+  "how": "Cambodia is a flat central plain of rice and villages, ringed by hills: white sandy soil means the plain south-east of Phnom Penh; red soil with a mountain ridge on the northern horizon the Thai border; hills, dense forest and the sea the south-west; uncultivated, slightly hilly bush the north-east.",
+  "groups": [
+    {
+      "id": "SE", "name": "South-east plain (Phnom Penh, Kandal, Takéo, Prey Veng, Svay Rieng)",
+      "regions": ["KH-12", "KH-8", "KH-21", "KH-14", "KH-20"],
+      "look": [
+        "Flat rice paddies dotted with sugar palms and villages; very common white, sandy soil."
+      ],
+      "clues": []
+    },
+    {
+      "id": "C", "name": "Centre (Kampong Cham, Kampong Thom, Kampong Chhnang, Kampong Speu)",
+      "regions": ["KH-3", "KH-6", "KH-4", "KH-5"],
+      "look": [
+        "Flat farmland and villages around the Mekong and the Tonlé Sap lake; rubber plantations north-east of Phnom Penh."
+      ],
+      "clues": []
+    },
+    {
+      "id": "NW", "name": "North-west (Siem Reap, Battambang, Banteay Meanchey, Pursat)",
+      "regions": ["KH-17", "KH-2", "KH-1", "KH-22", "KH-24", "KH-15", "KH-13"],
+      "look": [
+        "Flat rice plains with red soil, and a mountain ridge on the northern horizon near the Thai border.",
+        "Temples and tourist towns around Siem Reap."
+      ],
+      "clues": []
+    },
+    {
+      "id": "SW", "name": "South-west coast (Kampot, Kep, Sihanoukville, Koh Kong)",
+      "regions": ["KH-7", "KH-23", "KH-18", "KH-9"],
+      "look": [
+        "Cambodia's hills and low mountains, with dense forest on inland roads; beaches and salt fields on the coast."
+      ],
+      "clues": [
+        "Low-quality unofficial-looking coverage is found only in the south-western half."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Kratié, Stung Treng, Ratanakiri, Mondulkiri)",
+      "regions": ["KH-10", "KH-19", "KH-16", "KH-11"],
+      "look": [
+        "Less farmed: natural forest and bush, slightly hilly in places, with red soil and rubber plantations in Ratanakiri."
+      ],
+      "clues": []
+    }
+  ]
+}

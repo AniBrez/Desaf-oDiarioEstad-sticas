@@ -1,0 +1,68 @@
+{
+  "cc": "NG",
+  "plonkit": ["nigeria"],
+  "how": "Nigeria dries out from south to north: rainforest and oil palms on the coast, grass and scattered trees on red soil in the middle belt, open, arid savanna in the north. Rocky hills mean the north-east or the area around Abuja; haystacks mean Kaduna. The north is mostly Muslim (hijabs, mosques) and the south mostly Christian (churches).",
+  "groups": [
+    {
+      "id": "SW", "name": "South-west (Lagos to Kwara)",
+      "regions": ["NG-LA", "NG-OG", "NG-OY", "NG-OS", "NG-ON", "NG-EK", "NG-KW"],
+      "look": [
+        "Lush, green and mostly flat: oil palms, bananas and dense bush, with Lagos's sprawl on the coast.",
+        "Drier, more open land with scattered trees towards Kwara."
+      ],
+      "clues": [
+        "Yoruba place names; churches and mosques side by side."
+      ]
+    },
+    {
+      "id": "SS", "name": "South-south (Edo, Delta, Rivers, Akwa Ibom, Cross River)",
+      "regions": ["NG-ED", "NG-DE", "NG-RI", "NG-BY", "NG-AK", "NG-CR"],
+      "look": [
+        "Tropical rainforest and swamp: tall palms and very green, dense vegetation; hills and forest in Cross River."
+      ],
+      "clues": [
+        "Mostly Christian: many churches."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (Abia, Imo, Anambra, Enugu, Ebonyi)",
+      "regions": ["NG-AB", "NG-IM", "NG-AN", "NG-EN", "NG-EB"],
+      "look": [
+        "Green and densely settled, with oil palms; noticeable hills around Enugu and Ebonyi."
+      ],
+      "clues": [
+        "Igbo place names; mostly Christian."
+      ]
+    },
+    {
+      "id": "MB", "name": "Middle Belt (Abuja, Benue, Nasarawa, Kogi, Plateau, Niger)",
+      "regions": ["NG-FC", "NG-BE", "NG-NA", "NG-KO", "NG-PL", "NG-NI"],
+      "look": [
+        "Green grass over reddish soil with scattered trees (Benue); drier, open bush in Niger state.",
+        "Huge bare, weathered rock domes around Abuja; rocky savanna hills on the Jos plateau."
+      ],
+      "clues": []
+    },
+    {
+      "id": "NW", "name": "North-west (Kaduna, Kano)",
+      "regions": ["NG-KD", "NG-KN", "NG-JI", "NG-KT", "NG-SO", "NG-ZA", "NG-KE"],
+      "look": [
+        "Open, arid savanna farmland, green with maize in the wet season; very few trees in the far north-west.",
+        "Round haystacks, almost only in Kaduna state."
+      ],
+      "clues": [
+        "Mostly Muslim: women in hijabs, mosques."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Bauchi, Gombe, Adamawa, Taraba, Yobe)",
+      "regions": ["NG-BA", "NG-GO", "NG-AD", "NG-TA", "NG-YO", "NG-BO"],
+      "look": [
+        "Savanna with rocky hills and outcrops; drier and flatter towards Yobe."
+      ],
+      "clues": [
+        "Mostly Muslim: women in hijabs, mosques."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+{
+  "cc": "GR",
+  "plonkit": ["greece"],
+  "how": "Large flat valleys mean the plains around Thessaloniki or Larissa; the tallest mountains are in the west (Pindus, Epirus); olive and citrus groves line the southern coasts; bare islands with whitewashed houses and blue shutters are the Cyclades. Landline numbers start with 2 and their second digit gives the region: 1 Attica, 2 central Greece and the Aegean islands, 3 central Macedonia, 4 Thessaly and western Macedonia, 5 eastern Macedonia and Thrace, 6 Epirus, western Greece and the Ionian islands, 7 the Peloponnese, 8 Crete.",
+  "groups": [
+    {
+      "id": "MT", "name": "Macedonia and Thrace",
+      "regions": ["GR-B", "GR-A", "GR-C", "GR-69"],
+      "look": [
+        "Wide, flat farmland around Thessaloniki, cotton and maize, with mountains around; forested mountains and lakes in western Macedonia.",
+        "Thrace: mosques and minarets in some villages."
+      ],
+      "clues": [
+        "Area codes 23xx (Thessaloniki 2310), 24xx (Kozani 2461) and 25xx (Kavala 2510, Komotini 2531)."
+      ]
+    },
+    {
+      "id": "TE", "name": "Thessaly and Epirus",
+      "regions": ["GR-E", "GR-D"],
+      "look": [
+        "The flat Thessalian plain around Larissa, ringed by mountains.",
+        "Epirus: Greece's tallest mountains, deep gorges and grey stone villages."
+      ],
+      "clues": [
+        "Area codes 24xx (Larissa 2410, Volos 2421) and 26xx (Ioannina 2651)."
+      ]
+    },
+    {
+      "id": "CG", "name": "Central Greece and Attica",
+      "regions": ["GR-H", "GR-A1"],
+      "look": [
+        "Dry, rocky limestone mountains with scrub and pine; small farmed valleys; Athens's dense suburbs."
+      ],
+      "clues": [
+        "Area codes 21x (Athens 210) and 22xx (Lamia 2231, Chalkida 2221)."
+      ]
+    },
+    {
+      "id": "PW", "name": "Peloponnese, western Greece and the Ionian islands",
+      "regions": ["GR-J", "GR-G", "GR-F"],
+      "look": [
+        "Olive groves and citrus plantations along the coasts, above all in the southern Peloponnese; rugged mountains inland.",
+        "Green, wooded Ionian islands (Corfu, Kefalonia, Zakynthos)."
+      ],
+      "clues": [
+        "Area codes 26xx (Patras 2610, Corfu 2661) and 27xx (Tripoli 2710, Kalamata 2721)."
+      ]
+    },
+    {
+      "id": "AE", "name": "Aegean islands",
+      "regions": ["GR-K", "GR-L"],
+      "look": [
+        "Barren, rocky islands with small bushes and almost no trees, above all the smaller ones.",
+        "Whitewashed houses with blue doors and shutters in the Cyclades."
+      ],
+      "clues": [
+        "Area codes 22xx (Rhodes 2241, Lesbos 2251, Syros 2281)."
+      ]
+    },
+    {
+      "id": "CR", "name": "Crete",
+      "regions": ["GR-M"],
+      "look": [
+        "Olive groves everywhere, between dry, rocky mountains."
+      ],
+      "clues": [
+        "A Street View antenna with a slight bulge at the tip.",
+        "Area codes 28xx (Heraklion 2810, Chania 2821)."
+      ]
+    }
+  ]
+}

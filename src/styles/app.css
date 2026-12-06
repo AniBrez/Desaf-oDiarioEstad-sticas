@@ -518,3 +518,30 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .practice-score { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: 14px; }
 .practice-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
 .ring { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; flex: none; display: inline-block; box-sizing: border-box; }
+
+/* ------------------------------------------------------------------------------------------
+   Region guide
+------------------------------------------------------------------------------------------- */
+.group-chips { display: flex; gap: 8px 12px; align-items: baseline; flex-wrap: wrap; margin-top: 12px; }
+.group-chips .chip[aria-pressed="true"] { border-color: var(--ink-2); }
+.group-chips .chip[aria-pressed="false"] .pin-badge { opacity: 0.85; }
+.chip:disabled { cursor: default; opacity: 0.5; }
+.guide-how { max-width: 90ch; margin: 0 0 14px; }
+.group-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
+.group-card {
+  border: 1px solid var(--border); border-top: 4px solid var(--border-strong); border-radius: var(--radius-sm);
+  padding: 12px 14px 14px; min-width: 0; display: flex; flex-direction: column; gap: 6px;
+}
+.group-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
+.group-name { font-size: 15px; font-weight: 650; margin: 0; }
+.guide-list { margin: 0 0 6px; padding-left: 18px; font-size: 14px; color: var(--ink); }
+.guide-list li + li { margin-top: 3px; }
+.group-card .detail-head { margin-top: 6px; font-size: 12px; }
+.group-score { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.group-score strong { color: var(--ink); }
+.practice-region { font-weight: 500; color: var(--ink-2); }
+.clue-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.clue-box q { font-size: 15px; color: var(--ink); }
+.clue-box .chip.right { border-color: var(--good-text); color: var(--ink); }
+.clue-box .chip.wrong { border-color: var(--critical); color: var(--ink); }
+.clue-box .chip:disabled { opacity: 1; }

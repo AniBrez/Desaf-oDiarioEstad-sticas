@@ -1,0 +1,79 @@
+{
+  "cc": "PT",
+  "plonkit": ["portugal", "azores", "madeira"],
+  "how": "Portugal gets drier from north to south and from the coast inland. Dense eucalyptus and maritime pine mean the north-west and centre; steep terraced vineyards the Douro east of Porto; olive groves the far north-east; scattered cork and holm oaks over open grassland the Alentejo; decorative chimneys and citrus the Algarve. Landline numbers start with 2 and the next digit narrows it: 21 Lisbon, 22 Porto, 23 and 24 the centre, 25 the north-west, 26 Lisbon's surroundings and the Alentejo, 27 the interior, 28 the south, 29 the islands.",
+  "groups": [
+    {
+      "id": "N", "name": "North (Minho, Porto, Trás-os-Montes)",
+      "regions": ["PT-16", "PT-03", "PT-13", "PT-17", "PT-04"],
+      "look": [
+        "Green and hilly in the north-west, with eucalyptus, maritime pine and maize; houses of square concrete or granite blocks with white mortar.",
+        "Steep terraced vineyards in the Douro valley; drier hills with olive groves towards Bragança."
+      ],
+      "clues": [
+        "Area codes 22 (Porto), 25x (Braga 253, Viana 258, Vila Real 259) and 27x (Bragança 273)."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Aveiro to Castelo Branco)",
+      "regions": ["PT-01", "PT-18", "PT-06", "PT-10", "PT-09", "PT-05"],
+      "look": [
+        "Hills covered in eucalyptus and maritime pine plantations, often burnt; the granite Serra da Estrela inland.",
+        "Drier land with olives and scrub towards Castelo Branco."
+      ],
+      "clues": [
+        "Area codes 23x (Viseu 232, Aveiro 234, Coimbra 239), 244 (Leiria) and 27x (Guarda 271, Castelo Branco 272)."
+      ]
+    },
+    {
+      "id": "LT", "name": "Lisbon and the Tagus (Lisbon, Setúbal, Santarém)",
+      "regions": ["PT-11", "PT-15", "PT-14"],
+      "look": [
+        "Lisbon's suburbs; flat farmland, vineyards and cork oaks along the Tagus; stone pines on the sandy Setúbal peninsula."
+      ],
+      "clues": [
+        "Area codes 21 (Lisbon), 243 (Santarém), 26x (Setúbal 265)."
+      ]
+    },
+    {
+      "id": "AL", "name": "Alentejo (Évora, Beja, Portalegre)",
+      "regions": ["PT-07", "PT-02", "PT-12"],
+      "look": [
+        "Wide, rolling and dry plains with scattered cork and holm oaks over grass; olive groves; white villages."
+      ],
+      "clues": [
+        "Area codes 245 (Portalegre), 266 (Évora) and 284 (Beja)."
+      ]
+    },
+    {
+      "id": "AG", "name": "Algarve",
+      "regions": ["PT-08"],
+      "look": [
+        "Dry hills with citrus and almond groves; white houses with decorative round or square chimneys; resort towns on the coast."
+      ],
+      "clues": [
+        "Area codes 28x (Portimão 282, Faro 289)."
+      ]
+    },
+    {
+      "id": "AZ", "name": "Azores",
+      "regions": ["PT-20"],
+      "look": [
+        "Green volcanic islands in the mid-Atlantic: pasture divided by hydrangea hedges and black stone walls, often cloudy."
+      ],
+      "clues": [
+        "Area codes 292, 295 and 296."
+      ]
+    },
+    {
+      "id": "MA", "name": "Madeira",
+      "regions": ["PT-30"],
+      "look": [
+        "A steep volcanic island: terraced slopes with bananas, dense houses on the hillsides above Funchal, laurel forest in the mountains."
+      ],
+      "clues": [
+        "Area code 291."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "cc": "FR",
+  "plonkit": ["france"],
+  "how": "In France the roofs do much of the work: black slate means the north-west (north of the Loire), rounded orange tiles the south. Then: hedgerows and stone houses mean Brittany and Normandy; brick houses and wind turbines the north; timber-framed houses and vineyards the north-east; flat maritime-pine forest the south-west; sunflowers and orange brick around Toulouse; chalets the Alps; stone pines, olives and palms Provence. Phone numbers confirm it (01 Paris, then 02 to 05 clockwise from the north-west), and postcodes start with the department's number.",
+  "groups": [
+    {
+      "id": "NW", "name": "Brittany and Normandy",
+      "regions": ["region:Bretagne", "region:Normandie"],
+      "look": [
+        "Narrow roads between tall hedgerows around small fields, above all in Normandy.",
+        "Brittany: grey stone or white houses with black slate roofs and chimneys on the gable ends."
+      ],
+      "clues": [
+        "Breton on signs (k, w, z and ñ; towns starting with Plou-).",
+        "Dark green or grey-green signposts in Brittany.",
+        "Phone numbers start with 02."
+      ]
+    },
+    {
+      "id": "LC", "name": "Loire and Centre",
+      "regions": ["region:Pays de la Loire", "region:Centre-Val de Loire"],
+      "look": [
+        "Flat to gently rolling farmland with huge cereal fields (the Beauce), and river valleys with vineyards and white stone houses along the Loire.",
+        "Black slate roofs north of the Loire."
+      ],
+      "clues": [
+        "A green department sticker on signbacks in Eure-et-Loir.",
+        "Phone numbers start with 02."
+      ]
+    },
+    {
+      "id": "NP", "name": "North and Paris (Hauts-de-France, Île-de-France)",
+      "regions": ["region:Hauts-de-France", "region:Île-de-France"],
+      "look": [
+        "Flat or gently rolling open farmland with many wind turbines.",
+        "Rows of dark red brick houses near Belgium; towns around Paris with walls of uneven cream or orange stone and red brick details."
+      ],
+      "clues": [
+        "Street signs around Paris name the town (often '-sur-Seine' or '-sur-Marne').",
+        "Brown signposts in Seine-et-Marne; pale green signbacks in Pas-de-Calais.",
+        "Phone numbers start with 01 (Paris area) or 03."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Grand Est, Burgundy-Franche-Comté)",
+      "regions": ["region:Grand Est", "region:Bourgogne-Franche-Comté"],
+      "look": [
+        "Rolling farmland and large forests; vineyards in Champagne, Alsace and Burgundy.",
+        "Alsace: half-timbered houses with half-hipped roofs; the Vosges and Jura mountains."
+      ],
+      "clues": [
+        "Roads with a red, purple or burgundy tint between Paris and Dijon.",
+        "German-looking street names in Alsace (gasse, strasse); extra-thick combined town entry and exit signs in Marne.",
+        "Phone numbers start with 03."
+      ]
+    },
+    {
+      "id": "SW", "name": "South-west (Nouvelle-Aquitaine)",
+      "regions": ["region:Nouvelle-Aquitaine"],
+      "look": [
+        "Flat, endless maritime-pine forest in the Landes and Gironde; vineyards around Bordeaux.",
+        "Rolling farmland with orange tiled roofs further inland; white Basque houses with red or green timber framing near the Pyrenees."
+      ],
+      "clues": [
+        "Basque on signs (lots of k, x and z) in the western Pyrénées-Atlantiques.",
+        "Phone numbers start with 05."
+      ]
+    },
+    {
+      "id": "OC", "name": "Occitanie",
+      "regions": ["region:Occitanie"],
+      "look": [
+        "Sunflower fields and rolling farmland around Toulouse, with towns of bright orange brick.",
+        "Dry scrub and vineyards towards the Mediterranean; the Pyrenees in the south; high, empty limestone plateaus in Aveyron and Lozère."
+      ],
+      "clues": [
+        "The Occitanie logo (a yellow cross on red with vertical stripes); Occitan street names.",
+        "Catalan (carrer, lots of ç) and red-and-yellow stripes in Pyrénées-Orientales.",
+        "Phone numbers start with 05 in the west and 04 in the east."
+      ]
+    },
+    {
+      "id": "AR", "name": "Auvergne-Rhône-Alpes",
+      "regions": ["region:Auvergne-Rhône-Alpes"],
+      "look": [
+        "The Alps: tall mountains and chalets with light stone bases and lots of wood.",
+        "The Massif Central: green, rounded volcanic hills and pasture in Auvergne."
+      ],
+      "clues": [
+        "Phone numbers start with 04."
+      ]
+    },
+    {
+      "id": "PC", "name": "Provence and Corsica",
+      "regions": ["region:Provence-Alpes-Côte-d'Azur", "region:Corse"],
+      "look": [
+        "Stone pines, olive trees and dry scrub on rocky limestone hills; lavender inland; palms and pale buildings with wide balconies on the Riviera.",
+        "Corsica: steep, rocky mountains covered in dense scrub."
+      ],
+      "clues": [
+        "Corsican on signs (place names ending in u or iu); low barriers of stone and mortar on Corsica.",
+        "Phone numbers start with 04."
+      ]
+    }
+  ]
+}

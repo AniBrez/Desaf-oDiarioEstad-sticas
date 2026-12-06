@@ -46,6 +46,8 @@ export interface MapLabel {
   lng: number;
   /** The web-map zoom level from which the place is labelled (Natural Earth's min_zoom). */
   zoom?: number;
+  /** ISO 3166-1 alpha-2 of the place's country, when known. */
+  cc?: string;
 }
 
 export interface MapLabels {

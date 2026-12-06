@@ -1,0 +1,61 @@
+{
+  "cc": "NA",
+  "plonkit": ["namibia"],
+  "how": "Namibia gets greener from south-west to north-east. Dry, bare mountains and dunes mean the south and west; flat, Botswana-like red-soil bushveld the east; dry golden hills the area around Windhoek; flat sandy farmland the far north; tall, lush trees along the road the north-east (Kavango, Zambezi). Landline area codes confirm it: 061 Windhoek, 062 the east, 063 the south, 064 the coast, 065 the north, 066 the north-east, 067 the north-centre.",
+  "groups": [
+    {
+      "id": "S", "name": "South (Karas, Hardap)",
+      "regions": ["NA-KA", "NA-HA"],
+      "look": [
+        "Dry mountains, flat gravel plains and almost no trees; tall pink-red dunes east of Sossusvlei.",
+        "In the south-east, countless red sand ridges running north-west to south-east make the road bob up and down."
+      ],
+      "clues": [
+        "Area code 063.",
+        "Three-digit D-road numbers in the far south."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre and east (Khomas, Omaheke, Otjozondjupa)",
+      "regions": ["NA-KH", "NA-OH", "NA-OD"],
+      "look": [
+        "Around Windhoek: dry, rolling hills covered in yellow grass and dead-looking bushes.",
+        "East of Windhoek: flat and dry like Botswana, with reddish soil, short golden grass and thornbush; the greenest hills in the country south of Tsumeb."
+      ],
+      "clues": [
+        "Area codes 061 (Windhoek), 062 (Gobabis, Okahandja) and 067 (Otjiwarongo, Grootfontein)."
+      ]
+    },
+    {
+      "id": "W", "name": "West (Erongo, Kunene)",
+      "regions": ["NA-ER", "NA-KU"],
+      "look": [
+        "Sandy coastal desert with dunes around and north of Swakopmund, often under fog.",
+        "Inland, dry mountains, greener with shrubs and trees towards the north-west (Kunene)."
+      ],
+      "clues": [
+        "Area codes 064 (Swakopmund, Walvis Bay) and 065 or 067 in Kunene."
+      ]
+    },
+    {
+      "id": "N", "name": "North (Omusati, Oshana, Ohangwena, Oshikoto)",
+      "regions": ["NA-OS", "NA-ON", "NA-OW", "NA-OT"],
+      "look": [
+        "Flat, very light sandy soil with small fields, homesteads and palms, above all around Oshakati."
+      ],
+      "clues": [
+        "Area code 065."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Kavango, Zambezi)",
+      "regions": ["NA-OK", "NA-CA"],
+      "look": [
+        "Tall, lush trees on both sides of the road; the greener and denser, the further north-east (Zambezi strip)."
+      ],
+      "clues": [
+        "Area code 066 (Rundu, Katima Mulilo)."
+      ]
+    }
+  ]
+}

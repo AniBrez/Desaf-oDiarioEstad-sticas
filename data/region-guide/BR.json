@@ -1,0 +1,90 @@
+{
+  "cc": "BR",
+  "plonkit": ["brazil"],
+  "how": "Brazil's biomes do most of the work. Subtropical green with Paraná pines means the south; hilly coffee and cane country the south-east; open savanna (cerrado) with tall grass and soy the centre; dry, thorny scrub (caatinga) and coconut palms the north-east; babassu and carnaúba palm country Maranhão and Piauí; rainforest the north. The first digit of a two-digit area code then confirms the group.",
+  "groups": [
+    {
+      "id": "S", "name": "South (Paraná, Santa Catarina, Rio Grande do Sul)",
+      "regions": ["BR-PR", "BR-SC", "BR-RS"],
+      "look": [
+        "Paraná pines: tall trees with long, bare horizontal branches tufted only at the ends.",
+        "Cooler, subtropical green: pastures and rolling fields, eucalyptus plantations, and in the far south flat grassland much like Uruguay.",
+        "Very dark soil in the west of Santa Catarina and Rio Grande do Sul."
+      ],
+      "clues": [
+        "Area codes start with 4 (Paraná, Santa Catarina) or 5 (Rio Grande do Sul).",
+        "German-looking houses, above all in Santa Catarina.",
+        "Dark brown insulators with grey bases; wooden poles in Rio Grande do Sul; round mud nests (João-de-barro) on top of poles.",
+        "Uneven, roughly square stone paving in the west."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (São Paulo, Rio, Espírito Santo, Minas Gerais)",
+      "regions": ["BR-SP", "BR-RJ", "BR-ES", "BR-MG"],
+      "look": [
+        "Rolling, grassy hills one after another, especially in Minas Gerais, Rio and Espírito Santo.",
+        "Big bare-rock domes and mountains around Espírito Santo and Rio.",
+        "Sugarcane everywhere in São Paulo; coffee in Minas Gerais."
+      ],
+      "clues": [
+        "Area codes start with 1 (São Paulo), 2 (Rio, Espírito Santo) or 3 (Minas Gerais).",
+        "Round concrete poles and an off-centre crossbar with a brace (São Paulo); 'pencil' poles with a cone on top in Rio.",
+        "Many divided highways in São Paulo."
+      ]
+    },
+    {
+      "id": "CW", "name": "Centre-west and Tocantins (cerrado)",
+      "regions": ["BR-MT", "BR-MS", "BR-GO", "BR-DF", "BR-TO"],
+      "look": [
+        "Cerrado savanna: scattered, twisted small trees over very tall grass, on flat plateaus with red soil.",
+        "Enormous, flat soy fields to the horizon (Mato Grosso, Goiás).",
+        "Fan-leaved palms by wet ground; macaw palms with spear-shaped tops in Mato Grosso do Sul."
+      ],
+      "clues": [
+        "Area codes start with 6.",
+        "Goiás: long yellow pole paint with a black code that starts with a digit.",
+        "Mato Grosso: alternating horizontal insulators under one on top."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Bahia to Ceará)",
+      "regions": ["BR-BA", "BR-SE", "BR-AL", "BR-PE", "BR-PB", "BR-RN", "BR-CE"],
+      "look": [
+        "Caatinga: dry, thorny scrub and cacti on pale, dusty soil (deceptively green in the rainy season).",
+        "Tall coconut palms along the coast; carnaúba palms with stiff fan leaves in Ceará and Rio Grande do Norte."
+      ],
+      "clues": [
+        "Area codes start with 7 (Bahia, Sergipe) or 8 (Alagoas to Ceará).",
+        "Cobblestone streets are common.",
+        "Few braces between crossbar and pole; Bahia and Pernambuco: long yellow pole paint with a code that starts with a letter.",
+        "'Lollipop' insulators on a rod in Rio Grande do Norte, Paraíba and Pernambuco."
+      ]
+    },
+    {
+      "id": "MN", "name": "Maranhão and Piauí",
+      "regions": ["BR-MA", "BR-PI"],
+      "look": [
+        "Transition from dry scrub to the Amazon: woods of babassu palms with long, feathery leaves, and carnaúba palms.",
+        "Red gravel along the edge of the road in Piauí."
+      ],
+      "clues": [
+        "Area codes 86 and 89 (Piauí), 98 and 99 (Maranhão).",
+        "Maranhão: small beige number plates set into the poles; black, saucer-shaped insulators in a trident."
+      ]
+    },
+    {
+      "id": "N", "name": "Amazon north",
+      "regions": ["BR-PA", "BR-AM", "BR-AC", "BR-RO", "BR-RR", "BR-AP"],
+      "look": [
+        "Dense rainforest, or cleared, grassy hills with a few trees left standing; red dirt.",
+        "Açaí palms with drooping leaflets on thin trunks around Belém.",
+        "Acre: small grassy hills the road rides straight over. Roraima: open, thin bunch-grass plains with big mountains in the distance."
+      ],
+      "clues": [
+        "Area codes start with 9, except Acre (68) and Rondônia (69).",
+        "Horizontal insulators (Pará); stilt houses and red-brick roads (Acre).",
+        "Coverage is sparse: a few long highways, so guess on the road network."
+      ]
+    }
+  ]
+}

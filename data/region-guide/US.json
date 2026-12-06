@@ -1,0 +1,129 @@
+{
+  "cc": "US",
+  "plonkit": ["united-states", "alaska", "hawaii"],
+  "how": "Start with how green it is. Roughly west of the 100th meridian the land turns dry, open and mountainous; east of it, farmland and dense forest take over. In the West, tell coast, mountains and desert apart; in the East, tell farmland (Midwest), red soil and southern pines (South) and old hardwood forest (Northeast) apart. Alaska and Hawaii are their own worlds.",
+  "groups": [
+    {
+      "id": "WC", "name": "West Coast",
+      "regions": ["US-WA", "US-OR", "US-CA"],
+      "look": [
+        "West of the Cascades: very tall, dark Douglas firs and mossy rainforest with ferns.",
+        "California: golden summer grass on rolling hills with scattered oaks; vineyards and orchards in the flat Central Valley; palms in the south.",
+        "East of the Cascades: dry hills and golden wheat fields."
+      ],
+      "clues": [
+        "California: three yellow stripes at the foot of utility poles; a black stripe between the double yellow lines; some small roads with no centre line at all.",
+        "Oregon: speed signs that just say 'Speed'; bollards with a long rectangular reflector.",
+        "Washington: bollards with a white rectangle on the front and two small squares on the back."
+      ]
+    },
+    {
+      "id": "IW", "name": "Interior West (Rockies and Great Basin)",
+      "regions": ["US-ID", "US-MT", "US-WY", "US-NV", "US-UT", "US-CO"],
+      "look": [
+        "Blue-grey sagebrush plains running up to tall, often snow-capped ranges (Nevada, Utah).",
+        "Jagged Rocky Mountains with pine forest; high, dry plateaus and wide, empty valleys with hardly a tree."
+      ],
+      "clues": [
+        "Utah and Idaho street names like '600 South'.",
+        "Utah: a white square reflector above a black rectangle; Colorado and Wyoming: dark posts with a round white reflector set just below the top.",
+        "Thick yellow metal plates on poles (PacifiCorp) in Utah, Wyoming and eastern Idaho.",
+        "Brown-painted guardrails and signs in national parks."
+      ]
+    },
+    {
+      "id": "SW", "name": "Desert Southwest",
+      "regions": ["US-AZ", "US-NM"],
+      "look": [
+        "Red rock mesas and flat-topped tablelands over red soil around the Four Corners.",
+        "Saguaro cactus (tall, with upturned arms) only in southern Arizona; elsewhere yucca, creosote and low desert scrub."
+      ],
+      "clues": [
+        "New Mexico: bollards with three round reflectors; adobe-style houses with rounded edges and flat roofs.",
+        "Arizona: square-reflector bollards with one bolt.",
+        "Pale stucco walls and red tile roofs."
+      ]
+    },
+    {
+      "id": "PL", "name": "Great Plains and Texas",
+      "regions": ["US-ND", "US-SD", "US-NE", "US-KS", "US-OK", "US-TX"],
+      "look": [
+        "Flat or gently rolling grassland and huge fields with very few trees.",
+        "Small ponds in marshy grass (prairie potholes) in the Dakotas; yellow canola along the Canadian border.",
+        "Texas: dry, rocky hills with yucca, prickly pear and live oaks west of Austin and San Antonio; flat brush country in the far south; pine forest in the east.",
+        "Oil pumpjacks in Texas, Oklahoma and North Dakota."
+      ],
+      "clues": [
+        "Texas: grainy 'salt-and-pepper' asphalt; a wide gap between the double yellow lines; yellow or red bands round sign posts.",
+        "Oklahoma: a green sign with three rows of numbers on the back of rural stop signs.",
+        "Kansas: white reflectors on rural stop-sign posts.",
+        "Big, steep roofs on buildings in Texas and Oklahoma."
+      ]
+    },
+    {
+      "id": "MW", "name": "Midwest and Great Lakes",
+      "regions": ["US-MN", "US-IA", "US-MO", "US-WI", "US-IL", "US-IN", "US-MI", "US-OH"],
+      "look": [
+        "Flat farmland with corn and soybean fields to the horizon, broken by woodlots and farmsteads.",
+        "Further north: lakes, white pines (layered, upturned branches) and birch around the Great Lakes.",
+        "Hillier and wooded in the Ozarks of southern Missouri."
+      ],
+      "clues": [
+        "Wisconsin: white bollards with black reflectors; county roads named by letters (as in Missouri).",
+        "Michigan: traffic lights hung from wires across intersections.",
+        "Signs on two posts in Michigan, Ohio and Minnesota.",
+        "Iowa: concrete on ordinary rural roads."
+      ]
+    },
+    {
+      "id": "S", "name": "South",
+      "regions": ["US-AR", "US-LA", "US-MS", "US-AL", "US-GA", "US-FL", "US-SC", "US-NC", "US-TN", "US-KY", "US-VA", "US-WV"],
+      "look": [
+        "Tall southern pines with fluffy clusters of needles; dense, humid, very green forest.",
+        "Red to orange soil from Oklahoma to the Carolinas.",
+        "Spanish moss hanging from trees in the Deep South; palms on the coast; lawns that go beige in winter.",
+        "Low, wooded Appalachian ridges in the north of the region."
+      ],
+      "clues": [
+        "Red metal roofs in Kentucky, Tennessee, Virginia, West Virginia, North Carolina and Arkansas.",
+        "Houses on stilts along the Gulf and Atlantic coasts.",
+        "North Carolina: street signs with house-number ranges and arrows; South Carolina: black street signs."
+      ]
+    },
+    {
+      "id": "NE", "name": "Northeast and Mid-Atlantic",
+      "regions": ["US-NY", "US-PA", "US-NJ", "US-CT", "US-RI", "US-MA", "US-VT", "US-NH", "US-ME", "US-MD", "US-DE", "US-DC"],
+      "look": [
+        "Dense hardwood forest of maple, oak and beech over low, rolling hills and old, worn mountains.",
+        "Low stone walls along country roads in New England."
+      ],
+      "clues": [
+        "Older, steep-roofed wooden houses with porches; shingle walls near the coast; three-storey wooden houses in the cities.",
+        "New York and Vermont: small green signs with three rows of numbers.",
+        "Square guardrails in New York.",
+        "Red and green markers at the ends of bridges in Maine, New Hampshire and Massachusetts."
+      ]
+    },
+    {
+      "id": "AK", "name": "Alaska",
+      "regions": ["US-AK"],
+      "look": [
+        "Boreal forest of thin spruce and birch, wide braided rivers and huge, snowy mountains.",
+        "Treeless tundra further north."
+      ],
+      "clues": [
+        "Few roads: coverage follows a handful of highways around Anchorage, Fairbanks and the Kenai Peninsula."
+      ]
+    },
+    {
+      "id": "HI", "name": "Hawaii",
+      "regions": ["US-HI"],
+      "look": [
+        "Tropical volcanic islands: black lava rock, lush green slopes, palms and the ocean."
+      ],
+      "clues": [
+        "Hawaiian names full of vowels, such as Kailua or Waimea."
+      ]
+    }
+  ]
+}

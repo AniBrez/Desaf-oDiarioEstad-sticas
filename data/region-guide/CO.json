@@ -1,0 +1,74 @@
+{
+  "cc": "CO",
+  "plonkit": ["colombia"],
+  "how": "Colombia splits by altitude: flat, hot lowland with white sandy soil means the Caribbean north; steep green mountains the Andes (cool, with eucalyptus and pine on the high plateau around Bogotá, hot and dry in the deep valleys); and wide open grassland east of the mountains the Llanos. Landline numbers, now ten digits starting with 60, carry the old area code as their third digit: 1 Bogotá, 2 the south-west, 4 Antioquia, 5 the Caribbean coast, 6 the coffee region, 7 the Santanders, 8 Tolima, Huila and the Llanos.",
+  "groups": [
+    {
+      "id": "CA", "name": "Caribbean north",
+      "regions": ["CO-ATL", "CO-BOL", "CO-MAG", "CO-CES", "CO-LAG", "CO-COR", "CO-SUC", "CO-SAP"],
+      "look": [
+        "Flat, hot lowland with white, sandy soil, cattle pasture and scattered trees.",
+        "La Guajira: an arid peninsula of scrub and cacti; the Sierra Nevada de Santa Marta rises steeply near the coast."
+      ],
+      "clues": [
+        "Landlines start with 605."
+      ]
+    },
+    {
+      "id": "AN", "name": "Antioquia, the coffee region and Chocó",
+      "regions": ["CO-ANT", "CO-CAL", "CO-RIS", "CO-QUI", "CO-CHO"],
+      "look": [
+        "Steep, very green mountains with coffee and banana on the slopes and winding roads.",
+        "Chocó, on the Pacific: dense, wet rainforest, with a mostly Afro-Colombian population."
+      ],
+      "clues": [
+        "Pole markings with a long yellow middle section and short black bands above and below, above all in Antioquia.",
+        "Landlines start with 604 (Antioquia, Chocó) or 606 (Caldas, Risaralda, Quindío)."
+      ]
+    },
+    {
+      "id": "EA", "name": "Eastern Andes (Bogotá, Boyacá, the Santanders)",
+      "regions": ["CO-CUN", "CO-BOY", "CO-SAN", "CO-NSA"],
+      "look": [
+        "The cool high plateau around Bogotá: green pasture with dairy cows, eucalyptus and pine, and greenhouses.",
+        "Further north, deep, dry canyons and rocky hills in Santander and around Cúcuta."
+      ],
+      "clues": [
+        "Landlines start with 601 (Bogotá, Cundinamarca) or 607 (Santander, Norte de Santander)."
+      ]
+    },
+    {
+      "id": "SW", "name": "South-west (Valle del Cauca, Cauca, Nariño, Putumayo)",
+      "regions": ["CO-VAC", "CO-CAU", "CO-NAR", "CO-PUT"],
+      "look": [
+        "Wide, flat Cauca valley full of sugarcane around Cali.",
+        "Nariño: high, steep Andes with a patchwork of small fields on the slopes; rainforest below in Putumayo."
+      ],
+      "clues": [
+        "Landlines start with 602."
+      ]
+    },
+    {
+      "id": "UM", "name": "Upper Magdalena (Tolima, Huila, Caquetá)",
+      "regions": ["CO-TOL", "CO-HUI", "CO-CAQ"],
+      "look": [
+        "A hot, rather dry valley floor with rice fields and dry scrub, between two Andean ranges.",
+        "Green Amazon foothills around Florencia (Caquetá)."
+      ],
+      "clues": [
+        "Landlines start with 608."
+      ]
+    },
+    {
+      "id": "LL", "name": "Llanos and the Amazon",
+      "regions": ["CO-MET", "CO-CAS", "CO-ARA", "CO-VID", "CO-GUV", "CO-GUA", "CO-AMA"],
+      "look": [
+        "Vast, flat tropical grassland with scattered trees, strips of forest, rice and oil palm; flooded in the wet season.",
+        "The Andes rise abruptly on the western horizon near Villavicencio; Leticia, far south, is in the Amazon."
+      ],
+      "clues": [
+        "Landlines start with 608 (607 in Arauca)."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "cc": "BO",
+  "plonkit": ["bolivia"],
+  "how": "Bolivia's coverage covers the west and centre. A high, treeless plain (the Altiplano) means La Paz, Oruro or Potosí: greener near La Paz and Lake Titicaca, more arid towards Oruro and the south-west. Tall mountains and valleys with cobblestone roads mean Cochabamba or Sucre; flat, green, tropical farmland with pink soil means Santa Cruz.",
+  "groups": [
+    {
+      "id": "LP", "name": "La Paz",
+      "regions": ["BO-L"],
+      "look": [
+        "The northern Altiplano: a high, flat plain of fairly green grass around El Alto and Lake Titicaca, with snowy peaks on the horizon.",
+        "Steep, forested valleys of the Yungas towards the Amazon."
+      ],
+      "clues": []
+    },
+    {
+      "id": "OP", "name": "Oruro and Potosí",
+      "regions": ["BO-O", "BO-P"],
+      "look": [
+        "The southern Altiplano: arid, high plain with sparse tufts of grass, towards salt flats and the roads to Chile.",
+        "Bare, colourful mountains around Potosí."
+      ],
+      "clues": []
+    },
+    {
+      "id": "CC", "name": "Valleys (Cochabamba, Chuquisaca, Tarija)",
+      "regions": ["BO-C", "BO-H", "BO-T"],
+      "look": [
+        "Mountain valleys with farmland, eucalyptus and dry slopes; tropical lowland in eastern Cochabamba (Chapare)."
+      ],
+      "clues": [
+        "Cobblestone roads, above all in and south-east of Cochabamba and around Sucre."
+      ]
+    },
+    {
+      "id": "SC", "name": "Lowlands (Santa Cruz, Beni, Pando)",
+      "regions": ["BO-S", "BO-B", "BO-N"],
+      "look": [
+        "Green, tropical and mostly flat, with big farms (soy, sugarcane) around Santa Cruz.",
+        "Unpaved roads of characteristic pink soil."
+      ],
+      "clues": []
+    }
+  ]
+}

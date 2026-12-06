@@ -1,0 +1,63 @@
+{
+  "cc": "KE",
+  "plonkit": ["kenya"],
+  "how": "Kenya rises from a flat, dry east and north to green highlands in the south-west. Coconut palms mean the coast; green farms, red brick and mud houses the far west around Lake Victoria; endless stick fences and open grassland the southern Rift Valley; semi-arid orange soil and hills the Eastern province; tan soil with sparse low trees the north. County names are often written on signs and posters, and PO BOX addresses carry a postcode.",
+  "groups": [
+    {
+      "id": "RV", "name": "Rift Valley",
+      "regions": ["KE-700"],
+      "look": [
+        "Open grassland and acacia in the south, with stick fences that seem to go on forever around Narok; green highland farms and tea around Kericho and Eldoret.",
+        "In the north (Turkana), very dry land with faint tan soil and sparse low trees."
+      ],
+      "clues": []
+    },
+    {
+      "id": "E", "name": "Eastern",
+      "regions": ["KE-400"],
+      "look": [
+        "Semi-arid, often hilly land with light orange, sandy soil around Kitui and Machakos.",
+        "Green farms on the slopes of Mount Kenya (Meru, Embu); dry plains further north."
+      ],
+      "clues": [
+        "Red brick houses east of Nairobi."
+      ]
+    },
+    {
+      "id": "C", "name": "Central and Nairobi",
+      "regions": ["KE-200", "KE-110"],
+      "look": [
+        "Green, hilly highlands with tea and coffee farms, eucalyptus and red soil, between Nairobi and Mount Kenya."
+      ],
+      "clues": []
+    },
+    {
+      "id": "W", "name": "Western and Nyanza",
+      "regions": ["KE-600", "KE-800"],
+      "look": [
+        "Kenya's most farmed region: grassy hills, maize and sugarcane fields and many small homesteads near Lake Victoria."
+      ],
+      "clues": [
+        "Red brick houses, and houses of mud and sticks."
+      ]
+    },
+    {
+      "id": "CO", "name": "Coast",
+      "regions": ["KE-300"],
+      "look": [
+        "Coconut palms and green coastal bush; dry thornbush inland (Tsavo), with masses of white flowers in places."
+      ],
+      "clues": [
+        "Walls of pale bricks with thick mortar; houses of mud and sticks."
+      ]
+    },
+    {
+      "id": "NE", "name": "North Eastern",
+      "regions": ["KE-500"],
+      "look": [
+        "Very flat, arid scrubland with red-brown sand and few settlements."
+      ],
+      "clues": []
+    }
+  ]
+}

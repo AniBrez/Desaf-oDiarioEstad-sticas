@@ -2,7 +2,7 @@
  * The hedge practice game: score a player's pins against where a country's locations fall on a
  * map, draw rounds, and pair the player's pins with the best ones.
  */
-import { cellCentre, type CountryHedge, type HedgePin, type Hedges } from '../geo/hedges';
+import { cellCentre, type HedgePin, type Hedges } from '../geo/hedges';
 import { roundScore } from './hedge';
 
 const RAD = Math.PI / 180;
@@ -21,15 +21,21 @@ export function bestOf(location: HedgePin, pins: HedgePin[], scaleKm: number): n
   return roundScore(d, scaleKm);
 }
 
-const centres = new WeakMap<CountryHedge, HedgePin[]>();
-function centresOf(hedges: Hedges, country: CountryHedge): HedgePin[] {
+/** Where a country's locations can be (or part of it): grid cells and each one's share, summing to 1. */
+export interface CellSet {
+  cells: number[];
+  weights: Float64Array;
+}
+
+const centres = new WeakMap<CellSet, HedgePin[]>();
+function centresOf(hedges: Hedges, country: CellSet): HedgePin[] {
   let list = centres.get(country);
   if (!list) centres.set(country, list = country.cells.map((cell) => cellCentre(hedges, cell)));
   return list;
 }
 
 /** Expected round score of the pins (the best one counting) over where the country's locations fall. */
-export function expectedFor(hedges: Hedges, country: CountryHedge, pins: HedgePin[]): number {
+export function expectedFor(hedges: Hedges, country: CellSet, pins: HedgePin[]): number {
   const list = centresOf(hedges, country);
   let total = 0;
   for (let i = 0; i < list.length; i++) total += country.weights[i] * bestOf(list[i], pins, hedges.scoreScaleKm);
@@ -37,12 +43,12 @@ export function expectedFor(hedges: Hedges, country: CountryHedge, pins: HedgePi
 }
 
 /** The score each of the country's cells would give from the pins, for shading the map. */
-export function cellScores(hedges: Hedges, country: CountryHedge, pins: HedgePin[]): number[] {
+export function cellScores(hedges: Hedges, country: CellSet, pins: HedgePin[]): number[] {
   return centresOf(hedges, country).map((c) => bestOf(c, pins, hedges.scoreScaleKm));
 }
 
 /** A random location of the country: a cell drawn by its weight, then a spot inside the cell. */
-export function drawLocation(hedges: Hedges, country: CountryHedge, random: () => number = Math.random): HedgePin {
+export function drawLocation(hedges: Hedges, country: CellSet, random: () => number = Math.random): HedgePin {
   let u = random();
   let i = 0;
   for (; i < country.weights.length - 1; i++) {

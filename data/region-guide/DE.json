@@ -1,0 +1,103 @@
+{
+  "cc": "DE",
+  "plonkit": ["germany"],
+  "how": "The ground rises from north to south: the north and north-west are flat, the middle is hilly, and only the far south has real mountains. Red brick houses mean the north-west; tree-lined avenues, pine on sandy soil, round concrete poles and Soviet-era apartment blocks the former East; vineyards on slopes the south-west; Alpine houses and onion domes Bavaria. Postcodes run anticlockwise from 0 (Saxony) to 9 (northern Bavaria), and the second digit of an area code (after the 0) does much the same.",
+  "groups": [
+    {
+      "id": "N", "name": "North coast (Schleswig-Holstein, Hamburg, Mecklenburg-Vorpommern)",
+      "regions": ["DE-SH", "DE-HH", "DE-MV"],
+      "look": [
+        "Flat to gently rolling farmland, open and windy, with wind turbines; lakes and beech woods in Mecklenburg.",
+        "Red brick houses; thatched roofs and stone walls on the North Sea islands and in resort towns."
+      ],
+      "clues": [
+        "Tiny green markers on trees and avenues of trees along the roads in Mecklenburg-Vorpommern.",
+        "Postcodes start with 1 or 2; area codes 04 (west) and 038 (east)."
+      ]
+    },
+    {
+      "id": "NI", "name": "Lower Saxony and Bremen",
+      "regions": ["DE-NI", "DE-HB"],
+      "look": [
+        "Very flat plain of fields, pasture and heath, red brick farmhouses; hills only in the south (Harz, Weser uplands)."
+      ],
+      "clues": [
+        "Rectangular road markers with rounded corners; irregular bollards without the white lower half on some K roads.",
+        "Postcodes start with 2, 3 or 4; area codes 04 and 05 (Hanover 0511)."
+      ]
+    },
+    {
+      "id": "NW", "name": "North Rhine-Westphalia",
+      "regions": ["DE-NW"],
+      "look": [
+        "Dense towns and industry along the Rhine and in the Ruhr; flat farmland with brick farmhouses in the Münsterland.",
+        "Wooded hills in the south and east (Sauerland, Eifel), with houses faced in black slate."
+      ],
+      "clues": [
+        "Bicycle signs with red lettering instead of green.",
+        "Bollards with a green cap (some marked LVR with a coat of arms in the south).",
+        "Postcodes start with 3, 4 or 5; area codes 02 (Cologne 0221, Düsseldorf 0211) and 05."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Brandenburg, Berlin, Saxony-Anhalt)",
+      "regions": ["DE-BB", "DE-BE", "DE-ST"],
+      "look": [
+        "Flat, sandy land with Scots pine (orange-tinged trunks) and big fields; avenues of trees, some with white-painted trunks.",
+        "Prefabricated Soviet-era apartment blocks; place names ending in -ow and -itz."
+      ],
+      "clues": [
+        "Round concrete poles; bollards on black discs; fully yellow posts in Brandenburg, white posts with a red cap in Saxony-Anhalt.",
+        "Postcodes start with 0, 1 or 3; area codes start with 03."
+      ]
+    },
+    {
+      "id": "ST", "name": "Saxony and Thuringia",
+      "regions": ["DE-SN", "DE-TH"],
+      "look": [
+        "Hilly to mountainous: the Ore Mountains along the Czech border and the Thuringian Forest, with spruce woods and rolling farmland.",
+        "Houses faced in black slate; Soviet-era blocks in the towns."
+      ],
+      "clues": [
+        "Round concrete poles and bollards on black discs (former East).",
+        "Postcodes start with 0 (Saxony) or 0 and 9 (Thuringia); area codes start with 03."
+      ]
+    },
+    {
+      "id": "W", "name": "Hesse, Rhineland-Palatinate and Saarland",
+      "regions": ["DE-HE", "DE-RP", "DE-SL"],
+      "look": [
+        "Wooded uplands (Taunus, Hunsrück, Eifel, Westerwald) cut by river valleys; steep vineyards along the Rhine and Moselle.",
+        "Houses faced in black slate."
+      ],
+      "clues": [
+        "Orange plates on bollards in Rhineland-Palatinate (white everywhere else).",
+        "Postcodes start with 3 (north Hesse) or 5 and 6; area codes start with 06 (Frankfurt 069)."
+      ]
+    },
+    {
+      "id": "BW", "name": "Baden-Württemberg",
+      "regions": ["DE-BW"],
+      "look": [
+        "The Black Forest: dark, steep spruce-covered mountains; rolling farmland and vineyards in the Neckar and Rhine valleys.",
+        "Lake Constance and the Swabian Jura in the south."
+      ],
+      "clues": [
+        "Grey plates on bollards (white elsewhere).",
+        "Postcodes start with 6 or 7; area codes start with 07 (Stuttgart 0711, Freiburg 0761)."
+      ]
+    },
+    {
+      "id": "BY", "name": "Bavaria",
+      "regions": ["DE-BY"],
+      "look": [
+        "The Alps along the Austrian border; churches with onion domes; Alpine houses with wooden balconies.",
+        "Flat farmland south-east of Regensburg; hop fields north of Munich; rolling hills and forests in Franconia."
+      ],
+      "clues": [
+        "White road markers split into three sections by black lines; round wooden bollards with a painted top; simple orange posts.",
+        "Postcodes start with 8 (south) or 9 (north); area codes 08 (Munich 089) and 09 (Nuremberg 0911)."
+      ]
+    }
+  ]
+}

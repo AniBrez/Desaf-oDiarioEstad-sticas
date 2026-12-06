@@ -1,0 +1,65 @@
+{
+  "cc": "UA",
+  "plonkit": ["ukraine"],
+  "how": "Ukraine is mostly flat farmland, so the clues do most of the work. The land helps at the edges: hills and the Carpathians mean the far west, pine forest on sandy soil the north, and a warmer, drier, nearly treeless steppe the south. May coverage with a yellowish tint on the plants is mostly in the west, and Russian on signs is more common in the east and south. Every oblast has its own two-digit area code and licence-plate letters.",
+  "groups": [
+    {
+      "id": "W", "name": "West (Lviv to Chernivtsi)",
+      "regions": ["UA-46", "UA-07", "UA-56", "UA-61", "UA-26", "UA-21", "UA-77", "UA-68"],
+      "look": [
+        "Hillier and greener than the rest; the Carpathian Mountains in the south-west, with wooden churches and steep roofs.",
+        "Spring (May) coverage: green plants with a yellowish tint."
+      ],
+      "clues": [
+        "Area codes 031 to 038 (Lviv 032, Ivano-Frankivsk 034, Ternopil 035, Rivne 036).",
+        "Plates BC (Lviv), AC (Volyn), BK (Rivne), BO (Ternopil), AT (Ivano-Frankivsk), AO (Zakarpattia), CE (Chernivtsi), BX (Khmelnytskyi)."
+      ]
+    },
+    {
+      "id": "N", "name": "North (Kyiv, Zhytomyr, Chernihiv, Sumy)",
+      "regions": ["UA-32", "UA-30", "UA-18", "UA-74", "UA-59"],
+      "look": [
+        "Flat, often sandy land with forests of Scots pine (tall, orange-barked trunks), bogs and small fields, above all towards Belarus."
+      ],
+      "clues": [
+        "Area codes 041 (Zhytomyr), 044 and 045 (Kyiv), 046 (Chernihiv) and 054 (Sumy).",
+        "Plates AA and AI (Kyiv), AM (Zhytomyr), CB (Chernihiv), BM (Sumy)."
+      ]
+    },
+    {
+      "id": "C", "name": "Centre (Vinnytsia, Cherkasy, Kirovohrad, Poltava)",
+      "regions": ["UA-05", "UA-71", "UA-35", "UA-53"],
+      "look": [
+        "Flat to gently rolling black-soil farmland: huge fields of grain and sunflowers separated by lines of trees."
+      ],
+      "clues": [
+        "Area codes 043 (Vinnytsia), 047 (Cherkasy), 052 (Kirovohrad) and 053 (Poltava).",
+        "Plates AB (Vinnytsia), CA (Cherkasy), BA (Kirovohrad), BI (Poltava)."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Kharkiv, Dnipro, Donbas, Zaporizhzhia)",
+      "regions": ["UA-63", "UA-12", "UA-14", "UA-09", "UA-23"],
+      "look": [
+        "Wide, open steppe farmland with tree lines, drier towards the south; industrial cities and spoil heaps around Donetsk."
+      ],
+      "clues": [
+        "Russian on signs is more common.",
+        "Area codes 056 (Dnipro), 057 (Kharkiv), 061 (Zaporizhzhia), 062 (Donetsk) and 064 (Luhansk).",
+        "Plates AX (Kharkiv), AE (Dnipro), AH (Donetsk), AP (Zaporizhzhia)."
+      ]
+    },
+    {
+      "id": "S", "name": "South (Odesa, Mykolaiv, Kherson)",
+      "regions": ["UA-51", "UA-48", "UA-65"],
+      "look": [
+        "Warm and dry: flat, open steppe with few forests, shrubs and big fields; vineyards near Odesa."
+      ],
+      "clues": [
+        "Russian on signs is more common.",
+        "Area codes 048 (Odesa), 051 (Mykolaiv) and 055 (Kherson).",
+        "Plates BH (Odesa), BE (Mykolaiv), BT (Kherson)."
+      ]
+    }
+  ]
+}

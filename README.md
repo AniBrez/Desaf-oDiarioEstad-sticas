@@ -34,6 +34,10 @@ It is a static web app. Your data stays in your browser; there is no server and 
 | A name for each of the two team pins in a country | **Duels: hedging**: pins are named by country and side, such as US-W and US-E |
 | A town on or next to each pin, and the major cities around it, to remember it by | **Duels: hedging** (each pin: "21 km NE of Morgan", then "56 km NE of Salt Lake City · …"), the practice results, and city names on both maps |
 | A short game to practise hedging, solo or team, for the countries you choose | **Hedge practice** |
+| How climate, vegetation and infrastructure narrow a country down to a region, country by country, with a guide to recognising it yourself | **Region guide**: 48 countries split into region groups, each with what it looks like and what confirms it (summarised from Plonk It, linked) |
+| Where to hedge once you know the region, solo and team | **Region guide**: each group's pins with towns and cities, and the best pins for any mix of groups you cannot rule out |
+| Which countries' regions are worth learning first | **Region guide** → *Which countries are worth learning* (points per round of the map) |
+| Practising hedges with region knowledge | **Hedge practice** → *Each round tells you*: *Country and region*, or *A clue to the region* |
 | Every graph as a PDF, every table and statistic as a CSV | **⤓ PDF / ⤓ CSV** on each chart, map and table, and **⤓ Export** at the top of each page |
 
 ## Try it
@@ -172,6 +176,34 @@ where $N_g$ is the published count of region $g$ of country $c$. Each map is fit
 
 On **World** the $x_i$ are the coverage dataset's Street View locations, weighted by how many each spot holds; GeoGuessr does not publish that map's distribution either. The section works without any imported data.
 
+### Region guide: hedging on what you can see
+
+Knowing the country is rarely all you know. Smooth, rounded hills with small birches in Norway mean the north; tall Paraná pines (araucarias) in Brazil mean the south; in Spain, *rúa* on a street sign and a landline starting 981 to 988 mean Galicia. The **Region guide** turns that into hedges: for 48 countries it splits the country into groups of regions you can tell apart, says what gives each one away, and gives the best pins once you know the group.
+
+**What knowing the region is worth.** With only the country known, the best you can do is the country hedge, $V_0 = \max_p \mathbb{E}[s(d(p, X))]$. If you can tell which group $R_k$ the location $X$ is in, you click that group's own best pin, and on average you score
+
+$$V_R = \sum_k \pi_k \max_p \mathbb{E}\big[s(d(p, X)) \mid X \in R_k\big], \qquad \pi_k = P(X \in R_k).$$
+
+Since $V_0 = \max_p \sum_k \pi_k\, \mathbb{E}[s \mid R_k] \le \sum_k \pi_k \max_p \mathbb{E}[s \mid R_k]$, the gain $\Delta = V_R - V_0$ is never negative. The same holds for a team, with the better of two pins in place of $s$. When you can only rule some groups out, the expected score is linear in where the location can be, so the best pins are those for the mixture of the groups left: tick them on the page and it optimises the pins for that mixture in the browser. Single groups and whole countries are precomputed from the $0.05^\circ$ data; mixtures run on the $0.25^\circ$ grid in about a second at most.
+
+| Map | Solo: country only | Solo: region known | Team: country only | Team: region known | Second pin alone | Region and second pin | Exact spot known (bound) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Supersonic | 3,595 | 4,395 (**+801**) | 3,993 | 4,587 (+594) | +398 | +992 | +1,405 |
+| An Informed World | 3,825 | 4,496 (**+671**) | 4,173 | 4,658 (+485) | +348 | +833 | +1,175 |
+| World (the 48 countries, equally weighted) | 3,896 | 4,551 (**+655**) | 4,227 | 4,700 (+473) | +331 | +804 | +1,104 |
+
+Points per round, averaged over each map's rounds (on World, over the 48 countries with a guide, each counting the same; weighted by Street View coverage instead, knowing the region adds +367 across the whole World map). The guides cover 92% of Supersonic's rounds and 85% of An Informed World's. Three things stand out:
+
+- **Reading the region is worth about twice a second pin.** On Supersonic it adds +801 per round solo, against +398 for having a teammate's pin, and it captures 57% of what knowing the exact spot would add (the $\sum_c \text{share}_c\,(5000 - V_{0,c})$ bound).
+- **The two are partial substitutes.** Both cut the same uncertainty, so once you know the region, the second pin adds only +192 (4,587 against 4,395), not +398. Region knowledge and a teammate together add +992.
+- **A few big countries carry most of it.** Per round of Supersonic: United States +131.3, Russia +86.4, Brazil +79.2, Canada +72.7, Australia +63.7, India +52.8, Indonesia +37.7, Mexico +34.6, Argentina +26.7, South Africa +15.6, Japan +13.5, Chile +13.4. Within each, the gain is large: knowing the region lifts the United States from 2,725 to 3,884, Canada from 2,658 to 4,222 and Russia from 2,447 to 3,887. Every country still without a guide is worth under 2 points per round of the map, even with the exact spot known.
+
+**Norway, the example from the request.** On Supersonic, Norway's country hedge is 32 km SW of Vinstra (Oppland) and expects 4,095. If the landscape is smooth and rounded, with birch or treeless highland and Sámi on the signs, it is the North (Nordland, Troms and Finnmark, 26% of Norway's locations): the solo pin moves to 6 km SE of Sjøvegan in Troms and expects 4,428, which is 1,357 more than the country hedge would score there. A team splits it between NO-N-SW (25 km W of Kjøpsvik) and NO-N-NE (8 km NW of Lakselv), for 4,629. Knowing Norway's group every time is worth +563 per Norwegian round solo, +311 in a team.
+
+**How the groups were made.** Each country's guide was written for this app, in our own words, from the regional sections of [Plonk It](https://www.plonkit.net)'s country guides (credited and linked on every country; Plonk It has the photos), checked against general geography. Groups follow the landscape first: vegetation, climate, relief and soil, the things you see in the first second of a round. Infrastructure confirms them; across the 323 groups the most common confirmations are phone area codes, then poles, bollards and signs, road numbering, architecture, language or script, and licence plates (25 groups have no reliable one and rely on the landscape alone). Remote islands get their own group (Hawaii, Alaska, the Canaries, the Azores, Madeira, the Galápagos, Okinawa), as they need their own pin. Each group is made of whole first-level regions (states, provinces, counties) so it can be drawn and counted; a country has 2 to 9 groups (6.7 on average).
+
+**On the page.** Pick a map and a country. The map colours the country by group and marks each group's pins; click regions (or the chips) you cannot rule out, and the pins follow. Each group's card lists what it looks like, what confirms it, and its solo and team pins with their towns and nearby cities, how much each beats the country hedge within the group, and a link to practise. Without a country, the map and the table rank the 48 countries by what their regions are worth per round of the map. Team pins inside a group are named like the country's: NO-N-SW and NO-N-NE are the North group's; a mix of groups is named after its groups (NO-T+N-NE).
+
 ### Hedge practice
 
 A short game for learning the pins. Choose the map, **solo** (one pin) or **team of two** (two pins, one per teammate), 5, 10 or 20 rounds, and the **countries to practise**: search by name, take the 10 or 25 that come up most on the map, or all of them. The choice is remembered for each map, and countries come up as often as they do on the map or evenly. Each round names a country: click where you would hedge (in team mode, two clicks; "Next click moves" picks which pin a click moves), lock in, and the round shows the best pins with their names, towns and nearby cities, how far off you were, and a map shaded by what your pins would score anywhere in the country. The map shows city names as you zoom, as GeoGuessr's does (**City names: Off** hides them), and after each round the places the best pins are remembered by are drawn in bold. **Practise United States** on the Duels page starts a game on that one country.
@@ -181,6 +213,8 @@ A round is scored by your pins' **hedge score**, their expected round score over
 $$E(p_1, \dots, p_k) = \sum_j w_j \max_{i \le k}\, s\big(d(p_i, c_j)\big)$$
 
 over the $0.25^\circ$ cells $c_j$ where the country's locations are, with weights $w_j$ summing to 1 ($k = 1$ solo, $k = 2$ team). That takes the luck out: a good hedge scores well even when a round lands in a corner. Each round also draws one location (a cell by its weight, then a spot inside it) to show what a single round could have scored. The summary lists every round with the best pins in words ("US-W 21 km NE of Morgan; US-E 8 km W of West Frankfort"), can be exported as CSV, and names the country with the most to learn.
+
+**With region knowledge.** *Each round tells you* switches the game to the Region guide's countries. *Country and region* names the round's group ("Norway · North (Nordland, Troms, Finnmark)"), zooms to it, and scores your pins over the group's locations against the group's best pins: practice for clicking the right spot once you have read the landscape. *A clue to the region* shows one of the guide's clues instead ("Tropical volcanic islands: black lava rock, lush green slopes, palms and the ocean"); name the region it points to, then hedge for it. The map can colour the country by group to help, and the summary counts the regions you named right. Groups come up as often as the map's locations are in them. **Practise Norway's regions** on the Region guide starts such a game.
 
 ### Exports
 
@@ -223,6 +257,8 @@ npm run build:geodata -- --download   # rebuild public/data from the sources (do
 npm run fetch:map -- <mapId> <slug> [order]   # a map's scoring and published location counts, into data/maps/<slug>.json
 ```
 
+The region guide lives in `data/region-guide/<cc>.json`, one file per country: `plonkit` (Plonk It guide slugs), `how` (how to tell the groups apart) and `groups`, each with an `id` (1 to 6 letters or digits), a `name`, `look` (landscape, vegetation, climate), `clues` (may be empty) and `regions`. A region selector is an ISO 3166-2 code (`NO-18`), `region:<name>` for Natural Earth's grouping field (`region:Tohoku`), `name:<name>`, or `rest` for every region not claimed elsewhere. `build:geodata` checks every file and refuses a selector that matches nothing, a region in two groups, or a region with locations left out; it then writes `public/data/region-guide.json` and each map's `region-hedges*.json` (the share, solo and team pins of every group, and the group of every grid cell). Add a country by adding a file and rebuilding; the page and the practice game pick it up.
+
 Every map in `data/maps/` gets its own hedge file (`public/data/hedges-<slug>.json`) on the next `build:geodata`, and appears in the Duels and practice map pickers in its `order` (1 is the default map), with World last. Supersonic's came from `npm run fetch:map -- 67101e71077612dd6ac8de79 supersonic 1` and An Informed World's from `npm run fetch:map -- 676340ae2f718dbabdf30331 an-informed-world 2`; when the competitive rotation moves to another of slashP's maps, add it the same way (give it order 1 and renumber the others to make it the default). The place names come from two more downloads, which `--download` fetches into the cache's `places` folder (or pass `--places <dir>`): Natural Earth's populated places and the GeoNames towns packaged in the all-the-cities npm package.
 
 To try the full collection flow locally: run `npm run dev` and `npm run mock:geoguessr`, open the mock page it prints, and run the collector there as you would on GeoGuessr.
@@ -237,8 +273,9 @@ src/charts/      SVG charts with crosshair tooltips and table views
 src/map/         the canvas world map
 src/views/       one file per tab
 scripts/         geodata pipeline (places.ts: pin towns and cities), collector bundling, mock GeoGuessr
-public/data/     generated geodata (regions, coverage statistics, coverage bitmap, duel hedges per map, city names)
+public/data/     generated geodata (regions, coverage statistics, coverage bitmap, duel hedges per map, city names, region guide and its pins per map)
 data/maps/       published map distributions (npm run fetch:map), input to the geodata build
+data/region-guide/  the region guide, one file per country (region-guide.ts checks them), input to the geodata build
 public/fonts/    DejaVu Sans (subset) for PDF text, with its licence
 ```
 
@@ -272,10 +309,11 @@ Plain JSON, so other tools can produce or consume it:
 - GeoGuessr does not publish map locations. Supersonic's and An Informed World's hedges use the maps' published counts per country and region, spread evenly over Street View coverage within each region (the fitted model above); Georgia and Kosovo are spread over land. World's hedges assume locations follow Street View coverage.
 - Which cities count as major follows Natural Earth's label zoom levels, an approximation of the Google map that GeoGuessr shows. Google tends to label more places at a given zoom, so the cities listed are usually on GeoGuessr's map at that zoom, among others. Town names are spelled as GeoNames spells them (Wanganui, not Whanganui).
 - The competitive map rotates: add the new one with `npm run fetch:map` and rebuild the geodata.
+- The region guide's clues are rules of thumb, not certainties: vegetation changes gradually across group borders, and a group drawn from whole regions includes their edges. When the landscape is ambiguous, keep the groups you cannot rule out. Its shares and pins follow the same location model as the Duels page.
 - Everything is stored in the browser you use. Use **Backup → Download everything** before clearing site data or switching browsers.
 
 ## Credits
 
-Street View coverage from [emily's coverage date maps](https://geo.emily.bz/coverage-dates). Supersonic's location counts by country and region from [slashP's map directory](https://slashp.github.io/geoguessr-maps.html); its scoring from [GeoGuessr's map page](https://www.geoguessr.com/maps/67101e71077612dd6ac8de79). An Informed World's from the same directory and [its GeoGuessr page](https://www.geoguessr.com/maps/676340ae2f718dbabdf30331). Boundaries and city label levels from [Natural Earth](https://www.naturalearthdata.com/). Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), as packaged by [all-the-cities](https://github.com/zeke/all-the-cities). PDF text in [DejaVu Sans](https://dejavu-fonts.github.io/) (licence in `public/fonts`). Response-shape notes from the community's [py-geoguessr](https://github.com/miss-inputs/py-geoguessr).
+Street View coverage from [emily's coverage date maps](https://geo.emily.bz/coverage-dates). Supersonic's location counts by country and region from [slashP's map directory](https://slashp.github.io/geoguessr-maps.html); its scoring from [GeoGuessr's map page](https://www.geoguessr.com/maps/67101e71077612dd6ac8de79). An Informed World's from the same directory and [its GeoGuessr page](https://www.geoguessr.com/maps/676340ae2f718dbabdf30331). Boundaries and city label levels from [Natural Earth](https://www.naturalearthdata.com/). Region clues summarised in our own words from the country guides of [Plonk It](https://www.plonkit.net), linked on each country. Town names from [GeoNames](https://www.geonames.org/) (CC BY 4.0), as packaged by [all-the-cities](https://github.com/zeke/all-the-cities). PDF text in [DejaVu Sans](https://dejavu-fonts.github.io/) (licence in `public/fonts`). Response-shape notes from the community's [py-geoguessr](https://github.com/miss-inputs/py-geoguessr).
 
 This is an unofficial fan project. It is not affiliated with or endorsed by GeoGuessr, and "GeoGuessr" and "Street View" are trademarks of their respective owners.

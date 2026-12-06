@@ -1,0 +1,62 @@
+{
+  "cc": "NP",
+  "plonkit": ["nepal"],
+  "how": "Nepal runs west to east in long strips: a flat plain (the Terai) along the Indian border and steep, high hills and mountains to the north. Every region contains both, so decide how far east you are. Dry, bare hillsides and Bengal-style tiles mean the far west; tea, tall Japanese cedar, areca palms, sheet-metal roofs and yellow water tanks the far east; grey stone tiles, clay huts and mosques the plain around Birgunj and Janakpur. The district is often written on signs and addresses, in English too.",
+  "groups": [
+    {
+      "id": "FW", "name": "Far-Western (Seti, Mahakali)",
+      "regions": ["region:Far-Western"],
+      "look": [
+        "Dry hills with many bare, exposed slopes; flat farmland with canola (bright yellow flowers) in the south.",
+        "Orderly West Bengal-style roof tiles with small diamond-shaped bumps on the plain."
+      ],
+      "clues": []
+    },
+    {
+      "id": "MW", "name": "Mid-Western (Bheri, Rapti, Karnali)",
+      "regions": ["region:Mid-Western"],
+      "look": [
+        "Dry, eroded hills; flat farmland around Nepalgunj.",
+        "Rounded roof tiles, and roofs with dark concrete railings along the edges."
+      ],
+      "clues": [
+        "An orange Street View car around Nepalgunj."
+      ]
+    },
+    {
+      "id": "W", "name": "Western (Lumbini, Gandaki, Dhaulagiri)",
+      "regions": ["region:West"],
+      "look": [
+        "Steep green hills with terraced fields and chir pines around Pokhara, below the Annapurna peaks.",
+        "Gable ends decorated with golden carvings of gods around Kawasoti; rounded roof tiles in the south."
+      ],
+      "clues": [
+        "A blue or white Street View car around Pokhara and Butwal."
+      ]
+    },
+    {
+      "id": "C", "name": "Central (Kathmandu, Narayani, Janakpur)",
+      "regions": ["region:Central"],
+      "look": [
+        "The Kathmandu valley's dense brick city, with fluffy white-tipped grass to the south-east.",
+        "The plain around Birgunj and Janakpur: flat grey stone roof tiles, corrugated metal roofs, round clay huts with thatched roofs and mosques."
+      ],
+      "clues": [
+        "Asymmetrical cross-arms with a triangle on top on Kathmandu's poles.",
+        "A car with a black spoiler around Janakpur; red or grey cars around Kathmandu."
+      ]
+    },
+    {
+      "id": "E", "name": "Eastern (Sagarmatha, Kosi, Mechi)",
+      "regions": ["region:East"],
+      "look": [
+        "Areca palms (very thin trunks), stick fences on the plain, tea plantations and tall, narrow Japanese cedars in the far east.",
+        "Sheet-metal roofs, many with a small triangular window under the ridge; big sheet-metal hip roofs around Biratnagar."
+      ],
+      "clues": [
+        "Poles with a cross near the top; yellow water tanks.",
+        "An orange Street View car around Biratnagar and Birtamod."
+      ]
+    }
+  ]
+}

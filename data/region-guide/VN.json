@@ -1,0 +1,92 @@
+{
+  "cc": "VN",
+  "plonkit": ["vietnam"],
+  "how": "Vietnam is a long, thin country, and the landscape tells you which stretch you are on: steep mountains and stilt houses in the far north, a dead-flat delta with tall, narrow houses around Hanoi, a narrow coastal strip through the centre, red-soil plateaus with coffee in the Central Highlands, rubber around Ho Chi Minh City and canals in the Mekong Delta. Addresses on shop fronts usually name the province, and the area code (02xx) rises from north to south.",
+  "groups": [
+    {
+      "id": "NM", "name": "Northern mountains",
+      "regions": ["VN-01", "VN-71", "VN-05", "VN-02", "VN-06", "VN-03", "VN-14", "VN-04", "VN-09", "VN-13", "VN-53", "VN-69", "VN-07", "VN-54", "VN-68"],
+      "look": [
+        "Steep, forested mountains and limestone karst, rice terraces, and tea on the hillsides.",
+        "Clusters of Khasi pines on the hills of Lạng Sơn and Quảng Ninh."
+      ],
+      "clues": [
+        "Wooden stilt houses with metal roofs and triangular openings in the gables (north-west).",
+        "Thin bamboo poles; concrete poles with large holes all the way up; black pole stickers.",
+        "Thin spires on house roofs; grid fences of sticks or bamboo.",
+        "Area codes 020 to 021x."
+      ]
+    },
+    {
+      "id": "RD", "name": "Red River Delta (Hanoi, Haiphong)",
+      "regions": ["VN-HN", "VN-HP", "VN-56", "VN-66", "VN-20", "VN-61", "VN-67", "VN-63", "VN-18", "VN-70"],
+      "look": [
+        "Completely flat, open rice paddies to the horizon, with single graves standing in the fields."
+      ],
+      "clues": [
+        "Tall, narrow, many-storeyed houses with fake classical columns, pediments and balconies.",
+        "Roof spires; poles with large holes and few or no pinholes at the top.",
+        "Area codes 022x and 024 (Hanoi)."
+      ]
+    },
+    {
+      "id": "NC", "name": "North-central coast (Thanh Hóa to Huế)",
+      "regions": ["VN-21", "VN-22", "VN-23", "VN-24", "VN-25", "VN-26"],
+      "look": [
+        "A narrow strip of paddies and sandy coast between the sea and the mountains."
+      ],
+      "clues": [
+        "Pole tops shaped like upside-down trapezoids.",
+        "Roof spires still common.",
+        "Area codes 023x."
+      ]
+    },
+    {
+      "id": "SC", "name": "South-central coast (Đà Nẵng to Phan Thiết)",
+      "regions": ["VN-DN", "VN-27", "VN-29", "VN-31", "VN-32", "VN-34", "VN-36", "VN-40"],
+      "look": [
+        "Mountains close to the sea in the north of the stretch; dry, sandy and rocky coast around Ninh Thuận and Phan Thiết.",
+        "Dragonfruit fields, like rows of upturned wet mops, around Phan Thiết."
+      ],
+      "clues": [
+        "An A-shaped fitting above the crossbar on poles in the centre of the country.",
+        "Area codes 023x (Đà Nẵng, Quảng Nam) and 025x."
+      ]
+    },
+    {
+      "id": "CH", "name": "Central Highlands",
+      "regions": ["VN-28", "VN-30", "VN-33", "VN-72", "VN-35"],
+      "look": [
+        "A hilly plateau with red soil, distant mountains and drier, rolling fields.",
+        "Coffee, rubber and black pepper (vines wrapped thickly round tree trunks); tea and pine forest around Bảo Lộc and Đà Lạt."
+      ],
+      "clues": [
+        "Wind farms near Buôn Ma Thuột, Pleiku and south-east of Đà Lạt.",
+        "Area codes 026x."
+      ]
+    },
+    {
+      "id": "SE", "name": "South-east (Ho Chi Minh City and around)",
+      "regions": ["VN-SG", "VN-57", "VN-39", "VN-58", "VN-37", "VN-43"],
+      "look": [
+        "Flat to gently rolling land with rubber plantations: rows of thin trunks, each with a strip of plastic round it."
+      ],
+      "clues": [
+        "Southern pole tops: triangles with supports under the crossbar, or off-centre crossbars; many pinholes on round concrete poles.",
+        "Area codes 025x, 027x and 028 (Ho Chi Minh City)."
+      ]
+    },
+    {
+      "id": "MK", "name": "Mekong Delta",
+      "regions": ["VN-41", "VN-46", "VN-50", "VN-51", "VN-49", "VN-45", "VN-44", "VN-47", "VN-CT", "VN-73", "VN-52", "VN-55", "VN-59"],
+      "look": [
+        "Dead flat and full of water: straight canals lined with villages, palms and lush wetland plants."
+      ],
+      "clues": [
+        "Boxy concrete houses of a single storey.",
+        "Southern pole tops (triangles, off-centre crossbars).",
+        "Area codes 027x and 029x."
+      ]
+    }
+  ]
+}

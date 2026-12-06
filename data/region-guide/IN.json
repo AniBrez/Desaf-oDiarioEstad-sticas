@@ -1,0 +1,123 @@
+{
+  "cc": "IN",
+  "plonkit": ["india"],
+  "how": "In India the script on the signs usually names the state. The landscape tells you which part of the country to expect before you find any writing: desert and cactus fences in the north-west, a dead-flat river plain in the north, black soil and flat-topped ridges in Maharashtra, red soil and paddies in the east, steep green hills in the north-east, and palms in the south.",
+  "groups": [
+    {
+      "id": "RG", "name": "Rajasthan and Gujarat",
+      "regions": ["IN-RJ", "IN-GJ", "IN-DH"],
+      "look": [
+        "Dry and flat, with sandy soil in the west of Rajasthan; scrub, acacia and date palms.",
+        "Fences of cactus-like euphorbia in Gujarat and southern Rajasthan; canola around Rajasthan, cotton in Gujarat."
+      ],
+      "clues": [
+        "Gujarati script: like Hindi but without the line along the top of each word.",
+        "Hindi (Devanagari) in Rajasthan.",
+        "Concrete poles full of holes in Gujarat."
+      ]
+    },
+    {
+      "id": "N", "name": "North: Punjab to Uttar Pradesh, and the Himalaya",
+      "regions": ["IN-PB", "IN-CH", "IN-HR", "IN-DL", "IN-UP", "IN-UT", "IN-HP", "IN-JK", "IN-LA"],
+      "look": [
+        "A dead-flat, fertile plain of open wheat, rice and sugarcane fields to the horizon.",
+        "In Uttarakhand and Himachal: Himalayan slopes with chir pines (very long needles, smooth rounded crowns). In Ladakh: bare, dry mountains."
+      ],
+      "clues": [
+        "Punjabi (Gurmukhi) script, softer than Hindi with breaks in the top line; white-domed Sikh gurdwaras in Punjab.",
+        "Mint-green electricity meters with small window-like squares, and small window-shaped pole tops (Punjab, Haryana).",
+        "Thin grey metal poles, often in pairs, in the Himalayan states."
+      ]
+    },
+    {
+      "id": "C", "name": "Madhya Pradesh and Chhattisgarh",
+      "regions": ["IN-MP", "IN-CT"],
+      "look": [
+        "A rolling plateau of fields, scrubby forest and date palms; red soil in Chhattisgarh.",
+        "Rounded clay roof tiles laid in uneven rows."
+      ],
+      "clues": [
+        "Hindi.",
+        "A bar shaped like an upside-down A just below the pole top (Madhya Pradesh); upside-down triangle or trapezoid fittings (Chhattisgarh)."
+      ]
+    },
+    {
+      "id": "MH", "name": "Maharashtra and Goa",
+      "regions": ["IN-MH", "IN-GA"],
+      "look": [
+        "Very dark, almost black soil on the Deccan plateau; cotton fields.",
+        "The Western Ghats: long ridges with flat tops rather than peaks, green in the monsoon and brown otherwise."
+      ],
+      "clues": [
+        "Marathi, written in Devanagari like Hindi but with the letter ळ.",
+        "Upside-down triangle pole tops set below the top of the pole.",
+        "Goa: wealthy, modern houses; a short crossbar above a longer one on the poles."
+      ]
+    },
+    {
+      "id": "E", "name": "East: Bihar, Jharkhand, West Bengal, Odisha",
+      "regions": ["IN-BR", "IN-JH", "IN-WB", "IN-OR", "IN-SK"],
+      "look": [
+        "Flat, green rice paddies with ponds, bamboo and lollipop-shaped palmyra palms.",
+        "Red soil and low forested hills in Jharkhand and western Odisha; thatched roofs and big haystacks."
+      ],
+      "clues": [
+        "Bengali script (many triangular shapes) in West Bengal; Odia script (round letters with wide arcs on top) in Odisha; Hindi in Bihar and Jharkhand.",
+        "Large hip roofs of corrugated metal (West Bengal).",
+        "Bihar: poles with four thick black-and-yellow stripes; trees with four red-and-white stripes."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east",
+      "regions": ["IN-AS", "IN-ML", "IN-AR", "IN-TR", "IN-MZ", "IN-MN", "IN-NL"],
+      "look": [
+        "Steep, lush green hills; tea gardens on flat ground in Assam.",
+        "Khasi pines in Meghalaya and Manipur; sharply eroded, many-peaked hills in Mizoram."
+      ],
+      "clues": [
+        "Assamese (Bengali script with ৰ and ৱ); almost only English in Meghalaya; Mizo in Latin letters in Mizoram.",
+        "Houses of square panels between thin beams; metal roofs with a small triangle at the top.",
+        "Fences of thin sticks in a square pattern."
+      ]
+    },
+    {
+      "id": "TE", "name": "Telangana and Andhra Pradesh",
+      "regions": ["IN-TG", "IN-AP"],
+      "look": [
+        "Dry, rocky plateau with boulder hills; paddies and palmyra palms towards the coast.",
+        "Oil palm plantations in Andhra Pradesh near the Telangana border."
+      ],
+      "clues": [
+        "Telugu script: round letters, often with check-mark-like strokes on top.",
+        "Poles made in two sections.",
+        "Yellow tuk-tuks with black roofs."
+      ]
+    },
+    {
+      "id": "KK", "name": "Karnataka and Kerala",
+      "regions": ["IN-KA", "IN-KL"],
+      "look": [
+        "Karnataka: red soil and open plateau farmland, turning dense and green towards the coast.",
+        "Kerala: coconut and thin areca palms everywhere, between large, modern houses."
+      ],
+      "clues": [
+        "Kannada script: curvy, many letters with a squiggly tail at the top right.",
+        "Malayalam script: simple curves with many upside-down U shapes.",
+        "Trident pole tops on concrete poles (Karnataka); metal poles with holes and small yellow markings (Kerala)."
+      ]
+    },
+    {
+      "id": "TN", "name": "Tamil Nadu",
+      "regions": ["IN-TN", "IN-PY", "rest"],
+      "look": [
+        "Flat plains of paddy fields with palmyra and coconut palms.",
+        "Bright orange, flat roof tiles with a ridge down the middle."
+      ],
+      "clues": [
+        "Tamil script: a mix of curves, straight lines and right angles, with dot-like marks.",
+        "Poles and trees painted white, black, white.",
+        "Yellow tuk-tuks with black roofs."
+      ]
+    }
+  ]
+}

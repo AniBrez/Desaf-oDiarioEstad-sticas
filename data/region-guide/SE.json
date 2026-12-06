@@ -1,0 +1,93 @@
+{
+  "cc": "SE",
+  "plonkit": ["sweden"],
+  "how": "Sweden changes from south to north: open farmland and beech woods in the far south give way to spruce and pine forest, then to thin, weak-looking boreal forest and bare mountains in the north-west. Broad-leaved trees other than birch, and ferns, grow only in the southern half; grey metal house roofs get more common further north. Area codes and road numbers both rise towards the north-east (09x and roads in the 90s and 300s in the far north).",
+  "groups": [
+    {
+      "id": "UN", "name": "Upper Norrland (Norrbotten, Västerbotten)",
+      "regions": ["SE-BD", "SE-AC"],
+      "look": [
+        "Thin, weak-looking pine and birch on sandy soil; bogs and endless forest.",
+        "Bare, treeless mountain tops in the north-west; small flat fields only near the coast between Umeå and Luleå."
+      ],
+      "clues": [
+        "Sámi on signs inland; Meänkieli (Finnish-like, river names ending in väylä) near the Finnish border.",
+        "Small red crosses marking snowmobile trails; green snow poles around Umeå.",
+        "Area codes start with 09 (Umeå 090, Luleå 0920)."
+      ]
+    },
+    {
+      "id": "MN", "name": "Middle Norrland (Jämtland, Västernorrland, Gävleborg)",
+      "regions": ["SE-Z", "SE-Y", "SE-X"],
+      "look": [
+        "Jämtland: big farms on wide, rather steep hills around Lake Storsjön, mountains to the west.",
+        "The High Coast (Västernorrland): forested, rocky hills of all shapes around winding farmed valleys.",
+        "Hälsingland (Gävleborg): big red farmhouses with many large windows."
+      ],
+      "clues": [
+        "Red log sheds, octagonal or with walls leaning outwards, along the coast.",
+        "Area codes 06 (Sundsvall 060, Östersund 063) and 026 (Gävle)."
+      ]
+    },
+    {
+      "id": "DV", "name": "Dalarna and Värmland",
+      "regions": ["SE-W", "SE-S"],
+      "look": [
+        "Rolling spruce forest, lakes and hills; red dirt roads and reddish asphalt in Dalarna.",
+        "Central Dalarna: red timber houses, log gateways and storehouses on posts."
+      ],
+      "clues": [
+        "Cylindrical bollards with a horizontal black band near the top (Värmland, southern Dalarna).",
+        "Area codes 02 in Dalarna (Falun 023, Mora 0250) and 05 in Värmland (Karlstad 054)."
+      ]
+    },
+    {
+      "id": "M", "name": "Mälaren and Östergötland",
+      "regions": ["SE-AB", "SE-C", "SE-D", "SE-U", "SE-T", "SE-E"],
+      "look": [
+        "Flat ground with medium-sized fields, forest beyond, and small islands of trees and rock in the middle of the fields (around Lake Mälaren).",
+        "Fields in small valleys between forested hills in Södermanland; a flat, open plain with wind turbines in Östergötland."
+      ],
+      "clues": [
+        "Area codes 08 (Stockholm), 01 (Linköping 013, Eskilstuna 016, Uppsala 018, Örebro 019) and 021 (Västerås)."
+      ]
+    },
+    {
+      "id": "W", "name": "West coast (Västra Götaland, Halland)",
+      "regions": ["SE-O", "SE-N"],
+      "look": [
+        "Smooth, rounded bare rock along the coast with low bushes growing on it.",
+        "Flat fields with small, round forested hills in Halland; open plains with wind turbines in Västergötland.",
+        "Lighter houses: many white and pale yellow ones between Gothenburg and Norway; rows of small red sheds in the northern coastal towns."
+      ],
+      "clues": [
+        "Cylindrical bollards with a horizontal black band near the top.",
+        "Area codes 03 (Gothenburg 031, Borås 033, Halmstad 035) and 05 (Skövde 0500, Uddevalla 0522)."
+      ]
+    },
+    {
+      "id": "SM", "name": "Småland and the islands (Jönköping, Kronoberg, Kalmar, Gotland)",
+      "regions": ["SE-F", "SE-G", "SE-H", "SE-I"],
+      "look": [
+        "Spruce forest, lakes and small fields edged with stone walls.",
+        "Öland: very flat, with countless low stone walls; Gotland: white sand along the roads, limestone houses and fences of sharp, wedge-shaped split logs."
+      ],
+      "clues": [
+        "Red dirt roads around Kalmar.",
+        "Area codes 036 (Jönköping) and 04 (Växjö 0470, Kalmar 0480, Visby 0498)."
+      ]
+    },
+    {
+      "id": "SK", "name": "Skåne and Blekinge",
+      "regions": ["SE-M", "SE-K"],
+      "look": [
+        "Sweden's most open farmland: wide fields of varied crops with only small patches of trees; beech woods with bare, leaf-covered floors.",
+        "Houses of red brick or white stone with a coloured wooden triangle under the gable; half-timbered houses; grey diamond-shaped roof tiles."
+      ],
+      "clues": [
+        "Small white bollards with a blue or red band in the Skåne countryside; steep, mossy corrugated roofs on barns.",
+        "Area codes 04 (Malmö 040, Helsingborg 042, Karlskrona 0455)."
+      ]
+    }
+  ]
+}

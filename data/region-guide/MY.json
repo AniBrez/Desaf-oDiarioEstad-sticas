@@ -1,0 +1,83 @@
+{
+  "cc": "MY",
+  "plonkit": ["malaysia"],
+  "how": "First decide between the peninsula and Borneo: Borneo's poles and signs differ (white pole stickers and slanted wooden braces in Sarawak, thin metal poles with two parallel tops in Sabah), and Sabah is far more mountainous. On the peninsula the landscape changes little (oil palm, rubber, rainforest), so read the clues: each state's roads carry its own letter, and the five-digit postcodes on street signs rise from the north-west (0) through Kuala Lumpur (5) to Johor (8) and Borneo (9).",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (Perlis, Kedah, Penang, Perak)",
+      "regions": ["MY-09", "MY-02", "MY-07", "MY-08"],
+      "look": [
+        "Wide, flat rice paddies in Kedah and Perlis, Malaysia's rice bowl.",
+        "Steep, isolated limestone (karst) hills rising out of flat land, near the Thai border in Perlis and around Ipoh in Perak."
+      ],
+      "clues": [
+        "State road letters R (Perlis), K (Kedah), P (Penang) and A (Perak).",
+        "Postcodes 01 to 14 (Perlis, Kedah, Penang) and 30 to 36 (Perak).",
+        "Rubbish bins with a leaf logo in Perlis and Kedah."
+      ]
+    },
+    {
+      "id": "EC", "name": "East coast (Kelantan, Terengganu, Pahang)",
+      "regions": ["MY-03", "MY-11", "MY-06"],
+      "look": [
+        "Rural and green: Malay villages of wooden houses on stilts, sandy soil and casuarina trees along the coast.",
+        "Dense rainforest and oil-palm plantations inland; cool tea-covered hills in the Cameron Highlands (Pahang)."
+      ],
+      "clues": [
+        "State road letters D (Kelantan), T (Terengganu) and C (Pahang).",
+        "Postcodes 15 to 18 (Kelantan), 20 to 24 (Terengganu) and 25 to 28 (Pahang).",
+        "Alam Flora bins (with a sunny-landscape logo) in Pahang."
+      ]
+    },
+    {
+      "id": "C", "name": "Central (Selangor, Kuala Lumpur, Negeri Sembilan, Melaka)",
+      "regions": ["MY-10", "MY-14", "MY-16", "MY-05", "MY-04"],
+      "look": [
+        "The most built-up part of Malaysia: expressways, new housing estates and industry around Kuala Lumpur.",
+        "Oil-palm and rubber plantations on gently rolling land further out."
+      ],
+      "clues": [
+        "State road letters B (Selangor), N (Negeri Sembilan) and M (Melaka).",
+        "Postcodes 40 to 48 (Selangor), 50 to 62 (Kuala Lumpur, Putrajaya), 70 to 73 (Negeri Sembilan) and 75 to 78 (Melaka).",
+        "Rubbish bins with an S-like logo in Negeri Sembilan and Melaka."
+      ]
+    },
+    {
+      "id": "J", "name": "Johor",
+      "regions": ["MY-01"],
+      "look": [
+        "Flat to gently rolling land covered with oil-palm and rubber plantations, with growing towns towards Singapore."
+      ],
+      "clues": [
+        "Yellow, arrow-shaped street-name signs with a black outline.",
+        "Black pole stickers reading TEL TNB at the bottom.",
+        "State road letter J; postcodes 79 to 86."
+      ]
+    },
+    {
+      "id": "SW", "name": "Sarawak",
+      "regions": ["MY-13"],
+      "look": [
+        "Mostly flat or gently rolling roads through rainforest, oil palm and peat swamp; mountains only in the distance."
+      ],
+      "clues": [
+        "Wooden power poles with a 2-1 insulator layout and a long slanted wooden brace.",
+        "White stickers on the poles; lamp posts braced by a boomerang-shaped metal sheet.",
+        "State road letter Q; postcodes 93 to 98."
+      ]
+    },
+    {
+      "id": "SB", "name": "Sabah and Labuan",
+      "regions": ["MY-12", "MY-15"],
+      "look": [
+        "Very mountainous: much of the coverage is on winding mountain roads, with Mount Kinabalu in the west.",
+        "Oil palm in the lowlands of the east."
+      ],
+      "clues": [
+        "Thin metal power poles with two parallel cross-arms at the top.",
+        "Green, arrow-shaped street signs with a yellow hexagonal JKR logo.",
+        "Postcodes 88 to 91, and 87 on the island of Labuan."
+      ]
+    }
+  ]
+}

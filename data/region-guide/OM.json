@@ -1,0 +1,59 @@
+{
+  "cc": "OM",
+  "plonkit": ["oman"],
+  "how": "Bare, jagged mountains and date palms mean the north; flat, empty gravel desert the centre (Al Wusta); sandy desert with shrubs the east (Sharqiyah); and rolling, bushy hills by the sea the far south around Salalah (Dhofar). Bins are the best detail: their colour and sticker change by governorate, and the numbers printed on many of them start with the governorate's pair of digits.",
+  "groups": [
+    {
+      "id": "NC", "name": "North coast (Muscat, Al Batinah, Musandam)",
+      "regions": ["OM-MA", "OM-BA", "OM-BJ", "OM-MU"],
+      "look": [
+        "A flat coastal plain with date-palm plantations and towns, below dry, bare mountains like the eastern UAE's."
+      ],
+      "clues": [
+        "Bins with a sticker on the side; white-and-red chevron stickers on Muscat's bins.",
+        "Black bins without stickers in Al Batinah South, grey ones in Al Batinah North."
+      ]
+    },
+    {
+      "id": "I", "name": "Interior (Ad Dakhiliyah, Ad Dhahirah, Al Buraimi)",
+      "regions": ["OM-DA", "OM-ZA", "OM-BU"],
+      "look": [
+        "Rocky, jagged Hajar mountains, unusually green with bushes north of Nizwa; acacia trees with flat crowns.",
+        "Gravel desert and red dunes towards Saudi Arabia; gas pipelines along the road around Fahud."
+      ],
+      "clues": [
+        "Grey bins with a black sticker in Ad Dhahirah; black or grey bins with a white sticker in Ad Dakhiliyah."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Ash Sharqiyah)",
+      "regions": ["OM-SH", "OM-SS"],
+      "look": [
+        "Sandy desert with pale green and yellow shrubs south and west of Bidiyah; orange-pink sand on the tracks further south.",
+        "Masirah island: dry, slightly hilly, grey soil and brown shrubs."
+      ],
+      "clues": [
+        "Black bins with a black sticker in Ash Sharqiyah North."
+      ]
+    },
+    {
+      "id": "WU", "name": "Central desert (Al Wusta)",
+      "regions": ["OM-WU"],
+      "look": [
+        "Flat, empty gravel desert to the horizon, with long straight roads and occasional pipelines."
+      ],
+      "clues": []
+    },
+    {
+      "id": "DH", "name": "Dhofar (Salalah)",
+      "regions": ["OM-ZU"],
+      "look": [
+        "Rolling hills of rocky ground with bushes and small trees near the south coast; Salalah's flat coastal plain with mountains to the north.",
+        "Inland, empty desert towards the Empty Quarter."
+      ],
+      "clues": [
+        "Black bins with a white sticker in southern Dhofar."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "cc": "ZA",
+  "plonkit": ["south-africa"],
+  "how": "South Africa gets drier from east to west. Green, rolling hills with sugarcane mean KwaZulu-Natal; open grassland the Free State; thornbush and red or orange soil the north; semi-desert scrub on red soil the Northern Cape; bare, steep mountains with vineyards the Western Cape. Pole tops then confirm the province.",
+  "groups": [
+    {
+      "id": "WC", "name": "Western Cape",
+      "regions": ["ZA-WC"],
+      "look": [
+        "Rocky, treeless mountains with tall, steep sides and sharp peaks.",
+        "Vineyards in the valleys; grassy rolling farmland between Cape Town and George."
+      ],
+      "clues": [
+        "Poles with three bars forming an A over a horizontal bar.",
+        "White stickers on the backs of chevrons."
+      ]
+    },
+    {
+      "id": "NC", "name": "Northern Cape",
+      "regions": ["ZA-NC"],
+      "look": [
+        "Dry semi-desert: low scrub on red soil, very few trees and long, empty roads.",
+        "Vineyards along the river near Upington."
+      ],
+      "clues": [
+        "Huge communal bird nests on top of poles in the north of the province."
+      ]
+    },
+    {
+      "id": "EC", "name": "Eastern Cape",
+      "regions": ["ZA-EC"],
+      "look": [
+        "Green, rolling hills dotted with small round houses in the east; dry Karoo scrub in the west.",
+        "Tall Cook pines along the coast towards Durban."
+      ],
+      "clues": [
+        "A wide A-shaped pole top with the lower insulators fixed to the A itself.",
+        "Square red stickers on the backs of road signs."
+      ]
+    },
+    {
+      "id": "FS", "name": "Free State",
+      "regions": ["ZA-FS"],
+      "look": [
+        "Flat to gently rolling grassland (the highveld) with maize fields and flat-topped sandstone hills."
+      ],
+      "clues": [
+        "Number plates with a slight green tint.",
+        "Square red stickers on sign backs near the Eastern Cape."
+      ]
+    },
+    {
+      "id": "KZN", "name": "KwaZulu-Natal",
+      "regions": ["ZA-NL"],
+      "look": [
+        "Lush, rolling green hills; sugarcane along the coast; pine plantations inland."
+      ],
+      "clues": [
+        "Trident pole tops.",
+        "Number plates with a slight blue tint."
+      ]
+    },
+    {
+      "id": "GNW", "name": "Gauteng and North West",
+      "regions": ["ZA-GT", "ZA-NW"],
+      "look": [
+        "Flat bushveld of thorn trees and maize fields on red or orange soil; the Johannesburg sprawl."
+      ],
+      "clues": [
+        "Poles with three insulators sticking out sideways, alternating; poles with two diagonal bars in a '<'."
+      ]
+    },
+    {
+      "id": "LM", "name": "Limpopo and Mpumalanga",
+      "regions": ["ZA-LP", "ZA-MP"],
+      "look": [
+        "Dry bushveld and hills with orange soil (green after rain); flat savanna with small trees around Kruger Park.",
+        "Pine plantations and power stations in Mpumalanga."
+      ],
+      "clues": [
+        "Grainy, pinkish asphalt in Limpopo.",
+        "Poles with one or two metal arms holding the insulators (Mpumalanga); alternating side insulators."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "cc": "CA",
+  "plonkit": ["canada"],
+  "how": "Mountains mean British Columbia, or the western edge of Alberta. Flat prairie means Alberta, Saskatchewan or Manitoba, and the bollards tell them apart. Bare rock, lakes and mixed forest mean Ontario or Quebec, and French settles which. Sea, fishing villages and firs mean the Atlantic provinces; thin, endless spruce means the territories.",
+  "groups": [
+    {
+      "id": "BC", "name": "British Columbia",
+      "regions": ["CA-BC"],
+      "look": [
+        "High, steep mountains covered in dense conifer forest; giant cedars and Douglas firs near the coast.",
+        "Around Kamloops and Kelowna: drier hills with brown grassland and open pine forest."
+      ],
+      "clues": [
+        "Concrete barriers where other provinces have guardrails.",
+        "Backs of road signs often painted green.",
+        "Transformers on poles face the road.",
+        "Thin, slightly curved black-and-white bollards with widely spaced bands."
+      ]
+    },
+    {
+      "id": "AB", "name": "Alberta",
+      "regions": ["CA-AB"],
+      "look": [
+        "Prairie and aspen parkland, with the Rocky Mountains rising along the western edge.",
+        "Bright yellow canola fields in summer."
+      ],
+      "clues": [
+        "The very common round black-and-white bollard with two narrow black bands.",
+        "Rural roads called Township Road (east-west) and Range Road (north-south) with numbers.",
+        "Rumble strips over the centre line."
+      ]
+    },
+    {
+      "id": "SM", "name": "Saskatchewan and Manitoba",
+      "regions": ["CA-SK", "CA-MB"],
+      "look": [
+        "Very flat, open prairie with huge fields and hardly a tree; hillier where rivers cut valleys in southern Saskatchewan.",
+        "Groves of aspen (white, birch-like trunks), and further north boreal forest and lakes."
+      ],
+      "clues": [
+        "Saskatchewan: pole-top insulators switch sides from one pole to the next; white dashes between the yellow centre lines.",
+        "Manitoba: black-and-grey bollards, usually with an orange stripe; grid roads named by number and direction, such as Road 105N."
+      ]
+    },
+    {
+      "id": "ON", "name": "Ontario",
+      "regions": ["CA-ON"],
+      "look": [
+        "Bare, pinkish-grey rock where the road cuts through, with lakes and mixed forest (the Canadian Shield).",
+        "Flat, green farmland and woodlots in the south, between Windsor and Ottawa."
+      ],
+      "clues": [
+        "Kilometre markers with a white square at the bottom.",
+        "Diamond-shaped markers at the roadside.",
+        "Guardrails of round wooden posts strung with three cables.",
+        "Speed signs with a black panel at the bottom; orange-and-black traffic cones."
+      ]
+    },
+    {
+      "id": "QC", "name": "Quebec",
+      "regions": ["CA-QC"],
+      "look": [
+        "Villages with steep-roofed houses and tall silver church spires along the St Lawrence; long, narrow strips of farmland.",
+        "Forest, lakes and bare rock further north."
+      ],
+      "clues": [
+        "French everywhere, including 'Arrêt' on stop signs.",
+        "Red-and-white chevrons (the rest of Canada uses yellow and black).",
+        "Yellow fire hydrant markers on top of sign posts.",
+        "Thin white bollards with a red or green reflector, fixed to guardrails."
+      ]
+    },
+    {
+      "id": "AT", "name": "Atlantic Canada",
+      "regions": ["CA-NB", "CA-NS", "CA-PE", "CA-NL"],
+      "look": [
+        "Rocky coasts and fishing villages; dense, Christmas-tree-shaped balsam firs, above all in Newfoundland.",
+        "Red soil and potato fields on Prince Edward Island."
+      ],
+      "clues": [
+        "New Brunswick: bilingual stop signs (Stop and Arrêt) and bilingual street signs; Acadian flags, a French tricolour with a yellow star.",
+        "Nova Scotia: double yellow centre lines; short, curved lamp arms.",
+        "Newfoundland: wooden posts with pyramid-shaped tops; octagonal wooden bins at the end of driveways."
+      ]
+    },
+    {
+      "id": "N", "name": "Yukon and the North",
+      "regions": ["CA-YT", "CA-NT", "CA-NU"],
+      "look": [
+        "Endless boreal forest of thin spruce that gets shorter and sparser the further north you go.",
+        "Large mountains in the distance in Yukon."
+      ],
+      "clues": [
+        "Older, lower-quality camera generations are common.",
+        "Northwest Territories: round bollards with two thick black bands."
+      ]
+    }
+  ]
+}

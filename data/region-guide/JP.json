@@ -1,0 +1,129 @@
+{
+  "cc": "JP",
+  "plonkit": ["japan"],
+  "how": "In Japan the landscape narrows it down (snowy north, flat plains around Tokyo and Nagoya, subtropical south), but the regions are really told apart by their power poles: each region's power company mounts its transformers its own way. The groups below follow the power companies' areas. The phone area code confirms it: after the 0 it rises from 1 in Hokkaido to 9 in Kyushu and Okinawa.",
+  "groups": [
+    {
+      "id": "HK", "name": "Hokkaido",
+      "regions": ["JP-01"],
+      "look": [
+        "Wide, open country unlike the rest of Japan: big fields, long straight roads and few houses.",
+        "White birch, and giant butterbur (huge round leaves) along the roads.",
+        "Houses with flat or gently sloping metal roofs; kerosene tanks beside them."
+      ],
+      "clues": [
+        "Red-and-white arrows hanging over the road edge, pointing down, to show the edge under snow.",
+        "Vertical traffic lights; chevron-shaped stickers on guardrails.",
+        "Transformers on a plus-shaped bar on the side of the pole, or on two bars (never a wooden plate).",
+        "Area codes start with 01."
+      ]
+    },
+    {
+      "id": "TH", "name": "Tohoku and Niigata",
+      "regions": ["region:Tohoku", "JP-15"],
+      "look": [
+        "Mountains and wide valleys full of rice paddies (Tohoku grows over a quarter of Japan's rice).",
+        "Snow country: steep or flat metal roofs, many with ladders for clearing snow, and kerosene tanks.",
+        "Chinese silver grass is common on the Japan Sea side (Niigata, Yamagata, Akita)."
+      ],
+      "clues": [
+        "Thick white bollards with an octagonal reflector and a yellow stripe below it (two stripes in Akita).",
+        "Tohoku Electric's logo on transformers, often mounted on a round plate with a zigzag bar.",
+        "Vertical traffic lights along the Japan Sea coast; small circles in the road surface that spray water to melt snow.",
+        "Area codes 017 to 025 (Aomori 017, Sendai 022, Niigata 025)."
+      ]
+    },
+    {
+      "id": "KT", "name": "Kanto and Yamanashi",
+      "regions": ["region:Kanto", "JP-19"],
+      "look": [
+        "The Kanto plain: Japan's largest flat area, with endless suburbs, fields and rice paddies around Tokyo.",
+        "Mountains only at the edges (Gunma, Tochigi, Yamanashi under Mount Fuji, with vineyards and orchards)."
+      ],
+      "clues": [
+        "Transformers often on a wooden plate with two bars.",
+        "Tuning-fork pole tops with a long top bar sticking out at both ends.",
+        "Area codes 027 to 029 in the north, 03 for Tokyo, 04 for Saitama, Chiba and Kanagawa, 055 for Yamanashi."
+      ]
+    },
+    {
+      "id": "CB", "name": "Chubu (Hokuriku, Nagano, Tokai, Mie)",
+      "regions": ["JP-16", "JP-17", "JP-18", "JP-20", "JP-21", "JP-22", "JP-23", "JP-24"],
+      "look": [
+        "The Japan Alps in Nagano and Gifu: high mountains, white birch and cold-climate roofs.",
+        "The flat Nobi plain around Nagoya; tea fields with frost-protection fans on poles in Shizuoka (over a third of Japan's tea).",
+        "Hokuriku (Toyama, Ishikawa, Fukui): snowy Japan Sea coast with rice paddies."
+      ],
+      "clues": [
+        "Chubu Electric transformers often have painted yellow numbers and black connectors.",
+        "Hokuriku transformers have small lamp-shaped insulators and no bar; tent-shaped pole tops with two filled-in sides.",
+        "Grey block insulators the wires run through.",
+        "Area codes 05 (Nagoya 052, Shizuoka 054, Gifu 058, Mie 059), 026 (Nagano) and 076 (Toyama, Ishikawa)."
+      ]
+    },
+    {
+      "id": "KS", "name": "Kansai",
+      "regions": ["JP-25", "JP-26", "JP-27", "JP-28", "JP-29", "JP-30"],
+      "look": [
+        "Dense cities (Osaka, Kobe, Kyoto) with grey tiled roofs, and steep forested mountains around them, above all on the Kii peninsula.",
+        "Bamboo is more common than further north."
+      ],
+      "clues": [
+        "Transformers on a square frame with a straight or zigzag bar below it.",
+        "Pole attachments bent at about 120 degrees; tuning-fork pole tops with a thin wire.",
+        "Area codes 06 (Osaka) and 07 (Kyoto 075, Kobe 078, Wakayama 073)."
+      ]
+    },
+    {
+      "id": "CG", "name": "Chugoku",
+      "regions": ["region:Chugoku"],
+      "look": [
+        "Low, rounded mountains with small valleys between the Inland Sea and the Japan Sea.",
+        "Shiny red-brown tiled roofs, above all in Shimane and Hiroshima."
+      ],
+      "clues": [
+        "Transformers on a cross-shaped bar held by a full triangle; white stickers with red numbers.",
+        "An orange arrow above the top pole plate; pole tops with four thin bars.",
+        "Red-and-yellow striped stickers on guardrail ends, except in Yamaguchi, which has yellow guardrails.",
+        "Area codes start with 08 (Hiroshima 082, Okayama 086)."
+      ]
+    },
+    {
+      "id": "SK", "name": "Shikoku",
+      "regions": ["region:Shikoku"],
+      "look": [
+        "A steep, forested mountain spine with narrow valleys; small farms and citrus orchards on the hillsides facing the sea."
+      ],
+      "clues": [
+        "Orange-and-black bands around poles; small attachments bent at 90 degrees.",
+        "Transformers on a cross-shaped bar held by a half triangle, with hat-shaped insulators; white stickers with black numbers.",
+        "Bollards with a black stripe under the reflector; blue-and-white cycling lines in Ehime; black signs with two yellow circles in Kagawa.",
+        "Area codes start with 08 (Matsuyama 089, Kochi 088)."
+      ]
+    },
+    {
+      "id": "KY", "name": "Kyushu",
+      "regions": ["region:Kyushu", "JP-41", "JP-42"],
+      "look": [
+        "Warm and green: a lot of bamboo and Chinese silver grass, palm trees in the south.",
+        "Volcanic landscapes (Aso, Sakurajima); tea fields in Kagoshima and sugarcane on the southern islands."
+      ],
+      "clues": [
+        "Transformers on a straight bar on the side of the pole with three insulators, placed opposite each other.",
+        "Flat white bollards with a row of separate orange reflectors on one side; green bands on guardrails, above all in Oita and Miyazaki.",
+        "Area codes start with 09 (Fukuoka 092, Kumamoto 096, Kagoshima 099)."
+      ]
+    },
+    {
+      "id": "OK", "name": "Okinawa",
+      "regions": ["JP-47"],
+      "look": [
+        "Subtropical islands: white concrete houses with flat roofs, palms, sugarcane and coral-sand beaches."
+      ],
+      "clues": [
+        "Transformers on a T-shaped bar on the side of the pole, placed on opposite sides.",
+        "Area code 098."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "cc": "PE",
+  "plonkit": ["peru"],
+  "how": "Peru has three landscapes running north to south: desert coast, high Andes and Amazon rainforest, so first ask which one you are in, then how far north. On the coast, dry forest and sandy scrub mean the far north and barren, Chile-like desert the south. In the Andes, green shrubby mountains mean the north, sharp rocky peaks the centre, red soil around Cusco and Ayacucho, and a flat, high plain with red-brick houses Puno. Highway numbers carry N north of Lima and S south of it.",
+  "groups": [
+    {
+      "id": "NC", "name": "North coast (Tumbes, Piura, Lambayeque)",
+      "regions": ["PE-TUM", "PE-PIU", "PE-LAM"],
+      "look": [
+        "Flat, sandy desert with scattered bushes and low dry forest, green after rain and grey and withered otherwise; hillier north-west of Piura.",
+        "Irrigated fields of rice, sugarcane and bananas, with coconut palms, near the cities."
+      ],
+      "clues": [
+        "Poles marked with yellow vertical numbers.",
+        "Open-fronted tuk-tuks are common.",
+        "Highways numbered with an N (PE-1N)."
+      ]
+    },
+    {
+      "id": "NE", "name": "Northern Andes and Amazon (Cajamarca to Loreto)",
+      "regions": ["PE-CAJ", "PE-AMA", "PE-SAM", "PE-LOR"],
+      "look": [
+        "Green mountains covered in shrubs and small trees, with dark red soil around Cajamarca and Tarapoto.",
+        "Around Tarapoto: tall, forested hills like Colombia's or Brazil's; Iquitos is flat jungle reachable only by river or air."
+      ],
+      "clues": [
+        "Houses with overhanging roofs on wooden supports, sometimes brightly painted.",
+        "Open-fronted tuk-tuks are everywhere in the Amazon towns.",
+        "Highways numbered with an N (PE-3N in the mountains, PE-5N on the Amazon side)."
+      ]
+    },
+    {
+      "id": "LA", "name": "La Libertad and Áncash",
+      "regions": ["PE-LAL", "PE-ANC"],
+      "look": [
+        "Desert coast with large fields of sugarcane around Trujillo, in valleys between bare mountains.",
+        "Inland, the Cordillera Blanca around Huaraz: sharp, rocky and snow-capped peaks above green valleys."
+      ],
+      "clues": [
+        "Poles with yellow vertical numbers on the coast, often with a city code such as CH (Chimbote).",
+        "Highways numbered with an N."
+      ]
+    },
+    {
+      "id": "C", "name": "Lima and the central Andes",
+      "regions": ["PE-LIM", "PE-CAL", "PE-JUN", "PE-PAS", "PE-HUC", "PE-HUV", "PE-UCA"],
+      "look": [
+        "Grey desert coast around Lima, with irrigated valleys squeezed between completely bare mountains.",
+        "In the high Andes: rocky outcrops on the slopes and a flat, grassy high plain around Lake Junín (Chinchaycocha); light green lichen on the rocks.",
+        "Down the eastern side, forested slopes towards Pucallpa in the Amazon."
+      ],
+      "clues": [
+        "Lamp posts curving over at the top like an upside-down J in and around Lima.",
+        "Highways numbered with N north of Lima and S south of it."
+      ]
+    },
+    {
+      "id": "SC", "name": "South coast (Ica, Arequipa, Moquegua, Tacna)",
+      "regions": ["PE-ICA", "PE-ARE", "PE-MOQ", "PE-TAC"],
+      "look": [
+        "Barren, mostly flat desert like northern Chile, with mountains on the eastern horizon.",
+        "Green farming valleys running south-west to north-east between bare mountains; olive plantations near Tacna."
+      ],
+      "clues": [
+        "Cylindrical bollards with a black-and-yellow stripe at the top in Moquegua.",
+        "Poles with yellow vertical numbers in Tacna.",
+        "Highways numbered with an S (PE-1S)."
+      ]
+    },
+    {
+      "id": "SH", "name": "Southern Andes (Ayacucho, Apurímac, Cusco)",
+      "regions": ["PE-AYA", "PE-APU", "PE-CUS", "PE-MDD"],
+      "look": [
+        "Deep valleys between high, sharp and rocky mountains, with eucalyptus and pine plantations.",
+        "Dark red soil, above all around Cusco and Ayacucho; rainforest down towards Puerto Maldonado (Madre de Dios)."
+      ],
+      "clues": [
+        "Highways numbered with an S (PE-3S)."
+      ]
+    },
+    {
+      "id": "PU", "name": "Puno (Altiplano)",
+      "regions": ["PE-PUN"],
+      "look": [
+        "A flat, high and treeless plain around Lake Titicaca: short brown grass, low hills, stone walls around fields.",
+        "Looks like Bolivia's Altiplano."
+      ],
+      "clues": [
+        "Houses of red or brown brick, often with blue-tinted windows.",
+        "Highways numbered with an S."
+      ]
+    }
+  ]
+}

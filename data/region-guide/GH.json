@@ -1,0 +1,41 @@
+{
+  "cc": "GH",
+  "plonkit": ["ghana"],
+  "how": "Ghana dries out from south to north: dense forest with many palms in the south-west and east, tall palms along the coast, and open, dry savanna in the north. Tall, steep hills mean the area around Lake Volta. Coverage follows the main roads, so knowing which ones are covered helps a lot.",
+  "groups": [
+    {
+      "id": "N", "name": "North (Northern, Upper West, Upper East)",
+      "regions": ["GH-NP", "GH-UW", "GH-UE"],
+      "look": [
+        "Savanna: dry, reddish soil, grass and scattered trees; round mud houses with thatched roofs.",
+        "Mosques are common."
+      ],
+      "clues": []
+    },
+    {
+      "id": "M", "name": "Middle (Ashanti, Brong-Ahafo)",
+      "regions": ["GH-AH", "GH-BA"],
+      "look": [
+        "Forest and farmland with plantain, cocoa and palms around Kumasi, opening up to grass and woodland further north."
+      ],
+      "clues": []
+    },
+    {
+      "id": "E", "name": "East (Volta, Eastern)",
+      "regions": ["GH-TV", "GH-EP"],
+      "look": [
+        "Tall, steep forested hills near Lake Volta; dense forest with many palms in the east."
+      ],
+      "clues": []
+    },
+    {
+      "id": "S", "name": "Coast (Greater Accra, Central, Western)",
+      "regions": ["GH-AA", "GH-CP", "GH-WP"],
+      "look": [
+        "Tall coconut palms along the coast, above all in the west; dense forest inland in the south-west.",
+        "Accra's sprawl and the flat, dry grassland of the Accra plains."
+      ],
+      "clues": []
+    }
+  ]
+}

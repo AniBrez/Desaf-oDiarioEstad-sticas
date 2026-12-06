@@ -1,0 +1,109 @@
+{
+  "cc": "IT",
+  "plonkit": ["italy"],
+  "how": "Italy splits into the Alps and the Po plain in the north, rolling hills in the centre, and a dry Mediterranean south and islands. Flat, hazy plains mean the Po valley; tall mountains the Alps; cypress-lined hills and brown stone houses Tuscany; olives, red soil and white flat-roofed houses Apulia; arid hills with cacti Sicily; grey granite boulders Sardinia. An area code's second digit rises to the east and then south: 01 north-west, 02 and 03 Lombardy, 04 north-east, 05 Emilia and Tuscany, 06 Rome, 07 central Italy and Sardinia, 08 Naples to Bari, 09 Calabria and Sicily.",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (Piedmont, Aosta Valley, Liguria)",
+      "regions": ["region:Piemonte", "region:Valle d'Aosta", "region:Liguria"],
+      "look": [
+        "Alpine valleys under tall mountains along the French and Swiss borders; rice paddies in the flat western Po plain (Vercelli, Novara).",
+        "Vineyards on rolling hills (Langhe, Monferrato); Liguria: a steep coast of terraced hillsides and colourful towns.",
+        "Aosta Valley: houses of uneven grey stone."
+      ],
+      "clues": [
+        "French on signs in the Aosta Valley (via and rue together).",
+        "Area codes start with 01 (Turin 011, Genoa 010, Cuneo 0171)."
+      ]
+    },
+    {
+      "id": "LO", "name": "Lombardy",
+      "regions": ["region:Lombardia"],
+      "look": [
+        "The Po plain: completely flat and often hazy, with maize and rice fields and rows of poplars.",
+        "The Alps and the big lakes (Como, Garda, Maggiore) in the north."
+      ],
+      "clues": [
+        "Area codes 02 (Milan) and 03 (Brescia 030, Como 031, Bergamo 035)."
+      ]
+    },
+    {
+      "id": "NE", "name": "North-east (Trentino-South Tyrol, Veneto, Friuli)",
+      "regions": ["region:Trentino-Alto Adige", "region:Veneto", "region:Friuli-Venezia Giulia"],
+      "look": [
+        "The Dolomites: pale, jagged peaks above green valleys with Alpine houses (white walls, lots of wood).",
+        "The flat, hazy Venetian plain with vineyards; solid wooden shutters with black hinges in Veneto."
+      ],
+      "clues": [
+        "German and Italian on signs in South Tyrol.",
+        "Area codes start with 04 (Venice 041, Verona 045, Padua 049, Trento 0461, Bolzano 0471, Udine 0432)."
+      ]
+    },
+    {
+      "id": "ER", "name": "Emilia-Romagna",
+      "regions": ["region:Emilia-Romagna"],
+      "look": [
+        "The southern half of the Po plain: flat, hazy farmland with long straight roads, rising to Apennine foothills in the south."
+      ],
+      "clues": [
+        "Area codes start with 05 (Bologna 051, Modena 059, Parma 0521, Rimini 0541)."
+      ]
+    },
+    {
+      "id": "C", "name": "Tuscany, Umbria and Marche",
+      "regions": ["region:Toscana", "region:Umbria", "region:Marche"],
+      "look": [
+        "Rolling hills of wheat, vineyards and olive groves, with lines of cypresses.",
+        "Houses of unpainted, irregular brown-grey stone and brick, above all in Tuscany."
+      ],
+      "clues": [
+        "Area codes 05 in Tuscany (Florence 055, Siena 0577) and 07 in Umbria and Marche (Ancona 071, Perugia 075)."
+      ]
+    },
+    {
+      "id": "CS", "name": "Lazio, Abruzzo, Molise and Campania",
+      "regions": ["region:Lazio", "region:Abruzzo", "region:Molise", "region:Campania"],
+      "look": [
+        "The high Apennines in Abruzzo and Molise: bare limestone peaks and high grassy plains.",
+        "Hilly countryside with olive groves around Rome; volcanic, densely built coast around Naples, hazelnut orchards inland."
+      ],
+      "clues": [
+        "Area codes 06 (Rome), 07 (Latina 0773, Frosinone 0775) and 08 (Naples 081, Salerno 089, Pescara 085, L'Aquila 0862)."
+      ]
+    },
+    {
+      "id": "S", "name": "Apulia, Basilicata and Calabria",
+      "regions": ["region:Apulia", "region:Basilicata", "region:Calabria"],
+      "look": [
+        "Apulia: flat land full of olive groves, red soil and dry-stone walls of bright rock; white houses with flat roofs, and trulli (cone-shaped stone roofs) in the Itria valley.",
+        "Basilicata: bare, eroded clay hills and wheat; Calabria: steep, forested mountains, citrus at the southern tip.",
+        "Prickly-pear cacti in the far south."
+      ],
+      "clues": [
+        "Area codes 08 (Bari 080, Lecce 0832, Foggia 0881) and 09 (Taranto 099, Potenza 0971, Cosenza 0984, Reggio 0965)."
+      ]
+    },
+    {
+      "id": "SC", "name": "Sicily",
+      "regions": ["region:Sicily"],
+      "look": [
+        "Arid, hilly farmland (golden wheat in summer) with rocky mountains.",
+        "Prickly-pear cacti, olives, and citrus groves in the east around Etna; olives and pale stone walls in the south-east, like Apulia."
+      ],
+      "clues": [
+        "Area codes start with 09 (Messina 090, Palermo 091, Catania 095)."
+      ]
+    },
+    {
+      "id": "SA", "name": "Sardinia",
+      "regions": ["region:Sardegna"],
+      "look": [
+        "Grey granite boulders sticking out of the ground, above all in the north-east.",
+        "Scrub, cork oaks and open pasture; few towns and quiet roads."
+      ],
+      "clues": [
+        "Area codes start with 07 (Cagliari 070, Sassari 079, Nuoro 0784)."
+      ]
+    }
+  ]
+}

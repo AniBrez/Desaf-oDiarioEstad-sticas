@@ -1,0 +1,114 @@
+{
+  "cc": "PH",
+  "plonkit": ["philippines"],
+  "how": "The Philippines looks much the same everywhere (rice, coconut palms, tricycles), so read the clues: province names are written on many signs, motorcycle plates have their coloured strip at the top in the northern half and at the bottom in the southern half, and bamboo-mat house walls are woven diagonally in the north and in a diamond pattern in the south. Crops then narrow it: pine forest means the Cordillera, sugarcane Negros and Panay, banana, pineapple and oil-palm plantations Mindanao. Landline area codes help too: 07x northern Luzon, 04x central and southern Luzon, 05x Bicol, Samar and Leyte, 03x the Visayas, 06x and 08x Mindanao.",
+  "groups": [
+    {
+      "id": "NL", "name": "Northern Luzon (Ilocos, Cordillera, Cagayan Valley)",
+      "regions": ["region:Ilocos (Region I)", "region:Cordillera Administrative Region (CAR)", "region:Cagayan Valley (Region II)"],
+      "look": [
+        "Pine forest on rather dry mountainsides in the Cordillera (Baguio, Mountain Province), with rice terraces.",
+        "Wide plains of rice and corn in the Cagayan valley; a flat, drier coastal strip in Ilocos."
+      ],
+      "clues": [
+        "Decorations made of neon-green soft-drink bottles.",
+        "Yellow-and-black striped concrete guardrails in the Cordillera; kuliglig (two-wheeled tractor) carts around Cauayan.",
+        "Area codes 07x (Baguio 074, Pangasinan 075, Ilocos 077, Cagayan and Isabela 078)."
+      ]
+    },
+    {
+      "id": "CL", "name": "Central Luzon and Manila",
+      "regions": ["region:Central Luzon (Region III)", "region:National Capital Region"],
+      "look": [
+        "The flat central plain: endless rice paddies in Nueva Ecija, Tarlac and Pampanga, with mountains (Zambales, Mount Arayat) on the horizon.",
+        "Dense, busy towns and Metro Manila's sprawl in the south."
+      ],
+      "clues": [
+        "Square concrete poles with a groove down two sides, north of Manila.",
+        "Ladder-like pole tops (two tall angle bars joined by thin wires) around Manila.",
+        "Area codes 02 (Manila) and 04x (Bulacan 044, Pampanga and Tarlac 045)."
+      ]
+    },
+    {
+      "id": "SL", "name": "Southern Luzon (Calabarzon)",
+      "regions": ["region:CALABARZON (Region IV-A)"],
+      "look": [
+        "Green, hilly and crowded south of Manila: coconut palms everywhere, the Taal volcano and its lake in Batangas.",
+        "Long coconut-covered hills and coast in Quezon province."
+      ],
+      "clues": [
+        "Area codes 04x (Quezon 042, Batangas 043, Cavite 046, Laguna 049)."
+      ]
+    },
+    {
+      "id": "BI", "name": "Bicol",
+      "regions": ["region:Bicol (Region V)"],
+      "look": [
+        "Wet and green: coconut-covered hills, rice fields and volcanoes, above all Mayon's perfect cone near Legazpi."
+      ],
+      "clues": [
+        "White guardrails with three black stripes repeating along them.",
+        "Area codes 05x (Legazpi 052, Naga 054, Sorsogon and Masbate 056)."
+      ]
+    },
+    {
+      "id": "MP", "name": "Mindoro and Palawan (Mimaropa)",
+      "regions": ["region:MIMAROPA (Region IV-B)"],
+      "look": [
+        "Quieter islands with long, empty roads; on Palawan, forested hills, limestone cliffs and few towns."
+      ],
+      "clues": [
+        "Houses with walls of diagonally woven bamboo matting, above all on Palawan.",
+        "Area codes 043 (Mindoro) and 048 (Palawan)."
+      ]
+    },
+    {
+      "id": "WV", "name": "Western Visayas (Panay, Negros Occidental)",
+      "regions": ["region:Western Visayas (Region VI)"],
+      "look": [
+        "Sugarcane everywhere: Negros and Panay grow most of the country's.",
+        "Flat to rolling plains below forested mountains."
+      ],
+      "clues": [
+        "Square concrete poles with a groove down two sides around Bacolod.",
+        "Area codes 033 (Iloilo), 034 (Bacolod) and 036 (Roxas)."
+      ]
+    },
+    {
+      "id": "CV", "name": "Central and Eastern Visayas (Cebu, Bohol, Leyte, Samar)",
+      "regions": ["region:Central Visayas (Region VII)", "region:Eastern Visayas (Region VIII)"],
+      "look": [
+        "Cebu: steep, rather dry limestone hills and dense towns along the coast; Bohol: rounded green hills and rice fields.",
+        "Negros Oriental: coconut and sugarcane; Leyte and Samar: wet, coconut-covered hills."
+      ],
+      "clues": [
+        "Area codes 032 (Cebu), 035 (Dumaguete), 038 (Bohol), 053 (Leyte) and 055 (Samar)."
+      ]
+    },
+    {
+      "id": "WM", "name": "Western and northern Mindanao",
+      "regions": ["region:Zamboanga Peninsula (Region IX)", "region:Northern Mindanao (Region X)", "region:Autonomous Region in Muslim Mindanao (ARMM)"],
+      "look": [
+        "Pineapple plantations and a cool, grassy plateau in Bukidnon; corn fields on the hills.",
+        "The Muslim south-west (Lanao, Cotabato, Sulu): mosques and women in headscarves."
+      ],
+      "clues": [
+        "Square metal-mesh poles, above all on the Zamboanga peninsula.",
+        "Bamboo-mat house walls woven in a diamond pattern.",
+        "Area codes 062 (Zamboanga), 063 (Iligan) and 088 (Cagayan de Oro)."
+      ]
+    },
+    {
+      "id": "EM", "name": "South-eastern Mindanao (Davao, Soccsksargen, Caraga)",
+      "regions": ["region:Davao (Region XI)", "region:SOCCSKSARGEN (Region XII)", "region:Dinagat Islands (Region XIII)"],
+      "look": [
+        "Large banana, oil-palm and pineapple plantations.",
+        "Moluccan albizia: tall trees with pale trunks and feathery leaves at the very top, common in eastern and central Mindanao."
+      ],
+      "clues": [
+        "Bamboo-mat house walls woven in a diamond pattern.",
+        "Area codes 082 (Davao), 083 (General Santos) and 085 (Butuan)."
+      ]
+    }
+  ]
+}

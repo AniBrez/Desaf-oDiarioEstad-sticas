@@ -1,0 +1,94 @@
+{
+  "cc": "AU",
+  "plonkit": ["australia"],
+  "how": "The landscape narrows it first: tropical palms and sugarcane mean north Queensland; dark red soil, lush grass, black-trunked trees and termite mounds the Top End; dry mallee scrub (low, many-stemmed eucalyptus) on pale sandy soil the south (South Australia, western Victoria, southern Western Australia); cool, green hills Tasmania. Then each state's own poles, bollards and sign posts settle it.",
+  "groups": [
+    {
+      "id": "QLD", "name": "Queensland",
+      "regions": ["AU-QLD"],
+      "look": [
+        "Tropical coast in the north: palms, dark green vegetation and sugarcane fields.",
+        "Dry, open grazing country with scattered eucalyptus inland."
+      ],
+      "clues": [
+        "Black-and-yellow bollards.",
+        "Road signs with a fluorescent yellow-green border.",
+        "Pole tops with coils angled upwards at the sides; round blue stickers on poles; black markings on poles around Brisbane and the Gold Coast."
+      ]
+    },
+    {
+      "id": "NSW", "name": "New South Wales and the ACT",
+      "regions": ["AU-NSW", "AU-ACT", "rest"],
+      "look": [
+        "Inland: flat land with soil that gets redder the further west you go, covered in dry, pale-green shrubs.",
+        "Towards the coast and the ranges: more temperate, hillier, with eucalyptus forest and sandy soil."
+      ],
+      "clues": [
+        "Red 'No Stopping' signs (white everywhere else).",
+        "Guardrail ends with a black dash on a yellow background.",
+        "Rare Google cars with snorkels in national parks."
+      ]
+    },
+    {
+      "id": "VIC", "name": "Victoria",
+      "regions": ["AU-VIC"],
+      "look": [
+        "Lush green (or golden, in summer) farmland with tall, leafy eucalyptus.",
+        "Dry mallee scrub on pale soil in the north-west, around Mildura."
+      ],
+      "clues": [
+        "Concrete poles (most of Australia's are here); pole tops with three round coils, one of them upright.",
+        "Road numbers starting with C (also Tasmania).",
+        "Fire hydrants with red-painted tops."
+      ]
+    },
+    {
+      "id": "TAS", "name": "Tasmania",
+      "regions": ["AU-TAS"],
+      "look": [
+        "Cool and temperate, unlike the rest of Australia: green rolling hills and dense eucalyptus forest, looking more like New Zealand or southern Chile."
+      ],
+      "clues": [
+        "White direction signs.",
+        "Olive-green possum guards round the poles; thin metal crossbars bent into an L."
+      ]
+    },
+    {
+      "id": "SA", "name": "South Australia",
+      "regions": ["AU-SA"],
+      "look": [
+        "Dry mallee: shrubs and wide-crowned eucalyptus on sandy, slightly orange or white soil.",
+        "Golden wheat fields on the Yorke and Eyre peninsulas."
+      ],
+      "clues": [
+        "Stobie poles: steel and concrete, with trident or sideways-E tops.",
+        "White property markers by the road; some flat sign posts."
+      ]
+    },
+    {
+      "id": "WA", "name": "Western Australia",
+      "regions": ["AU-WA"],
+      "look": [
+        "Red soil and spiky brush plants; dry woodland and wheat country in the south-west."
+      ],
+      "clues": [
+        "Yellow sign posts, often flat.",
+        "Black-and-white striped bollards, or bollards with brown-painted bottoms.",
+        "Pole bases painted green; trident pole tops with red insulators; dark green property markers."
+      ]
+    },
+    {
+      "id": "NT", "name": "Northern Territory",
+      "regions": ["AU-NT"],
+      "look": [
+        "Around Darwin: dark red soil under rich green grass and trees with black trunks.",
+        "Termite mounds rising from the ground; open outback further south."
+      ],
+      "clues": [
+        "Rusty metal poles full of holes.",
+        "Speed limits of 130 km/h; yellow stickers on sign posts.",
+        "No coverage from the second camera generation."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "cc": "MN",
+  "plonkit": ["mongolia"],
+  "how": "Mongolia's coverage follows a few long roads, so the landscape and the Street View car narrow it fast: flat, endless grassland means the east; sand and gravel desert the Gobi in the south; rolling hills with larch forest the north; dry, rugged mountains and lakes the west. Snow and a car without a roof tent point to Ulaanbaatar. The car's roof tent also splits the country: light blue in the east, bright silver in the centre and north-west, grey with hooks in the west.",
+  "groups": [
+    {
+      "id": "W", "name": "West (Bayan-Ölgii to Govi-Altai)",
+      "regions": ["MN-071", "MN-043", "MN-046", "MN-057", "MN-065"],
+      "look": [
+        "Dry, rugged, rocky mountains and wide basins with lakes and rivers.",
+        "Arid steppe in the south-west: coarse soil, patchy grass and small shrubs."
+      ],
+      "clues": [
+        "A Street View car with a grey roof tent with hooks, often with a netted spare tyre."
+      ]
+    },
+    {
+      "id": "N", "name": "North and centre (Khövsgöl to Övörkhangai)",
+      "regions": ["MN-041", "MN-073", "MN-067", "MN-049", "MN-037", "MN-035", "MN-055", "MN-069"],
+      "look": [
+        "Rolling green hills with patches of Siberian larch, pine and birch forest; rivers and herders' gers.",
+        "Occasional crop fields in Selenge; orange autumn grass and trees on a few roads in the centre."
+      ],
+      "clues": [
+        "A Street View car with a bright silver roof tent; tall transmission towers along the Darkhan to Erdenet road."
+      ]
+    },
+    {
+      "id": "UB", "name": "Ulaanbaatar and Töv",
+      "regions": ["MN-1", "MN-047"],
+      "look": [
+        "The capital's sprawl of apartment blocks and ger districts on the hills, in a wide valley.",
+        "Snow coverage is mostly found around the capital."
+      ],
+      "clues": [
+        "A Street View car with no roof tent, or a cage on the roof."
+      ]
+    },
+    {
+      "id": "S", "name": "Gobi (Dundgovi, Dornogovi, Ömnögovi)",
+      "regions": ["MN-059", "MN-063", "MN-053", "MN-064"],
+      "look": [
+        "Flat desert of dry brown soil and sparse grass, nearly empty to the horizon.",
+        "The long paved road to Zamiin-Uud on the Chinese border, with a railway alongside in places."
+      ],
+      "clues": [
+        "A deep blue tent on the Mandalgovi road; snowy, foggy coverage on the road south of the capital."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Khentii, Dornod, Sükhbaatar)",
+      "regions": ["MN-039", "MN-061", "MN-051"],
+      "look": [
+        "Vast, flat grassland with small dirt tracks running across it; very few hills or trees."
+      ],
+      "clues": [
+        "A Street View car with a light blue roof tent and a forward-facing snorkel; red tensioner straps around Chinggis."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "cc": "NZ",
+  "plonkit": ["new-zealand"],
+  "how": "First the island: corn fields, tightly packed wooden fence posts and the white-and-blue car point to the North Island; thin metal fence posts, the Southern Alps and a colder, browner look to the South Island. Then the landscape: dry rolling hills and gravel roads mean Northland; green dairy hills Waikato; golden grass and vineyards Hawke's Bay; Mount Taranaki and sandy cliffs the lower North Island; rainforest the West Coast; flat plains with tall shelter belts Canterbury; cold, stunted vegetation and alpine lakes the deep south. Two-digit state highway numbers rise from north (10s) to south (90s).",
+  "groups": [
+    {
+      "id": "NA", "name": "Northland and Auckland",
+      "regions": ["NZ-NTL", "NZ-AUK"],
+      "look": [
+        "Hilly and quite dry, with many gravel roads, often in old (generation 2) coverage.",
+        "Rolling pasture, scrub and pockets of native bush; Auckland's suburbs in the south."
+      ],
+      "clues": [
+        "State highways 10 to 18.",
+        "Holey concrete poles around Auckland.",
+        "Phone area code 09."
+      ]
+    },
+    {
+      "id": "WB", "name": "Waikato and Bay of Plenty",
+      "regions": ["NZ-WKO", "NZ-BOP"],
+      "look": [
+        "Green, rolling dairy farmland with maize fields; very tall hedges around Tauranga.",
+        "Volcanic plateau with pine plantations and lakes towards Rotorua and Taupō."
+      ],
+      "clues": [
+        "State highways in the 20s and 30s.",
+        "Poles with the middle insulator raised on a tall metal bar (Waikato).",
+        "Phone area code 07."
+      ]
+    },
+    {
+      "id": "EC", "name": "East Coast (Gisborne, Hawke's Bay)",
+      "regions": ["NZ-GIS", "NZ-HKB"],
+      "look": [
+        "Dry, golden grassy hills, often sunny; vineyards and orchards around Napier and Hastings."
+      ],
+      "clues": [
+        "A yellow tag (like a cow's ear tag) on most poles in Gisborne.",
+        "Fence posts extended with short pieces of wood in Hawke's Bay.",
+        "Phone area code 06; state highways 2 and 5, and the 50s."
+      ]
+    },
+    {
+      "id": "LN", "name": "Lower North Island (Taranaki, Manawatū-Whanganui, Wellington)",
+      "regions": ["NZ-TKI", "NZ-MWT", "NZ-WGN"],
+      "look": [
+        "Mount Taranaki: a lone, smooth-sided, often snowy cone above flat dairy land.",
+        "Bright sandy cliffs and steep hill country in central Manawatū-Whanganui; windy hills around Wellington."
+      ],
+      "clues": [
+        "State highways in the 40s and 50s.",
+        "Small black horizontal pole stickers in Taranaki and Wellington.",
+        "Phone area codes 06 and 04 (Wellington)."
+      ]
+    },
+    {
+      "id": "TS", "name": "Top of the South and West Coast",
+      "regions": ["NZ-TAS", "NZ-NSN", "NZ-MBH", "NZ-WTC"],
+      "look": [
+        "West Coast: dark, dense temperate rainforest and rugged hills and mountains between the Alps and the sea.",
+        "Marlborough: vineyards on flat valley floors below dry, brown hills."
+      ],
+      "clues": [
+        "Long, square, olive-brown possum guards on poles in Marlborough.",
+        "State highways in the 60s; phone area code 03."
+      ]
+    },
+    {
+      "id": "CA", "name": "Canterbury",
+      "regions": ["NZ-CAN", "rest"],
+      "look": [
+        "The Canterbury Plains: very flat, huge fields divided by tall hedges and rows of trees, with mountains on the horizon.",
+        "Dry, tussock-covered high country towards the Southern Alps."
+      ],
+      "clues": [
+        "Bollards with a green stripe in southern Canterbury; orange 'DANGER LIVE WIRES' paint on poles near Timaru.",
+        "State highways in the 70s; phone area code 03."
+      ]
+    },
+    {
+      "id": "OS", "name": "Otago and Southland",
+      "regions": ["NZ-OTA", "NZ-STL"],
+      "look": [
+        "Cold: rolling, sloping hills with stunted vegetation and tussock; snowy mountains and teal glacial lakes around Queenstown and Wānaka.",
+        "Southland: flat green farmland, often with New Zealand flax planted in long neat rows."
+      ],
+      "clues": [
+        "Long cylindrical silver possum guards on poles in Southland; square concrete poles without the usual groove.",
+        "State highways in the 80s and 90s; phone area code 03."
+      ]
+    }
+  ]
+}

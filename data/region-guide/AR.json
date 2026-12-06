@@ -1,0 +1,92 @@
+{
+  "cc": "AR",
+  "plonkit": ["argentina"],
+  "how": "Argentina is long, and the landscape says how far south you are. The Andes with candelabra cacti and sugarcane mean the north-west; low, dense thorn forest on sandy soil the Chaco; red soil, palms and wetlands the north-east; endless flat farmland the Pampas; dry scrub with caldén trees La Pampa and San Luis; vineyards and poplars under the Andes Cuyo; irrigated valleys lined with poplars, and the lake district, northern Patagonia; bare, windswept steppe the far south.",
+  "groups": [
+    {
+      "id": "NW", "name": "North-west (Jujuy to La Rioja)",
+      "regions": ["AR-Y", "AR-A", "AR-T", "AR-K", "AR-F"],
+      "look": [
+        "High, dry mountains and valleys; tall candelabra cardón cacti with golden spines.",
+        "Sugarcane in Tucumán, Salta and Jujuy; wild sunflowers by the roads."
+      ],
+      "clues": [
+        "White vertical pole stickers with digits (Tucumán).",
+        "Wooden hook-shaped poles in La Rioja (and Mendoza)."
+      ]
+    },
+    {
+      "id": "CH", "name": "Chaco (Chaco, Formosa, Santiago del Estero)",
+      "regions": ["AR-H", "AR-P", "AR-G"],
+      "look": [
+        "Dead flat, with dense, low thorn forest and bushes on sandy soil.",
+        "Groves of caranday wax palms with stiff fan leaves (Formosa, Chaco); big, branching toothpick cacti; sunflower fields in southern Chaco."
+      ],
+      "clues": []
+    },
+    {
+      "id": "NE", "name": "North-east (Misiones, Corrientes, Entre Ríos)",
+      "regions": ["AR-N", "AR-W", "AR-E"],
+      "look": [
+        "Misiones: bright red soil and subtropical forest, much like southern Brazil.",
+        "Corrientes and Entre Ríos: wetlands, grassland with butia palms, and eucalyptus and pine plantations."
+      ],
+      "clues": [
+        "Uneven, roughly square stone paving in Misiones."
+      ]
+    },
+    {
+      "id": "P", "name": "Pampas (Buenos Aires, Santa Fe, Córdoba)",
+      "regions": ["AR-B", "AR-C", "AR-S", "AR-X"],
+      "look": [
+        "Endless flat farmland and grassland: soy, maize and dark-red sorghum, with lines of planted trees around farmsteads.",
+        "Small lakes beside the road in Buenos Aires province; pampas grass with white plumes.",
+        "The Sierras de Córdoba: low, rocky hills with small fan palms."
+      ],
+      "clues": [
+        "Unique markers on Córdoba's provincial roads."
+      ]
+    },
+    {
+      "id": "LS", "name": "La Pampa and San Luis",
+      "regions": ["AR-L", "AR-D"],
+      "look": [
+        "Drier scrubland and open woods of caldén, a spreading tree with small leaves and twisting branches (La Pampa).",
+        "Reddish road surfaces lined with long, fine needle-grass (San Luis)."
+      ],
+      "clues": [
+        "Yellow junction signs with a chevron strip along the bottom and the road numbers on top (La Pampa)."
+      ]
+    },
+    {
+      "id": "CU", "name": "Cuyo (Mendoza, San Juan)",
+      "regions": ["AR-M", "AR-J"],
+      "look": [
+        "Desert at the foot of the high Andes, green only where it is irrigated: vineyards and rows of tall, thin poplars."
+      ],
+      "clues": [
+        "Wooden hook-shaped poles; poles with a single insulator on the side (Mendoza)."
+      ]
+    },
+    {
+      "id": "NP", "name": "Northern Patagonia (Neuquén, Río Negro)",
+      "regions": ["AR-Q", "AR-R"],
+      "look": [
+        "Flat, barren steppe, broken by irrigated river valleys lined with poplars and fruit orchards.",
+        "Lakes and forested mountains in the Andes around Bariloche."
+      ],
+      "clues": []
+    },
+    {
+      "id": "SP", "name": "Southern Patagonia (Chubut to Tierra del Fuego)",
+      "regions": ["AR-U", "AR-Z", "AR-V"],
+      "look": [
+        "Bare, windswept steppe of low bushes and tufted grass under huge skies.",
+        "Flat grass with very few bushes in Tierra del Fuego and south-eastern Santa Cruz; beech forest in Tierra del Fuego."
+      ],
+      "clues": [
+        "Long gravel roads with almost no traffic."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "cc": "FI",
+  "plonkit": ["finland"],
+  "how": "Finland is forest and lakes almost everywhere, so look at the trees and the farmland: big, flat fields mean the west and south coasts; lakes and forested ridges the east and centre; thin, stunted trees and bogs the north. Swedish next to Finnish means the south or west coast; Sámi means the far north. Regional road numbers (three or four digits) start with low digits in the south and high ones in the north.",
+  "groups": [
+    {
+      "id": "S", "name": "South coast (Uusimaa, Finland Proper, Kymenlaakso)",
+      "regions": ["FI-18", "FI-19", "FI-09"],
+      "look": [
+        "Farmland among rocky outcrops and mixed forest; small coastal towns and the Helsinki and Turku suburbs."
+      ],
+      "clues": [
+        "Swedish and Finnish together on signs in many coastal towns.",
+        "Regional roads start with 1 or 2."
+      ]
+    },
+    {
+      "id": "W", "name": "West coast (Satakunta, Ostrobothnia)",
+      "regions": ["FI-17", "FI-12", "FI-03", "FI-07"],
+      "look": [
+        "Very flat, open farmland with wide fields and scattered farmsteads; many wind turbines along the coast."
+      ],
+      "clues": [
+        "Swedish, often first, on signs in coastal Ostrobothnia.",
+        "Regional roads start with 2 (Satakunta) or 6 and 7 (Ostrobothnia)."
+      ]
+    },
+    {
+      "id": "C", "name": "Central lakes (Pirkanmaa, Tavastia, Central Finland)",
+      "regions": ["FI-11", "FI-06", "FI-16", "FI-08"],
+      "look": [
+        "Rolling forest with many lakes and ridges, and fields in the valleys; spruce and pine."
+      ],
+      "clues": [
+        "Regional roads start with 2 to 6."
+      ]
+    },
+    {
+      "id": "E", "name": "East (Savo and Karelia)",
+      "regions": ["FI-04", "FI-15", "FI-13", "FI-02"],
+      "look": [
+        "Lake district: roads winding between countless lakes and forested ridges; hillier in North Karelia (Koli).",
+        "Small fields cleared out of the forest."
+      ],
+      "clues": [
+        "Regional roads start with 3 to 5."
+      ]
+    },
+    {
+      "id": "NO", "name": "North Ostrobothnia and Kainuu",
+      "regions": ["FI-14", "FI-05"],
+      "look": [
+        "Flat land with bogs and thin pine forest; farmland near Oulu and the coast; wilder, hillier forest in Kainuu."
+      ],
+      "clues": [
+        "Regional roads start with 8 or 9."
+      ]
+    },
+    {
+      "id": "L", "name": "Lapland",
+      "regions": ["FI-10"],
+      "look": [
+        "Small, stunted trees with thin, spindly trunks; open bogs and bare fells in the north.",
+        "Reindeer on the road; snow coverage only in the far north-west."
+      ],
+      "clues": [
+        "Sámi place names in the far north (letters á, č, đ, š, ŧ, ž).",
+        "Snow poles with two long reflectors on bigger roads.",
+        "Regional roads start with 9."
+      ]
+    }
+  ]
+}
