@@ -44,8 +44,8 @@ export interface HedgeMapInfo {
   locations: number;
   scoreScaleKm: number;
   countries: number;
-  /** The map's region-guide pins (public/data/region-hedges*.json), when it has them. */
-  regions?: string;
+  /** The map's provinces (public/data/provinces*.json), when it has them. */
+  provinces?: string;
 }
 
 export interface TeamPin {

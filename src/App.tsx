@@ -23,7 +23,7 @@ const TABS: { path: string; label: string }[] = [
   { path: 'explored', label: 'Explored' },
   { path: 'leaderboard', label: 'Leaderboard' },
   { path: 'duels', label: 'Duels: hedging' },
-  { path: 'regions', label: 'Region guide' },
+  { path: 'regions', label: 'Provinces' },
   { path: 'practice', label: 'Hedge practice' },
   { path: 'data', label: 'Data & friends' },
 ];
@@ -93,7 +93,7 @@ function Welcome() {
         <div className="row" style={{ justifyContent: 'center' }}>
           <a className="btn primary" href={href('data')}>Get my data</a>
           <a className="btn" href={href('duels')}>Duel hedges (no data needed)</a>
-          <a className="btn" href={href('regions')}>Region guide</a>
+          <a className="btn" href={href('regions')}>Province hedges</a>
           <a className="btn" href={href('practice')}>Hedge practice game</a>
           <button type="button" className="btn" disabled={!app.geo} onClick={() => { app.loadDemo(); navigate('overview'); }}>
             {app.geo ? 'Explore with demo data' : 'Loading map data…'}

@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-06",
+ "generated": "2026-12-07",
  "maps": [
   {
    "slug": "supersonic",
@@ -10,7 +10,7 @@
    "locations": 109769,
    "scoreScaleKm": 1849.9,
    "countries": 121,
-   "regions": "region-hedges-supersonic.json"
+   "provinces": "provinces-supersonic.json"
   },
   {
    "slug": "an-informed-world",
@@ -21,7 +21,7 @@
    "locations": 109408,
    "scoreScaleKm": 1849.9,
    "countries": 115,
-   "regions": "region-hedges-an-informed-world.json"
+   "provinces": "provinces-an-informed-world.json"
   },
   {
    "slug": "world",
@@ -32,7 +32,7 @@
    "locations": 7318822,
    "scoreScaleKm": 1491.7,
    "countries": 138,
-   "regions": "region-hedges.json"
+   "provinces": "provinces.json"
   }
  ]
 }

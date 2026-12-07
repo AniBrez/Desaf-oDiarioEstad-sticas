@@ -520,12 +520,44 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .ring { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; flex: none; display: inline-block; box-sizing: border-box; }
 
 /* ------------------------------------------------------------------------------------------
-   Region guide
+   Provinces: the picker, and the region notes beside it
 ------------------------------------------------------------------------------------------- */
-.group-chips { display: flex; gap: 8px 12px; align-items: baseline; flex-wrap: wrap; margin-top: 12px; }
-.group-chips .chip[aria-pressed="true"] { border-color: var(--ink-2); }
-.group-chips .chip[aria-pressed="false"] .pin-badge { opacity: 0.85; }
 .chip:disabled { cursor: default; opacity: 0.5; }
+.prov-tools { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.prov-list {
+  max-height: 460px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  overscroll-behavior: contain;
+}
+.prov-row {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 64px 64px; gap: 10px; align-items: center;
+  padding: 5px 10px; font-size: 14px; cursor: pointer; border-bottom: 1px solid var(--grid);
+}
+.prov-row:last-child { border-bottom: 0; }
+.prov-row:hover { background: var(--surface-2); }
+.prov-row.on { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.prov-row.on:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.prov-row input { margin: 0; width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+.prov-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prov-num { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.prov-labels {
+  position: sticky; top: 0; z-index: 2; cursor: default; background: var(--surface);
+  font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+}
+.prov-labels:hover { background: var(--surface); }
+.prov-labels .prov-num { color: var(--muted); }
+.prov-group-head {
+  position: sticky; top: 29px; z-index: 1; background: var(--surface-2); font-weight: 650;
+}
+.prov-group-head:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface-2)); }
+.prov-group .prov-row:not(.prov-group-head) .prov-name { padding-left: 4px; }
+.group-provinces { margin: 0; font-size: 13.5px; color: var(--ink-2); }
+/* Pins that are being worked out again stay up, faded, until the new ones arrive. */
+.updating { opacity: 0.55; transition: opacity 120ms ease; }
+.working { font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--muted); }
+@media (max-width: 560px) {
+  .prov-row { grid-template-columns: 18px minmax(0, 1fr) 52px 52px; gap: 8px; padding: 6px 8px; }
+  .prov-list { max-height: 380px; }
+}
 .guide-how { max-width: 90ch; margin: 0 0 14px; }
 .group-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
 .group-card {
@@ -537,8 +569,6 @@ code.inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-
 .guide-list { margin: 0 0 6px; padding-left: 18px; font-size: 14px; color: var(--ink); }
 .guide-list li + li { margin-top: 3px; }
 .group-card .detail-head { margin-top: 6px; font-size: 12px; }
-.group-score { margin: 4px 0 0; font-size: 13.5px; color: var(--ink-2); }
-.group-score strong { color: var(--ink); }
 .practice-region { font-weight: 500; color: var(--ink-2); }
 .clue-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .clue-box q { font-size: 15px; color: var(--ink); }

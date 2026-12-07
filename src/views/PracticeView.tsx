@@ -1,9 +1,11 @@
 /**
  * Hedge practice: a short game. Each round names a country; the player places one pin (solo duels)
  * or two (a team of two) and is scored on the expected round score of those pins over where the
- * map's locations fall in the country, against the best possible hedge. In the region modes the
- * round also names the region group (or gives one of its clues for the player to read), and the
- * pins are scored over that group's locations against the group's best pins.
+ * map's locations fall in the country, against the best possible hedge. In province mode the round
+ * also names the province (drawn as often as the map's locations are in it), and the pins are
+ * scored over its locations against its own best pins. In clue mode the round gives one of the
+ * region guide's clues instead: the player names the note it comes from, and the pins are scored
+ * over the provinces that note covers.
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Card, DataTable, Empty, Flag, Place, Segmented, StatTile, type Column } from '../components/ui';
@@ -12,11 +14,13 @@ import { ExportButtons, Tiles } from '../export/ExportKit';
 import { countryName, type Geo } from '../geo/geo';
 import { coverNote, townLine, type CountryHedge, type HedgePin, type Hedges } from '../geo/hedges';
 import { usePlaces } from '../geo/places';
-import { groupColor, useRegionHedges, type CountryGuide, type RegionGuide, type RegionHedges } from '../geo/regions';
+import { useProvinces, type ProvinceData } from '../geo/provinces';
+import { groupColor, useRegionGuide, type CountryGuide, type RegionGuide } from '../geo/regions';
 import { WorldMap, type MapLabels, type MapMarker, type MapOverlay } from '../map/WorldMap';
 import { compass } from '../stats/hedge';
-import { bestOf, cellScores, distanceKm, drawCountry, drawLocation, expectedFor, pairPins } from '../stats/practice';
-import { drawGroup, groupTarget } from '../stats/regions';
+import { isAbort, runHedge } from '../stats/hedgeJobs';
+import { bestOf, cellScores, distanceKm, drawCountry, drawLocation, expectedFor, pairPins, type CellSet } from '../stats/practice';
+import { describer, drawProvince, fromSolo, fromTeam, mentions, provinceTarget, provincesOf, selectionCells, selectionPoints, type Describe } from '../stats/provinces';
 import { fmtInt, fmtKm, fmtPct, fmtSigned } from '../util/format';
 import { href, navigate, useRoute } from '../util/hooks';
 import { BANDS, MapPicker, PIN_1, PIN_2, PinLine, ScoreFormula, emphasisLabels, focusBox, pinName, useHedgeMap } from './DuelsView';
@@ -24,8 +28,8 @@ import { BANDS, MapPicker, PIN_1, PIN_2, PinLine, ScoreFormula, emphasisLabels, 
 type Mode = 'solo' | 'team';
 type Draw = 'map' | 'even';
 type Hint = 'none' | 'coverage' | 'density';
-/** What each round tells the player: the country, the country and its region group, or a clue to the group. */
-type Know = 'country' | 'region' | 'clue';
+/** What each round tells the player: the country, the country and its province, or a clue to the region. */
+type Know = 'country' | 'province' | 'clue';
 
 const YOU = '--series-7';
 const LOCATION = '--critical';
@@ -48,7 +52,13 @@ const DEFAULTS: Saved = { mode: 'team', rounds: 10, draw: 'map', hint: 'coverage
 function loadSaved(): Saved {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) return { ...DEFAULTS, ...JSON.parse(raw) };
+    if (raw) {
+      const saved: Saved = { ...DEFAULTS, ...JSON.parse(raw) };
+      // The middle mode used to name a region group; it names the province now.
+      if ((saved.know as string) === 'region') saved.know = 'province';
+      if (!['country', 'province', 'clue'].includes(saved.know)) saved.know = 'country';
+      return saved;
+    }
   } catch { /* storage blocked: start from the defaults */ }
   return DEFAULTS;
 }
@@ -64,14 +74,18 @@ interface Result {
   /** Distance from each of the player's pins to the best pin it stands in for. */
   offsets: number[];
   pairing: number[];
+  /** The best pins in words, for the summary: "US-W 21 km NE of Morgan; US-E 8 km W of West Frankfort". */
+  bestText: string;
 }
 interface Round {
   cc: string;
-  /** The region group the round is in (region modes), as an index into the country's guide. */
+  /** The province the round is in (province mode), as an index into the country's provinces. */
+  province: number | null;
+  /** The region guide note the clue is from (clue mode), as an index into the country's notes. */
   group: number | null;
-  /** The clue shown instead of the group's name (clue mode). */
+  /** The clue shown instead of the region's name (clue mode). */
   clue: string | null;
-  /** The group the player named (clue mode). */
+  /** The note the player named (clue mode). */
   guess: number | null;
   location: HedgePin;
   pins: HedgePin[];
@@ -95,40 +109,101 @@ function byFrequency(hedges: Hedges): CountryHedge[] {
 
 const bestPinsOf = (h: CountryHedge, mode: Mode): HedgePin[] => (mode === 'team' ? h.team.pins.map((p) => p.pin) : [h.solo.pin]);
 
-/** The region guide and the map's region pins, for the region modes. */
-interface RegionData { guide: RegionGuide; regions: RegionHedges }
-
-/** What a round is scored over: the country, or in the region modes the round's group of it. */
-function targetOf(hedges: Hedges, region: RegionData | null, round: Pick<Round, 'cc' | 'group'>): CountryHedge {
-  const country = hedges.countries.get(round.cc)!;
-  if (round.group === null || !region) return country;
-  const rh = region.regions.countries.get(round.cc);
-  return (rh && groupTarget(country, rh, round.group)) ?? country;
+/** What the province and clue modes need: the map's provinces, the region guide, and what names pins. */
+interface Extra {
+  provinces: ProvinceData;
+  guide: RegionGuide | null;
+  /** Natural Earth region id -> index in geo.regions. */
+  regionIndex: Map<string, number>;
+  describe: (cc: string) => Describe;
 }
 
-/** The round's group name, or null outside the region modes. */
-function groupNameOf(region: RegionData | null, round: Pick<Round, 'cc' | 'group'>): string | null {
-  if (round.group === null || !region) return null;
-  return region.guide.countries.get(round.cc)?.groups[round.group]?.name ?? null;
+/** The provinces a guide note covers, as indices into the country's provinces. */
+function noteProvinces(extra: Extra, cc: string, group: number): number[] {
+  const cp = extra.provinces.countries.get(cc);
+  const note = extra.guide?.countries.get(cc)?.groups[group];
+  return cp && note ? provincesOf(cp, note.regions) : [];
+}
+
+/** The round's province (province mode) or note (clue mode), by name; null in country mode. */
+function partNameOf(geo: Geo, extra: Extra | null, round: Pick<Round, 'cc' | 'province' | 'group'>): string | null {
+  if (!extra) return null;
+  if (round.province !== null) {
+    const p = extra.provinces.countries.get(round.cc)?.provinces[round.province];
+    const idx = p ? extra.regionIndex.get(p.id) : undefined;
+    return idx !== undefined ? geo.regions[idx].name : p?.id ?? null;
+  }
+  if (round.group !== null) return extra.guide?.countries.get(round.cc)?.groups[round.group]?.name ?? null;
+  return null;
+}
+
+/** A pool entry drawn by weight. */
+function drawWeighted<T extends { w: number }>(pool: T[], random: () => number = Math.random): T | null {
+  const total = pool.reduce((s, x) => s + x.w, 0);
+  if (!(total > 0)) return null;
+  let u = random() * total;
+  for (const x of pool) {
+    u -= x.w;
+    if (u < 0) return x;
+  }
+  return pool[pool.length - 1];
+}
+
+/** The best pins for the provinces of a clue's note, worked out in the background when the round starts; null until then. */
+function useNoteTarget(hedges: Hedges, extra: Extra | null, round: Round, whole: CountryHedge): CountryHedge | null {
+  const [state, setState] = useState<{ key: string; target: CountryHedge } | null>(null);
+  const ks = useMemo(() => (extra && round.group !== null ? noteProvinces(extra, round.cc, round.group) : []), [extra, round.cc, round.group]);
+  const cp = extra?.provinces.countries.get(round.cc) ?? null;
+  const key = cp && ks.length ? `practice:${hedges.map.slug}:${round.cc}:${ks.join(',')}` : null;
+  useEffect(() => {
+    if (!key || !cp || !extra) return;
+    const set = selectionCells(whole, cp, new Set(ks));
+    if (!set) return;
+    const share = ks.reduce((s, k) => s + cp.provinces[k].share, 0);
+    const points = selectionPoints(hedges, set);
+    const abort = new AbortController();
+    Promise.all((['solo', 'team'] as const).map((kind) => runHedge({ kind, points, scaleKm: hedges.scoreScaleKm }, { key: `${key}:${kind}`, signal: abort.signal })))
+      .then(([solo, team]) => {
+        const describe = extra.describe(round.cc);
+        setState({
+          key,
+          target: {
+            ...whole, cells: set.cells, weights: set.weights, share: whole.share !== null ? whole.share * share : null,
+            solo: fromSolo(hedges, set, solo, describe, whole), team: fromTeam(hedges, set, team, 'Pin', describe, whole),
+          },
+        });
+      })
+      .catch((err: unknown) => { if (!isAbort(err)) setState({ key, target: whole }); });
+    return () => abort.abort();
+    // ks, cp and whole follow from the key.
+  }, [key, hedges, extra]);
+  return state && state.key === key ? state.target : null;
 }
 
 export function PracticeView() {
   const { geo, geoError } = useApp();
   const route = useRoute();
   const { maps, map, hedges, error } = useHedgeMap(route.params.get('map'));
-  const { guide, regions } = useRegionHedges(hedges);
-  const region = useMemo<RegionData | null>(() => (guide && regions ? { guide, regions } : null), [guide, regions]);
+  const { provinces } = useProvinces(hedges);
+  const guide = useRegionGuide();
+  // City names for naming pins, whether or not the map shows them.
+  const places = usePlaces();
+  const extra = useMemo<Extra | null>(() => {
+    if (!provinces || !geo) return null;
+    const regionIndex = new Map(geo.regions.map((r) => [r.id, r.idx]));
+    return { provinces, guide, regionIndex, describe: (cc: string) => describer(geo, cc, places) };
+  }, [provinces, guide, geo, places]);
   const [saved, setSaved] = useState<Saved>(loadSaved);
   const [game, setGame] = useState<Game | null>(null);
   const update = (patch: Partial<Saved>) => setSaved((s) => { const next = { ...s, ...patch }; storeSaved(next); return next; });
 
-  // "Practise Brazil" on the Duels page arrives with ?countries=BR (and the Region guide's with &know=region).
+  // "Practise Brazil" on the Duels page arrives with ?countries=BR (and the Provinces page's with &know=province).
   const preset = route.params.get('countries');
   const presetKnow = route.params.get('know');
   useEffect(() => {
     if (!preset || !hedges) return;
     const list = preset.split(',').filter((cc) => hedges.countries.has(cc));
-    const know: Know | null = presetKnow === 'region' || presetKnow === 'clue' || presetKnow === 'country' ? presetKnow : null;
+    const know: Know | null = presetKnow === 'region' ? 'province' : presetKnow === 'province' || presetKnow === 'clue' || presetKnow === 'country' ? presetKnow : null;
     // A link with countries opens the settings for them, even over a game in progress.
     setGame(null);
     if (list.length || know) {
@@ -146,25 +221,41 @@ export function PracticeView() {
 
   const picks = (saved.picks[hedges.map.slug] ?? byFrequency(hedges).slice(0, 10).map((h) => h.cc)).filter((cc) => hedges.countries.has(cc));
   const hasShares = hedges.map.slug !== 'world';
-  const guided = new Set(region ? region.regions.countries.keys() : []);
-  const know: Know = region && guided.size > 0 ? saved.know : 'country';
-  const regional = know !== 'country';
-  const playable = regional ? picks.filter((cc) => guided.has(cc)) : picks;
+  const withProvinces = new Set(extra ? [...extra.provinces.countries.keys()].filter((cc) => hedges.countries.has(cc)) : []);
+  const guided = new Set([...withProvinces].filter((cc) => extra?.guide?.countries.has(cc)));
+  const know: Know = saved.know === 'province' && withProvinces.size > 0 ? 'province' : saved.know === 'clue' && guided.size > 0 ? 'clue' : 'country';
+  const only = know === 'province' ? withProvinces : know === 'clue' ? guided : null;
+  const playable = only ? picks.filter((cc) => only.has(cc)) : picks;
 
   const newRound = (options: Game['options'], previous: string | null, kind: Know): Round => {
     const cc = drawCountry(options, previous);
     const country = hedges.countries.get(cc)!;
-    const rh = kind !== 'country' ? region?.regions.countries.get(cc) : undefined;
-    const countryGuide = rh ? region?.guide.countries.get(cc) : undefined;
-    const k = rh ? drawGroup(rh) : null;
-    const target = rh && k !== null ? groupTarget(country, rh, k) : null;
-    if (target && countryGuide && k !== null) {
-      const g = countryGuide.groups[k];
-      const clues = [...g.look, ...g.clues];
-      const clue = kind === 'clue' ? clues[Math.floor(Math.random() * clues.length)] ?? g.name : null;
-      return { cc, group: k, clue, guess: null, location: drawLocation(hedges, target), pins: [], result: null };
+    const cp = extra?.provinces.countries.get(cc);
+    const base = { cc, province: null, group: null, clue: null, guess: null, pins: [], result: null };
+    if (kind === 'province' && cp) {
+      const p = drawProvince(cp);
+      const set = p ? selectionCells(country, cp, new Set([p.k])) : null;
+      if (p && set) return { ...base, province: p.k, location: drawLocation(hedges, set) };
     }
-    return { cc, group: null, clue: null, guess: null, location: drawLocation(hedges, country), pins: [], result: null };
+    const notes = kind === 'clue' && cp && extra ? extra.guide?.countries.get(cc)?.groups ?? [] : [];
+    if (cp && notes.length) {
+      // A note comes up as often as the map's locations are in its provinces.
+      const pick = drawWeighted(notes.map((g, k) => {
+        const ks = provincesOf(cp, g.regions);
+        return { k, ks, w: ks.reduce((s, i) => s + cp.provinces[i].share, 0) };
+      }));
+      const set = pick ? selectionCells(country, cp, new Set(pick.ks)) : null;
+      if (pick && set) {
+        const g = notes[pick.k];
+        const clues = [...g.look, ...g.clues];
+        // A clue that names a province gives the answer away: use the others when there are any.
+        const names = cp.provinces.map((p) => extra?.regionIndex.get(p.id)).filter((i): i is number => i !== undefined).map((i) => geo.regions[i].name);
+        const fair = clues.filter((c) => !names.some((n) => mentions(c, n)));
+        const pool = fair.length ? fair : clues;
+        return { ...base, group: pick.k, clue: pool[Math.floor(Math.random() * pool.length)] ?? g.name, location: drawLocation(hedges, set) };
+      }
+    }
+    return { ...base, location: drawLocation(hedges, country) };
   };
   const start = () => {
     const options = playable.map((cc) => ({ cc, weight: saved.draw === 'map' && hasShares ? hedges.countries.get(cc)!.share ?? 0 : 1 })).filter((o) => o.weight > 0);
@@ -175,7 +266,7 @@ export function PracticeView() {
 
   if (game && game.slug === hedges.map.slug) {
     if (game.finished) {
-      return <Summary game={game} hedges={hedges} geo={geo} region={region} onAgain={start} onSettings={() => setGame(null)} />;
+      return <Summary game={game} hedges={hedges} geo={geo} extra={extra} onAgain={start} onSettings={() => setGame(null)} />;
     }
     return (
       <Play
@@ -183,7 +274,7 @@ export function PracticeView() {
         game={game}
         hedges={hedges}
         geo={geo}
-        region={region}
+        extra={extra}
         hint={saved.hint}
         onHint={(hint) => update({ hint })}
         cityNames={saved.labels}
@@ -202,8 +293,8 @@ export function PracticeView() {
           <p className="page-lede" style={{ marginBottom: 0 }}>
             A short game for duels. Each round names a country: place the pin you would hedge with if you could not narrow it down any further
             (two pins in team mode, one per teammate). You score the points that pin would earn on average over the country's locations,
-            against the best hedge possible. The region modes add what the landscape tells you: the round names the region (or gives a clue
-            to it) and you hedge within it.
+            against the best hedge possible. The other modes add what the landscape tells you: the round names the province (or gives a clue
+            to the region) and you hedge within it.
           </p>
         </div>
         <MapPicker maps={maps} map={map} onChange={(slug) => navigate('practice', { map: slug })} />
@@ -219,14 +310,18 @@ export function PracticeView() {
             <span className="filter-label">Rounds</span>
             <Segmented<string> label="Rounds" value={String(saved.rounds)} onChange={(v) => update({ rounds: Number(v) })} options={ROUND_CHOICES.map((r) => ({ value: r, label: r }))} />
           </div>
-          {region && guided.size > 0 && (
+          {withProvinces.size > 0 && (
             <div className="filter">
               <span className="filter-label">Each round tells you</span>
               <Segmented<Know>
                 label="What each round tells you"
                 value={know}
                 onChange={(k) => update({ know: k })}
-                options={[{ value: 'country', label: 'The country' }, { value: 'region', label: 'Country and region' }, { value: 'clue', label: 'A clue to the region' }]}
+                options={[
+                  { value: 'country', label: 'The country' },
+                  { value: 'province', label: 'Country and province' },
+                  ...(guided.size > 0 ? [{ value: 'clue' as const, label: 'A clue to the region' }] : []),
+                ]}
               />
             </div>
           )}
@@ -237,13 +332,13 @@ export function PracticeView() {
             </div>
           )}
         </div>
-        <CountryPicker hedges={hedges} geo={geo} picks={regional ? playable : picks} only={regional ? guided : null} onChange={(list) => update({ picks: { ...saved.picks, [hedges.map.slug]: list } })} />
+        <CountryPicker hedges={hedges} geo={geo} picks={only ? playable : picks} only={only} onChange={(list) => update({ picks: { ...saved.picks, [hedges.map.slug]: list } })} />
         <div className="practice-actions">
           <button type="button" className="btn primary" disabled={playable.length === 0} onClick={start}>Start: {saved.rounds} rounds</button>
           <span className="muted">
             {playable.length === 0
-              ? (regional ? 'Pick at least one country with a region guide.' : 'Pick at least one country.')
-              : `${fmtInt(playable.length)} ${playable.length === 1 ? 'country' : 'countries'}, ${saved.mode === 'team' ? 'two pins per round' : 'one pin per round'}${know === 'region' ? ', region named' : know === 'clue' ? ', a clue to the region' : ''}.`}
+              ? (know === 'clue' ? 'Pick at least one country with region notes.' : 'Pick at least one country.')
+              : `${fmtInt(playable.length)} ${playable.length === 1 ? 'country' : 'countries'}, ${saved.mode === 'team' ? 'two pins per round' : 'one pin per round'}${know === 'province' ? ', province named' : know === 'clue' ? ', a clue to the region' : ''}.`}
           </span>
         </div>
       </Card>
@@ -259,11 +354,12 @@ export function PracticeView() {
           In team mode you place both teammates' pins and the better of the two counts each round, as in team duels. The best pins are named by country and
           side (US-W and US-E): pin 1 is always the western one, or the northern one when the country splits north–south.
         </p>
-        {region && guided.size > 0 && (
+        {withProvinces.size > 0 && (
           <p className="note">
-            Region modes use the <a href={href('regions', { map: hedges.map.slug })}>Region guide</a>'s {fmtInt(guided.size)} countries. "Country and region" names the region group,
-            so you practise where to click once you have read the landscape; the best pins are that group's (US-PNW, NO-N-SW, ...). "A clue to the region"
-            gives one of the guide's clues instead: name the region it points to, then hedge. Regions come up as often as the map's locations are in them.
+            "Country and province" names the province as well (a state, province or county, drawn as often as the map's locations are in it), so you practise
+            where to click once you have narrowed it down; the best pins are that province's own, as on the <a href={href('regions', { map: hedges.map.slug })}>Provinces page</a>.
+            {guided.size > 0 && <> "A clue to the region" gives one of the region notes' clues instead ({fmtInt(guided.size)} countries have notes): name the region it
+            points to, then hedge for its provinces.</>}
           </p>
         )}
       </Card>
@@ -307,11 +403,11 @@ function CountryPicker({ hedges, geo, picks, only, onChange }: { hedges: Hedges;
   );
 }
 
-function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames, onChange, newRound }: {
+function Play({ game, hedges, geo, extra, hint, onHint, cityNames, onCityNames, onChange, newRound }: {
   game: Game;
   hedges: Hedges;
   geo: Geo;
-  region: RegionData | null;
+  extra: Extra | null;
   hint: Hint;
   onHint: (h: Hint) => void;
   cityNames: boolean;
@@ -323,16 +419,25 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
   const nextRef = useRef<HTMLButtonElement | null>(null);
   const index = game.rounds.length - 1;
   const round = game.rounds[index];
-  // In the region modes the round is scored over its group: its cells and its best pins.
-  const country = targetOf(hedges, region, round);
   const whole = hedges.countries.get(round.cc)!;
-  const groupName = groupNameOf(region, round);
-  const countryGuide: CountryGuide | null = round.group !== null ? region?.guide.countries.get(round.cc) ?? null : null;
+  const cp = extra?.provinces.countries.get(round.cc) ?? null;
+  // In province mode the round is scored over its province, against the province's own best pins ...
+  const provinceHedge = useMemo(() => {
+    const p = cp && round.province !== null ? cp.provinces[round.province] : null;
+    return p && cp && extra ? provinceTarget(whole, hedges, cp, p, 'Pin', extra.describe(round.cc)) : null;
+  }, [cp, round.province, round.cc, whole, hedges, extra]);
+  // ... and in clue mode over the provinces of the clue's note, with pins worked out as the round starts.
+  const noteHedge = useNoteTarget(hedges, extra, round, whole);
+  const target: CountryHedge | null = round.group !== null ? noteHedge : provinceHedge ?? whole;
+  const partName = partNameOf(geo, extra, round);
+  const countryGuide: CountryGuide | null = round.group !== null ? extra?.guide?.countries.get(round.cc) ?? null : null;
   const clueMode = game.know === 'clue' && round.clue !== null;
   const name = countryName(round.cc, geo.countries.get(round.cc)?.name);
   const need = game.mode === 'team' ? 2 : 1;
   const result = round.result;
-  const best = bestPinsOf(country, game.mode);
+  const best = target ? bestPinsOf(target, game.mode) : [];
+  const partIds = cp && round.province !== null ? [cp.provinces[round.province]?.id] : extra && round.group !== null && cp ? noteProvinces(extra, round.cc, round.group).map((k) => cp.provinces[k].id) : [];
+  const provincesLink = href('regions', { map: hedges.map.slug, country: round.cc, ...(partIds.length ? { provinces: partIds.filter(Boolean).join(',') } : {}) });
   const done = game.rounds.filter((r) => r.result);
   const soFar = done.reduce((s, r) => s + r.result!.expected, 0);
   const soFarBest = done.reduce((s, r) => s + r.result!.best, 0);
@@ -349,17 +454,21 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
     if (need === 2 && pins.length < 2) setActive(1);
   };
   const lockIn = () => {
-    if (round.pins.length < need || (clueMode && round.guess === null)) return;
+    if (!target || round.pins.length < need || (clueMode && round.guess === null)) return;
     const pairing = pairPins(round.pins, best);
+    const cc = round.cc;
     setRound({
       ...round,
       result: {
-        expected: expectedFor(hedges, country, round.pins),
-        best: expectedFor(hedges, country, best),
+        expected: expectedFor(hedges, target, round.pins),
+        best: expectedFor(hedges, target, best),
         score: bestOf(round.location, round.pins, hedges.scoreScaleKm),
         bestScore: bestOf(round.location, best, hedges.scoreScaleKm),
         offsets: round.pins.map((p, i) => distanceKm(p, best[pairing[i]])),
         pairing,
+        bestText: game.mode === 'team'
+          ? target.team.pins.map((p) => `${p.id} ${townLine(p.places, cc) || p.region}`).join('; ')
+          : townLine(target.solo.places, cc) || target.solo.region,
       },
     });
   };
@@ -373,24 +482,23 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
 
   const plain = useMemo(() => new Int8Array(geo.regions.length).fill(-1), [geo]);
   const overlay = useMemo<MapOverlay | null>(() => {
-    if (result) {
+    if (result && target) {
       return {
-        cells: country.cells,
-        classes: cellScores(hedges, country, round.pins).map((s) => BANDS.findIndex((band) => s >= band.min)),
+        cells: target.cells,
+        classes: cellScores(hedges, target, round.pins).map((s) => BANDS.findIndex((band) => s >= band.min)),
         colorVars: BANDS.map((b) => b.colorVar),
       };
     }
     if (hint === 'none') return null;
-    // Clue mode: the whole country, coloured by region group, so the clue can be matched to a region.
-    if (clueMode && countryGuide && hint === 'coverage') {
-      const rh = region?.regions.countries.get(round.cc);
-      if (rh) {
-        const other = countryGuide.groups.length;
-        return { cells: whole.cells, classes: [...rh.cellGroup].map((k) => (k >= 0 ? k : other)), colorVars: [...countryGuide.groups.map((_, k) => groupColor(k)), '--duel-coverage'] };
-      }
+    // Clue mode: the whole country, coloured by note, so the clue can be matched to a region.
+    if (clueMode && countryGuide && cp && hint === 'coverage') {
+      const noteOf = new Int32Array(cp.provinces.length).fill(-1);
+      countryGuide.groups.forEach((g, k) => { for (const i of provincesOf(cp, g.regions)) noteOf[i] = k; });
+      const other = countryGuide.groups.length;
+      return { cells: whole.cells, classes: [...cp.major].map((k) => (k >= 0 && noteOf[k] >= 0 ? noteOf[k] : other)), colorVars: [...countryGuide.groups.map((_, k) => groupColor(k)), '--duel-coverage'] };
     }
-    // Before the answer, clue mode shows the whole country: the round's group alone would give it away.
-    const shown = clueMode ? whole : country;
+    // Before the answer, clue mode shows the whole country: the note's provinces alone would give it away.
+    const shown: CellSet = clueMode || !target ? whole : target;
     if (hint === 'coverage') return { cells: shown.cells, classes: shown.cells.map(() => 0), colorVars: ['--duel-coverage'] };
     // Density: four classes by the weight of each cell (quartiles of the cells).
     const sorted = [...shown.weights].sort((a, b) => a - b);
@@ -400,31 +508,31 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
       classes: [...shown.weights].map((w) => (w > cut[2] ? 3 : w > cut[1] ? 2 : w > cut[0] ? 1 : 0)),
       colorVars: ['--seq-2', '--seq-3', '--seq-5', '--seq-7'],
     };
-  }, [result, hint, hedges, country, round.pins, clueMode, countryGuide, region, round.cc, whole]);
+  }, [result, hint, hedges, target, round.pins, clueMode, countryGuide, cp, whole]);
 
   const markers = useMemo<MapMarker[]>(() => {
     const out: MapMarker[] = round.pins.map((p, i) => ({ key: `you:${i}`, cc: round.cc, ...p, colorVar: YOU, label: need === 2 ? String(i + 1) : undefined }));
-    if (result) {
-      if (game.mode === 'team') country.team.pins.forEach((p, i) => out.unshift({ key: `best:${i}`, cc: round.cc, ...p.pin, colorVar: i === 0 ? PIN_1 : PIN_2, label: p.dir }));
-      else out.unshift({ key: 'best:0', cc: round.cc, ...country.solo.pin, colorVar: PIN_1 });
+    if (result && target) {
+      if (game.mode === 'team') target.team.pins.forEach((p, i) => out.unshift({ key: `best:${i}`, cc: round.cc, ...p.pin, colorVar: i === 0 ? PIN_1 : PIN_2, label: p.dir }));
+      else out.unshift({ key: 'best:0', cc: round.cc, ...target.solo.pin, colorVar: PIN_1 });
       out.push({ key: 'location', cc: round.cc, ...round.location, colorVar: LOCATION, hollow: true });
     }
     return out;
-  }, [round, result, game.mode, country, need]);
+  }, [round, result, game.mode, target, need]);
 
-  // Clue mode keeps the whole country in view: zooming to the group would give the answer away.
-  const focus = useMemo(() => ({ key: `${game.id}:${index}`, bbox: focusBox(hedges, clueMode ? whole : country) }), [game.id, index, hedges, country, whole, clueMode]);
+  // Clue mode keeps the whole country in view: zooming to the note's provinces would give the answer away.
+  const focus = useMemo(() => ({ key: `${game.id}:${index}`, bbox: focusBox(hedges, clueMode || !target ? whole : target) }), [game.id, index, hedges, target, whole, clueMode]);
   // City names as on GeoGuessr's map; once the round is scored, the places the best pins are remembered by in bold.
   const places = usePlaces(cityNames);
   const labels = useMemo<MapLabels | null>(() => {
-    const emphasis = result ? emphasisLabels(game.mode === 'team' ? country.team.pins.map((p) => p.places) : [country.solo.places]) : [];
+    const emphasis = result && target ? emphasisLabels(game.mode === 'team' ? target.team.pins.map((p) => p.places) : [target.solo.places]) : [];
     return places || emphasis.length ? { places, emphasis } : null;
-  }, [places, result, game.mode, country]);
+  }, [places, result, game.mode, target]);
   const instruction = result
     ? null
     : need === 2
       ? round.pins.length < 2 ? `Click the map to place pin ${round.pins.length + 1} of 2.` : `Both pins are down: click to move pin ${active + 1}, or lock in.`
-      : round.pins.length === 0 ? `Click the map where you would guess, knowing only the ${groupName && !clueMode ? 'region' : clueMode ? 'clue' : 'country'}.` : 'Click again to move it, or lock in.';
+      : round.pins.length === 0 ? `Click the map where you would guess, knowing only the ${round.province !== null ? 'province' : clueMode ? 'clue' : 'country'}.` : 'Click again to move it, or lock in.';
 
   return (
     <>
@@ -433,7 +541,7 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
           <div className="muted">Round {fmtInt(index + 1)} of {fmtInt(game.total)} · {hedges.map.name} · {game.mode === 'team' ? 'team of two' : 'solo'}</div>
           <h2 className="page-title" style={{ margin: 0 }}>
             <Place cc={round.cc} name={name} />
-            {groupName && (!clueMode || result) && <span className="practice-region"> · {groupName}</span>}
+            {partName && (!clueMode || result) && <span className="practice-region"> · {partName}</span>}
           </h2>
         </div>
         <div className="row">
@@ -488,19 +596,19 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
         />
         <div className="scale-legend">
           <span className="swatch"><span className="pin-badge small" style={{ background: `var(${YOU})` }}>{need === 2 ? '1' : ''}</span>Your {need === 2 ? 'pins' : 'pin'}</span>
-          {result && (game.mode === 'team'
-            ? <><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_1})` }} />{country.team.pins[0].id}</span><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_2})` }} />{country.team.pins[1].id}</span></>
+          {result && target && (game.mode === 'team'
+            ? <><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_1})` }} />{target.team.pins[0].id}</span><span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_2})` }} />{target.team.pins[1].id}</span></>
             : <span className="swatch"><span className="pin-badge small" style={{ background: `var(${PIN_1})` }} />Best hedge</span>)}
           {result && <span className="swatch"><span className="ring" style={{ borderColor: `var(${LOCATION})` }} />This round's location</span>}
           {result && BANDS.map((b) => <span className="swatch" key={b.label}><i style={{ background: `var(${b.colorVar})` }} />{b.label}</span>)}
-          {!result && hint === 'coverage' && !(clueMode && countryGuide) && <span className="swatch"><i style={{ background: 'var(--duel-coverage)' }} />Where locations can be{groupName && !clueMode ? ` in ${groupName}` : ''}</span>}
+          {!result && hint === 'coverage' && !(clueMode && countryGuide) && <span className="swatch"><i style={{ background: 'var(--duel-coverage)' }} />Where locations can be{partName && !clueMode ? ` in ${partName}` : ''}</span>}
           {!result && hint === 'coverage' && clueMode && countryGuide && <span>Coloured by region, as in the chips above.</span>}
           {!result && hint === 'density' && <span className="swatch"><i style={{ background: 'var(--seq-7)' }} />More locations<i style={{ background: 'var(--seq-2)', marginLeft: 8 }} />fewer</span>}
         </div>
 
         {!result ? (
           <div className="practice-actions">
-            <button type="button" className="btn primary" disabled={round.pins.length < need || (clueMode && round.guess === null)} onClick={lockIn}>Lock in</button>
+            <button type="button" className="btn primary" disabled={!target || round.pins.length < need || (clueMode && round.guess === null)} onClick={lockIn}>{target ? 'Lock in' : 'Working out the best pins…'}</button>
             {round.pins.length > 0 && <button type="button" className="btn" onClick={() => { setRound({ ...round, pins: [] }); setActive(0); }}>Clear</button>}
             <div className="filter" style={{ marginLeft: 'auto' }}>
               <span className="filter-label">Help</span>
@@ -511,14 +619,15 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
               <Segmented<string> label="City names on the map" value={cityNames ? 'on' : 'off'} onChange={(v) => onCityNames(v === 'on')} options={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} />
             </div>
           </div>
-        ) : (
+        ) : target && (
           <RoundResult
             game={game}
             round={round}
             result={result}
-            country={country}
+            country={target}
             name={name}
-            groupName={groupName}
+            partName={partName}
+            provincesLink={provincesLink}
             hedges={hedges}
             nextRef={nextRef}
             onNext={next}
@@ -530,13 +639,14 @@ function Play({ game, hedges, geo, region, hint, onHint, cityNames, onCityNames,
   );
 }
 
-function RoundResult({ game, round, result, country, name, groupName, hedges, nextRef, onNext, last }: {
+function RoundResult({ game, round, result, country, name, partName, provincesLink, hedges, nextRef, onNext, last }: {
   game: Game;
   round: Round;
   result: Result;
   country: CountryHedge;
   name: string;
-  groupName: string | null;
+  partName: string | null;
+  provincesLink: string;
   hedges: Hedges;
   nextRef: RefObject<HTMLButtonElement | null>;
   onNext: () => void;
@@ -547,7 +657,7 @@ function RoundResult({ game, round, result, country, name, groupName, hedges, ne
   return (
     <div className="practice-result">
       <div className="tiles" style={{ marginTop: 14 }}>
-        <StatTile label="Your hedge" value={fmtInt(result.expected)} note={`expected points over the ${groupName ? 'region\'s' : 'country\'s'} locations`} meter={kept} />
+        <StatTile label="Your hedge" value={fmtInt(result.expected)} note={`expected points over the ${round.province !== null ? 'province\'s' : round.group !== null ? 'region\'s' : 'country\'s'} locations`} meter={kept} />
         <StatTile label="Best hedge" value={fmtInt(result.best)} note={game.mode === 'team' ? `${country.team.pins[0].id} and ${country.team.pins[1].id}` : townLine(country.solo.places, country.cc) || country.solo.region || 'one pin'} />
         <StatTile label="You kept" value={fmtPct(kept, 1)} note={result.expected >= result.best - 0.5 ? 'as good as the best hedge' : `${fmtSigned(Math.round(result.expected - result.best))} points per round on average`} />
         <StatTile label="This round's location" value={fmtInt(result.score)} note={`${fmtKm(nearest)} from your ${game.mode === 'team' ? 'nearer pin' : 'pin'}; best ${game.mode === 'team' ? 'pins' : 'pin'}: ${fmtInt(result.bestScore)}`} />
@@ -583,15 +693,15 @@ function RoundResult({ game, round, result, country, name, groupName, hedges, ne
       </div>
       <div className="practice-actions">
         <button ref={nextRef} type="button" className="btn primary" onClick={onNext}>{last ? 'See the results' : 'Next round'}</button>
-        {groupName
-          ? <a className="btn quiet" href={href('regions', { map: hedges.map.slug, country: round.cc })}>{name} in the Region guide</a>
+        {partName
+          ? <a className="btn quiet" href={provincesLink}>{partName} on the Provinces page</a>
           : <a className="btn quiet" href={href('duels', { map: hedges.map.slug, country: round.cc })}>{name} on the Duels page</a>}
       </div>
     </div>
   );
 }
 
-function Summary({ game, hedges, geo, region, onAgain, onSettings }: { game: Game; hedges: Hedges; geo: Geo; region: RegionData | null; onAgain: () => void; onSettings: () => void }) {
+function Summary({ game, hedges, geo, extra, onAgain, onSettings }: { game: Game; hedges: Hedges; geo: Geo; extra: Extra | null; onAgain: () => void; onSettings: () => void }) {
   const rounds = game.rounds.filter((r) => r.result);
   const total = rounds.reduce((s, r) => s + r.result!.expected, 0);
   const best = rounds.reduce((s, r) => s + r.result!.best, 0);
@@ -601,23 +711,18 @@ function Summary({ game, hedges, geo, region, onAgain, onSettings }: { game: Gam
   type Row = (typeof rows)[number];
   const worst = [...rows].sort((a, b) => (a.res.expected - a.res.best) - (b.res.expected - b.res.best))[0];
   const nameOf = (cc: string) => countryName(cc, geo.countries.get(cc)?.name);
-  /** "Norway · North (Nordland, Troms, Finnmark)" in the region modes. */
-  const placeOf = (r: Round) => { const g = groupNameOf(region, r); return g ? `${nameOf(r.cc)} · ${g}` : nameOf(r.cc); };
+  /** "Norway · Troms" in province mode, "Norway · North (Nordland, Troms, Finnmark)" in clue mode. */
+  const placeOf = (r: Round) => { const g = partNameOf(geo, extra, r); return g ? `${nameOf(r.cc)} · ${g}` : nameOf(r.cc); };
   const clueRounds = rounds.filter((r) => r.clue !== null && r.guess !== null);
   const named = clueRounds.filter((r) => r.guess === r.group).length;
   const offBy = (res: Result) => res.offsets.reduce((a, b) => a + b, 0) / res.offsets.length;
   /** The best pins in words: "US-W 21 km NE of Morgan; US-E 8 km W of West Frankfort". */
-  const bestPinsText = (r: Round) => {
-    const h = targetOf(hedges, region, r), cc = r.cc;
-    return game.mode === 'team'
-      ? h.team.pins.map((p) => `${p.id} ${townLine(p.places, cc) || p.region}`).join('; ')
-      : townLine(h.solo.places, cc) || h.solo.region;
-  };
+  const bestPinsText = (r: Round) => r.result?.bestText ?? '';
 
   const columns: Column<Row>[] = [
     { key: 'round', header: 'Round', align: 'right', sort: (x) => x.i, render: (x) => x.i },
-    { key: 'country', header: game.know === 'country' ? 'Country' : 'Country and region', sort: (x) => placeOf(x.r), csv: (x) => placeOf(x.r), render: (x) => <Place cc={x.r.cc} name={placeOf(x.r)} /> },
-    ...(game.know === 'clue' ? [{ key: 'named', header: 'Region named', csv: (x: Row) => (x.r.guess === x.r.group ? 'right' : 'wrong'), sort: (x: Row) => Number(x.r.guess === x.r.group), render: (x: Row) => (x.r.guess === x.r.group ? '✓' : `✗ ${x.r.guess !== null ? region?.guide.countries.get(x.r.cc)?.groups[x.r.guess]?.name ?? '' : ''}`) }] : []),
+    { key: 'country', header: game.know === 'country' ? 'Country' : game.know === 'province' ? 'Country and province' : 'Country and region', sort: (x) => placeOf(x.r), csv: (x) => placeOf(x.r), render: (x) => <Place cc={x.r.cc} name={placeOf(x.r)} /> },
+    ...(game.know === 'clue' ? [{ key: 'named', header: 'Region named', csv: (x: Row) => (x.r.guess === x.r.group ? 'right' : 'wrong'), sort: (x: Row) => Number(x.r.guess === x.r.group), render: (x: Row) => (x.r.guess === x.r.group ? '✓' : `✗ ${x.r.guess !== null ? extra?.guide?.countries.get(x.r.cc)?.groups[x.r.guess]?.name ?? '' : ''}`) }] : []),
     { key: 'code', header: 'Code', csv: (x) => x.r.cc, render: () => null },
     { key: 'yours', header: 'Your hedge', align: 'right', sort: (x) => Math.round(x.res.expected), render: (x) => fmtInt(x.res.expected) },
     { key: 'best', header: 'Best hedge', align: 'right', sort: (x) => Math.round(x.res.best), render: (x) => fmtInt(x.res.best) },
@@ -635,7 +740,7 @@ function Summary({ game, hedges, geo, region, onAgain, onSettings }: { game: Gam
     <>
       <div className="practice-bar">
         <div>
-          <div className="muted">{hedges.map.name} · {game.mode === 'team' ? 'team of two' : 'solo'}{game.know === 'region' ? ' · region named' : game.know === 'clue' ? ' · clues' : ''} · {fmtInt(rounds.length)} {rounds.length === 1 ? 'round' : 'rounds'}</div>
+          <div className="muted">{hedges.map.name} · {game.mode === 'team' ? 'team of two' : 'solo'}{game.know === 'province' ? ' · province named' : game.know === 'clue' ? ' · clues' : ''} · {fmtInt(rounds.length)} {rounds.length === 1 ? 'round' : 'rounds'}</div>
           <h2 className="page-title" style={{ margin: 0 }}>Practice results</h2>
         </div>
         <div className="row">

@@ -2,7 +2,8 @@
  * The region guide: for each country worth splitting, a few broad regions you can tell apart from
  * Street View (landscape and vegetation first, then infrastructure), written up in data/region-guide/
  * as one JSON file per country. build-geodata resolves each region group to Natural Earth admin-1
- * regions and works out the best pins for a duel when you know the region (see README).
+ * regions (provinces), so the app can show each note with the provinces it covers and select them
+ * (see README).
  *
  * A guide file:
  *   {
@@ -146,6 +147,3 @@ export function loadGuide(dir: string): GuideCountry[] {
   if (problems.length) throw new Error(`Region guide:\n  ${problems.join('\n  ')}`);
   return out;
 }
-
-/** One character per group index, for the per-cell group strings in the hedge files. */
-export const GROUP_DIGITS = '0123456789abcdefghijklmnopqrstuvwxyz';
